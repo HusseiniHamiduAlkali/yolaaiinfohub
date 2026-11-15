@@ -3,9 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Live currency converter — DealzInfo</title>
-    <meta name="description" content="Convert Naira, CFA Franc, Dollar, Pound, Riyal and more at once, with flags." />
-    <base href="/dealzinfo/" />
+    <title>Currency guide — DealzInfo</title>
+    <meta name="description" content="A static reference explaining currency conversion and exchange-rate checks for visitors to Yola." />
     <link rel="canonical" href="/dealzinfo/currency.html" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,21 +17,39 @@
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <div id="site-header"></div>
+    <header class="site-header"><div class="wrap"><div class="header-bar"><a class="brand" href="/dealzinfo/"><span class="brand-mark"><i class="fas fa-chart-column"></i></span><span class="brand-text"><strong>DealzInfo</strong><span>Yola Market Pulse</span></span></a><div class="header-actions"><a class="button button-gold button-sm" href="/dealzinfo/submit.html"><i class="fas fa-plus"></i><span class="hide-xs">Submit data</span></a><button class="icon-button" type="button" data-theme-toggle aria-label="Switch between light and dark mode"><i class="fas fa-moon"></i></button><button class="icon-button nav-toggle" type="button" aria-expanded="false" aria-label="Show sections menu"><i class="fas fa-bars"></i></button></div></div><nav class="site-nav" data-open="false" aria-label="DealzInfo sections"><ul>
+      <li><a href="/dealzinfo/"><i class="fas fa-gauge-high"></i> Overview</a></li><li><a href="/dealzinfo/prices.html"><i class="fas fa-basket-shopping"></i> Prices</a></li><li><a href="/dealzinfo/compare.html"><i class="fas fa-scale-balanced"></i> Compare</a></li><li><a href="/dealzinfo/trends.html"><i class="fas fa-chart-line"></i> Trends</a></li><li><a href="/dealzinfo/markets.html"><i class="fas fa-store"></i> Markets</a></li><li><a href="/dealzinfo/map.html"><i class="fas fa-map-location-dot"></i> Map</a></li><li><a href="/dealzinfo/businesses.html"><i class="fas fa-building"></i> Businesses</a></li><li><a href="/dealzinfo/alerts.html"><i class="fas fa-bell"></i> Alerts</a></li><li><a href="/dealzinfo/watchlist.html"><i class="fas fa-star"></i> Watchlist</a></li><li><a href="/dealzinfo/history.html"><i class="fas fa-clock-rotate-left"></i> History</a></li><li><a href="/dealzinfo/currency.html" aria-current="page"><i class="fas fa-coins"></i> Currency</a></li><li><a href="/dealzinfo/submit.html"><i class="fas fa-paper-plane"></i> Submit data</a></li>
+    </ul></nav></div></header>
 
     <main id="main">
       <div class="wrap stack-lg">
-<section class="stack"><h1>Currency converter</h1><p class="muted">Type an amount in any box — every other currency updates instantly.</p><p class="small muted"><span id="updated">Loading rates…</span> <button class="button button-outline button-sm" id="refresh" type="button">Refresh</button></p></section>
-<div class="fx-grid" id="fx"></div>
-<p class="small muted">Rates are mid-market guides. Street (BDC) rates can differ.</p>
-<section class="card stack"><div class="filters"><div class="field"><label for="commodity">Commodity</label><select id="commodity"></select></div><div class="field"><label for="market">Market</label><select id="market"></select></div><div class="field"><label for="status">Status</label><select id="status"><option value="all">All statuses</option><option>VERIFIED</option><option>PENDING</option><option>OUTDATED</option><option>COMMUNITY SUBMITTED</option></select></div><div class="field" style="align-self:end"><button class="button button-outline" id="export" type="button">Export CSV</button></div></div><p class="small muted" id="count" aria-live="polite"></p></section>
-<div class="table-scroll"><table><caption class="sr-only">Price records</caption><thead><tr><th scope="col">Date</th><th scope="col">Commodity</th><th scope="col">Market</th><th scope="col" class="num">Price</th><th scope="col">Source</th><th scope="col">Status</th></tr></thead><tbody id="rows"></tbody></table></div>
-<div class="center"><button class="button button-outline" id="more" type="button" hidden>Load more</button></div>
+<section class="stack"><h1>Currency guide</h1><p class="muted">Understand the basics of exchanging money and checking rates before a trip, purchase or transfer.</p></section>
+<div class="notice"><i class="fas fa-triangle-exclamation notice-icon"></i><span>There are no live rates on this page. Exchange values change frequently; confirm the rate, fees and transaction terms with your provider before exchanging money.</span></div>
+<section class="hero"><p class="eyebrow">A simple conversion example</p><h2>Start with the rate your provider confirms</h2><p>If a provider quotes a rate of <strong>₦1,500 for US$1</strong>, a US$10 exchange would be approximately ₦15,000 before any fees. This is a made-up arithmetic example, not an exchange-rate quote.</p></section>
+<section class="grid grid-3" aria-label="Currency exchange guidance">
+  <article class="card stack"><span class="head-icon"><i class="fas fa-calculator"></i></span><h2>Calculate the amount</h2><p class="small muted">Multiply the foreign-currency amount by the confirmed naira rate. Ask whether the provider quotes a buying rate or a selling rate.</p><p class="small"><strong>Example:</strong> foreign amount × agreed rate = estimated naira value before charges.</p></article>
+  <article class="card stack"><span class="head-icon"><i class="fas fa-receipt"></i></span><h2>Check every fee</h2><p class="small muted">A headline rate may exclude service fees, transfer charges or other costs. Compare the final amount you will receive, not just the displayed rate.</p></article>
+  <article class="card stack"><span class="head-icon"><i class="fas fa-shield-halved"></i></span><h2>Use a trusted provider</h2><p class="small muted">Confirm the provider’s identity, transaction terms and receipt. Follow applicable financial rules and avoid exchanging money with unknown individuals.</p></article>
+</section>
+<section class="card stack"><h2>Before you exchange</h2><ul><li>Confirm the rate and the time it was quoted.</li><li>Ask whether the provider is buying or selling the currency.</li><li>Check service fees and the final amount due.</li><li>Count the money and keep a transaction receipt.</li></ul></section>
+              <section class="live-panel stack" data-live="stats" aria-live="polite" aria-labelledby="live-currency">
+          <div class="row row-between"><h2 id="live-currency"><i class="fas fa-signal"></i> Live market figures</h2><span class="live-status">Checking for live data…</span></div>
+          <p class="small muted">This area fills in automatically with the newest reports when the DealzInfo server is online.</p>
+          <div class="live-slot"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div>
+          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now. The examples on this page still show how everything works.</p></template>
+        </section>
+        <section class="guide-section stack" aria-labelledby="how-currency">
+          <div class="section-head"><h2 id="how-currency"><i class="fas fa-route"></i> How it works</h2><p class="section-copy">Three simple steps to get the most from this page.</p></div>
+          <div class="guide-grid"><article class="card step-card"><span class="step-num">1</span><h3>Pick currencies</h3><p class="small muted">Choose the ones you need.</p></article><article class="card step-card"><span class="step-num">2</span><h3>Type a value</h3><p class="small muted">Enter an amount in any currency.</p></article><article class="card step-card"><span class="step-num">3</span><h3>See all at once</h3><p class="small muted">Every other value updates instantly.</p></article></div>
+        </section>
+        <section class="guide-grid" aria-label="Tips and questions">
+          <article class="card"><h2><i class="fas fa-lightbulb"></i> Smart tips</h2><ul class="tip-list"><li><i class="fas fa-circle-check"></i><span class="small">Rates shown are guides; banks and BDCs differ.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Check the rate date before large transfers.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Cross-border traders often use CFA franc.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Keep small notes in mind for exact change.</span></li></ul></article>
+          <div class="faq"><h2><i class="fas fa-circle-question"></i> Common questions</h2><details><summary>Are rates official?</summary><p class="small muted">They are indicative and may differ from bank rates.</p></details><details><summary>Which currencies are included?</summary><p class="small muted">Naira, Dollar, Pound, Euro, CFA franc and more.</p></details><details><summary>Do I need internet?</summary><p class="small muted">Live rates need a connection.</p></details></div>
+        </section>
       </div>
     </main>
 
-    <div id="site-footer"></div>
-    <script type="module" src="js/shell.js"></script>
-    <script type="module" src="js/pages/currency.js"></script>
+    <footer class="site-footer"><div class="wrap"><div class="footer-grid"><section><h3><i class="fas fa-chart-column"></i> About DealzInfo</h3><p class="small">Yola Market Pulse helps shoppers, traders and families in Yola and Adamawa compare market prices and find trusted local businesses.</p><p class="small footer-tag"><i class="fas fa-circle-info"></i> Data comes from field surveys and approved community reports. Example content is clearly marked.</p></section><section><h3><i class="fas fa-compass"></i> Explore</h3><ul><li><a href="/dealzinfo/prices.html">Prices</a></li><li><a href="/dealzinfo/compare.html">Compare</a></li><li><a href="/dealzinfo/trends.html">Trends</a></li><li><a href="/dealzinfo/markets.html">Markets</a></li><li><a href="/dealzinfo/currency.html">Currency</a></li></ul></section><section><h3><i class="fas fa-hands-helping"></i> Contribute</h3><ul><li><a href="/dealzinfo/submit.html">Share a price</a></li><li><a href="/dealzinfo/businesses.html">Business directory</a></li><li><a href="/components/admin/admin-dealz.html">Dealz Admin</a></li></ul></section></div><div class="footer-bottom"><p>© 2026 DealzInfo · Yola AI Info Hub. Always check the quote date, unit, quality and market before you buy.</p></div></div></footer>
+    <script type="module" src="/dealzinfo/js/shell.js"></script>
   </body>
 </html>

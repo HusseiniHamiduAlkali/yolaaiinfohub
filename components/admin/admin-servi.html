@@ -16,7 +16,10 @@
       <h1>ServiInfo professionals</h1>
       <p class="muted">Manage listings, moderation status, and verification from MongoDB.</p>
     </div>
-    <a class="back-link" href="/">Back to app</a>
+    <nav class="admin-header-actions" aria-label="Admin navigation">
+      <a class="back-link" href="/components/admin/admin-dashboard.html">Admin dashboard</a>
+      <a class="back-link" href="/">Back to app</a>
+    </nav>
   </header>
 
   <main class="admin-shell">
@@ -43,6 +46,8 @@
             <label>Availability<select id="availability"><option value="available">Available</option><option value="busy">Busy</option><option value="closed">Closed</option></select></label>
             <label>Moderation status<select id="record-status"><option>draft</option><option>pending</option><option>published</option><option>rejected</option><option>suspended</option></select></label>
             <label>Verification<select id="verification-status"><option>unverified</option><option>pending</option><option>verified</option></select></label>
+            <label>NIPOST postcode<input id="postcode" placeholder="Optional verified postcode" autocomplete="off" aria-expanded="false" aria-controls="postcode-suggestions"></label>
+            <ul id="postcode-suggestions" class="wide suggestions" role="listbox" hidden></ul>
             <label>Phone<input id="phone" type="tel"></label>
             <label>Email<input id="email" type="email"></label>
             <label>Image URL/path<input id="image" placeholder="Data/Images/servi/example.jpg"></label>
@@ -60,6 +65,7 @@
     </section>
   </main>
   <script src="/scripts/apiConfig.js"></script>
+  <script src="/scripts/nipostPostcode.js"></script>
   <script src="/components/admin/admin-servi.js"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 /* Recycling centre directory with map, material filter and distance sorting. */
 
-import { $, $$, autoInit, escapeHtml, haversineKm, loadJSON, toast } from "./ui.js";
+import { $, $$, autoInit, escapeHtml, haversineKm, toast } from "./ui.js";
+import { api, withFallback } from "./api.js";
 
 autoInit();
 
@@ -126,10 +127,16 @@ $("#locate")?.addEventListener("click", () => {
 });
 
 initMap();
-loadJSON(new URL("../data/recycling-centres.json", import.meta.url))
-  .then((data) => {
+withFallback(
+  () => api.centres(),
+  new URL("../data/recycling-centres.json", import.meta.url),
+)
+  .then(({ data }) => {
     centres = data;
     renderFilters();
     render();
   })
-  .catch(() => toast("Could not load the centre directory.", "err"));
+  .catch((error) => {
+    console.error("Could not load the centre directory:", error);
+    toast("Could not load the centre directory.", "err");
+  });

@@ -111,6 +111,11 @@ function initServiFilters() {
   }
 
   function show(el) {
+    if (el.dataset.inlineFallbackHidden === "true") {
+      hide(el);
+      return;
+    }
+
     el.hidden = false;
     el.classList.remove("hiding");
     if (reduceMotion) {
@@ -129,7 +134,6 @@ function initServiFilters() {
   function apply() {
     var sorter = comparator();
     var total = 0;
-    var showingAllCategories = state.category === "All";
 
     model.forEach(function (group) {
       var visible = group.cards.filter(matches);
@@ -141,7 +145,7 @@ function initServiFilters() {
         visible.forEach(function (card) { group.container.appendChild(card.el); });
       }
 
-      var collapsed = showingAllCategories && !expanded[group.index];
+      var collapsed = !!group.seeAll && !expanded[group.index];
       var limit = collapsed ? PREVIEW_COUNT : visible.length;
       var hiddenOverflow = 0;
 
@@ -156,7 +160,7 @@ function initServiFilters() {
       });
 
       if (group.seeAll) {
-        if (showingAllCategories && hiddenOverflow > 0) {
+        if (hiddenOverflow > 0) {
           group.seeAll.hidden = false;
           group.seeAll.textContent = expanded[group.index]
             ? "Show less"
@@ -270,5 +274,3 @@ if (document.readyState !== "loading") {
 } else {
   document.addEventListener("DOMContentLoaded", initServiFilters);
 }
-
-

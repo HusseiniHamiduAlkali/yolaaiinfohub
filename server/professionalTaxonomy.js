@@ -8,6 +8,7 @@ const categories = [
   'Events',
   'Legal & Finance',
   'Beauty',
+  'Real Estate',
   'Agencies',
   'NGOs'
 ];

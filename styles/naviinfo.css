@@ -45,7 +45,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(to top, rgba(3, 45, 34, .95), rgba(3, 45, 34, .35) 55%, transparent 100%);
+    background: linear-gradient(to top, rgba(3, 45, 34, .95), rgba(3, 45, 34, .35) 30%, transparent 100%);
 }
 .card-overlay .learn-btn {
     display: inline-flex;

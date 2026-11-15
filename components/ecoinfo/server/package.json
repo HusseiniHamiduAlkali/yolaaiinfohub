@@ -6,7 +6,8 @@
   "description": "Local backend for the Yola EcoInfo pages: reports, admin auth, AI waste classification.",
   "scripts": {
     "start": "node index.js",
-    "seed": "node seed.js"
+    "seed": "node seed.js",
+    "test": "node --test content-store.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -102,7 +102,7 @@
                             <label for="category">Category</label>
                             <select id="category" name="category" required>
                                 <option value="">Select a category</option>
-                                <option>Artisans</option><option>Health</option><option>Home Services</option><option>Tech & Digital</option><option>Auto</option><option>Education</option><option>Events</option><option>Legal & Finance</option><option>Beauty</option><option>Other</option>
+                                <option>Artisans</option><option>Health</option><option>Home Services</option><option>Tech &amp; Digital</option><option>Auto</option><option>Education</option><option>Events</option><option>Legal &amp; Finance</option><option>Beauty</option><option>Real Estate</option><option>Agencies</option><option>NGOs</option>
                             </select>
                             <span class="form-error"></span>
                         </div>
@@ -112,6 +112,12 @@
                                 <option value="">Select an area</option>
                                 <option>Jimeta</option><option>Yola South</option><option>Karewa</option><option>Doubeli</option><option>Bekaji</option><option>Rumde</option><option>Yolde Pate</option><option>Damilu</option><option>All of Yola</option>
                             </select>
+                            <span class="form-error"></span>
+                        </div>
+                        <div class="form-field">
+                            <label for="join-postcode">NIPOST postcode <span class="form-hint">(optional)</span></label>
+                            <input type="text" id="join-postcode" name="postcode" placeholder="Search a postcode" autocomplete="off" aria-expanded="false" aria-controls="join-postcode-suggestions">
+                            <ul id="join-postcode-suggestions" class="suggestions nipost-suggestions" role="listbox" hidden></ul>
                             <span class="form-error"></span>
                         </div>
                         <div class="form-field">
@@ -232,11 +238,7 @@
 
 
     <script src="/scripts/apiConfig.js"></script>
-    <script src="/scripts/googleMaps.js"></script>
-    <script src="/components/naviinfo.js"></script>
-    <script src="/components/naviinfo/scripts/maps.js"></script>
-    <script src="../serviinfo.js"></script>
+    <script src="/scripts/nipostPostcode.js"></script>
+    <script src="/components/serviinfo/scripts/servi.js"></script>
 </body>
 </html>
-
-

@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#073b35">
+  <title>Transport details | Yola AI Info Hub</title>
+  <script src="/scripts/apiConfig.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #173a35;
+      --muted: #647a75;
+      --green: #0c7766;
+      --deep: #073b35;
+      --mint: #e8f4ef;
+      --gold: #e7bd60;
+      --line: #dce8e3;
+      --paper: #f5f8f6;
+      --white: #fff;
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); line-height: 1.6; }
+    a { color: inherit; }
+    .wrap { width: min(1120px, calc(100% - 36px)); margin-inline: auto; }
+    .topbar { background: var(--deep); color: white; }
+    .topbar-inner { min-height: 68px; display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+    .brand { color: white; font-weight: 750; text-decoration: none; letter-spacing: .01em; }
+    .back-link { color: #d6ede5; font-size: .92rem; text-decoration: none; }
+    .back-link:hover { color: var(--gold); }
+    .hero { position: relative; overflow: hidden; color: white; background: linear-gradient(120deg, #073b35, #0d7664); }
+    .hero::after { position: absolute; width: 420px; height: 420px; right: -120px; top: -240px; border: 1px solid #ffffff25; border-radius: 50%; box-shadow: 0 0 0 50px #ffffff0b, 0 0 0 100px #ffffff08; content: ""; }
+    .hero-inner { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 360px); gap: 42px; align-items: center; padding-block: 58px; }
+    .eyebrow { margin: 0 0 8px; color: var(--gold); font-size: .76rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { max-width: 760px; margin: 0; font-size: clamp(2.1rem, 5vw, 3.8rem); line-height: 1.08; letter-spacing: -.04em; }
+    .summary { max-width: 680px; margin: 18px 0 0; color: #e1efea; font-size: 1.05rem; }
+    .hero-badges { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 22px; }
+    .badge { padding: 6px 12px; border: 1px solid #ffffff38; border-radius: 99px; color: #f4fbf8; background: #ffffff10; font-size: .82rem; }
+    .hero-image { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid #ffffff55; border-radius: 22px; box-shadow: 0 18px 45px #001c1870; background: #ffffff12; }
+    .hero-image[hidden] { display: none; }
+    .hero-image-placeholder { min-height: 190px; display: grid; place-items: center; border: 1px solid #ffffff38; border-radius: 22px; color: #ffffffb8; background: #ffffff10; font-size: 3.5rem; }
+    .hero-image-placeholder[hidden] { display: none; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+    .button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 9px 16px; border: 1px solid #ffffff66; border-radius: 10px; color: white; font-weight: 700; text-decoration: none; background: #ffffff12; }
+    .button.primary { border-color: var(--gold); color: #16352f; background: var(--gold); }
+    .button:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .content { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; padding-block: 32px 64px; }
+    .main-column, .side-column { display: grid; align-content: start; gap: 20px; }
+    .card { padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--white); box-shadow: 0 12px 30px #173a3509; }
+    .card h2 { margin: 0; font-size: 1.25rem; letter-spacing: -.02em; }
+    .card-intro { margin: 6px 0 0; color: var(--muted); font-size: .92rem; }
+    .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+    .fact { min-height: 80px; padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px; background: #f8fbf9; }
+    .fact small { display: block; color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .fact strong { display: block; margin-top: 5px; overflow-wrap: anywhere; font-size: .96rem; }
+    .service-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; margin-top: 18px; }
+    .service { display: flex; align-items: flex-start; gap: 11px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fbfdfc; }
+    .service-icon { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border-radius: 10px; color: var(--green); background: var(--mint); font-size: 1.1rem; }
+    .service strong { display: block; font-size: .91rem; }
+    .service small { color: var(--muted); font-size: .78rem; }
+    .route-list, .contact-list, .hours-list { display: grid; gap: 0; margin-top: 14px; }
+    .route, .contact-row, .hour-row { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .route:last-child, .contact-row:last-child, .hour-row:last-child { border-bottom: 0; }
+    .route strong, .contact-row strong, .hour-row strong { font-size: .9rem; }
+    .route span, .contact-row span, .hour-row span { color: var(--muted); font-size: .88rem; text-align: right; overflow-wrap: anywhere; }
+    .contact-row { justify-content: flex-start; }
+    .contact-icon { width: 28px; flex: 0 0 auto; }
+    .contact-row a { color: var(--green); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    .map-frame { width: 100%; height: 230px; margin-top: 16px; border: 0; border-radius: 12px; background: var(--mint); }
+    .map-link { display: inline-block; margin-top: 12px; color: var(--green); font-weight: 750; text-decoration: none; }
+    .gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+    .gallery img { width: 100%; height: 170px; object-fit: cover; border-radius: 11px; background: var(--mint); }
+    .status { padding: 48px 0; text-align: center; }
+    .status h1 { margin-inline: auto; font-size: 2rem; }
+    .status p { color: var(--muted); }
+    .status[hidden], [hidden] { display: none !important; }
+    .footer { padding: 22px 0; color: #d6ede5; background: var(--deep); font-size: .85rem; }
+    @media (max-width: 760px) {
+      .hero-inner { grid-template-columns: 1fr; gap: 25px; padding-block: 42px; }
+      .hero-image, .hero-image-placeholder { max-height: 250px; }
+      .content { grid-template-columns: 1fr; padding-top: 22px; }
+      .side-column { grid-row: 1; }
+      .topbar-inner { min-height: 60px; }
+    }
+    @media (max-width: 480px) {
+      .wrap { width: min(100% - 24px, 1120px); }
+      .card { padding: 18px; }
+      .facts, .service-grid { grid-template-columns: 1fr; }
+      .route { flex-direction: column; gap: 3px; }
+      .route span { text-align: left; }
+      .gallery img { height: 130px; }
+      .back-link { font-size: .82rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="/">Yola AI Info Hub</a>
+      <a class="back-link" href="/?section=naviinfo">← Back to NaviInfo</a>
+    </div>
+  </header>
+  <div id="loading" class="status" role="status"><div class="wrap"><p class="eyebrow">NaviInfo directory</p><h1>Loading transport details…</h1><p>Fetching the latest listing information.</p></div></div>
+  <div id="error" class="status" role="alert" hidden><div class="wrap"><p class="eyebrow">NaviInfo directory</p><h1 id="error-title">Details unavailable</h1><p id="error-message"></p><a class="button primary" href="/?section=naviinfo">Return to directory</a></div></div>
+  <div id="details" hidden>
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div>
+          <p class="eyebrow">Transport agents &amp; motor parks</p>
+          <h1 id="name"></h1>
+          <p class="summary" id="description"></p>
+          <div class="hero-badges" id="badges"></div>
+          <div class="actions">
+            <a class="button primary" id="directions" target="_blank" rel="noopener">Get directions</a>
+            <a class="button" id="call" hidden>Call transport provider</a>
+          </div>
+        </div>
+        <img class="hero-image" id="hero-image" alt="" hidden>
+        <div class="hero-image-placeholder" id="hero-placeholder" aria-hidden="true">🚌</div>
+      </div>
+    </section>
+    <main class="wrap content">
+      <div class="main-column">
+        <section class="card">
+          <h2>Transport overview</h2>
+          <p class="card-intro">Key information recorded for this transport listing.</p>
+          <div class="facts" id="facts"></div>
+        </section>
+        <section class="card" id="services-card" hidden>
+          <h2>Services &amp; facilities</h2>
+          <p class="card-intro">Services and transport options listed for this location.</p>
+          <div class="service-grid" id="services"></div>
+        </section>
+        <section class="card" id="routes-card" hidden>
+          <h2>Routes &amp; destinations</h2>
+          <p class="card-intro">Destinations and journey information available for this listing.</p>
+          <div class="route-list" id="routes"></div>
+        </section>
+        <section class="card" id="gallery-card" hidden>
+          <h2>Photos</h2>
+          <div class="gallery" id="gallery"></div>
+        </section>
+      </div>
+      <aside class="side-column">
+        <section class="card">
+          <h2>Location</h2>
+          <p class="card-intro" id="address"></p>
+          <iframe class="map-frame" id="map" title="Transport location map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+          <a class="map-link" id="map-link" target="_blank" rel="noopener">Open larger map →</a>
+        </section>
+        <section class="card" id="hours-card" hidden>
+          <h2>Operating hours</h2>
+          <div class="hours-list" id="hours"></div>
+        </section>
+        <section class="card" id="contact-card" hidden>
+          <h2>Contact &amp; booking</h2>
+          <div class="contact-list" id="contacts"></div>
+        </section>
+        <section class="card" id="profile-facts-card" hidden>
+          <h2>Additional information</h2>
+          <div class="facts" id="profile-facts"></div>
+        </section>
+      </aside>
+    </main>
+    <footer class="footer"><div class="wrap">Transport information from the Yola AI Info Hub directory. Confirm schedules and fares with the operator before travelling.</div></footer>
+  </div>
+  <script>
+    (function () {
+      'use strict';
+
+      var params = new URLSearchParams(window.location.search);
+      var placeId = params.get('id') || params.get('slug');
+      var loading = document.getElementById('loading');
+      var errorPanel = document.getElementById('error');
+      var details = document.getElementById('details');
+      var profile = null;
+
+      function text(value) {
+        return String(value == null ? '' : value).trim();
+      }
+
+      function mediaUrl(value) {
+        var source = text(value);
+        if (!source || /^https?:\/\//i.test(source) || source.charAt(0) === '/') return source;
+        return '/' + source.replace(/^\.?\//, '');
+      }
+
+      function apiBases() {
+        if (Array.isArray(window.API_BASE_CANDIDATES) && window.API_BASE_CANDIDATES.length) {
+          return window.API_BASE_CANDIDATES.slice();
+        }
+        var host = window.location.hostname || 'localhost';
+        var current = typeof window.getApiBase === 'function' ? window.getApiBase() : (window.API_BASE || '');
+        var candidates = [current];
+        if (/^(localhost|127\.0\.0\.1|0\.0\.0\.0|::1)$/.test(host)) {
+          [4002, 4001, 4000, 3000].forEach(function (port) {
+            candidates.push('http://' + host + ':' + port);
+          });
+        }
+        return candidates.filter(function (base, index) {
+          return base && candidates.indexOf(base) === index;
+        });
+      }
+
+      function fetchPlace() {
+        var candidates = apiBases();
+        var index = 0;
+        function tryNext(lastError) {
+          if (index >= candidates.length) return Promise.reject(lastError || new Error('Transport directory API is unavailable.'));
+          var base = candidates[index++];
+          return fetch(base + '/api/content/navigation-places/' + encodeURIComponent(placeId), { credentials: 'include' })
+            .then(function (response) {
+              if (!response.ok) throw new Error(response.status === 404 ? 'This transport listing could not be found.' : 'The transport directory could not be reached.');
+              if (base) window.API_BASE = base;
+              return response.json();
+            })
+            .then(function (payload) {
+              var item = payload && payload.item ? payload.item : payload;
+              if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('The transport listing returned invalid data.');
+              return item;
+            })
+            .catch(tryNext);
+        }
+        return tryNext();
+      }
+
+      function addFact(container, label, value) {
+        value = text(value);
+        if (!value) return false;
+        var fact = document.createElement('div');
+        fact.className = 'fact';
+        var small = document.createElement('small');
+        small.textContent = label;
+        var strong = document.createElement('strong');
+        strong.textContent = value;
+        fact.append(small, strong);
+        container.appendChild(fact);
+        return true;
+      }
+
+      function addContact(container, icon, label, value, href) {
+        value = text(value);
+        if (!value) return;
+        var row = document.createElement('div');
+        row.className = 'contact-row';
+        var symbol = document.createElement('span');
+        symbol.className = 'contact-icon';
+        symbol.textContent = icon;
+        var description = document.createElement('div');
+        var title = document.createElement('strong');
+        title.textContent = label + ': ';
+        var content = href ? document.createElement('a') : document.createElement('span');
+        content.textContent = value;
+        if (href) {
+          content.href = href;
+          if (/^https?:/i.test(href)) {
+            content.target = '_blank';
+            content.rel = 'noopener';
+          }
+        }
+        description.append(title, content);
+        row.append(symbol, description);
+        container.appendChild(row);
+      }
+
+      function recordFactValues(item) {
+        var coordinates = item.coordinates || {};
+        return [
+          ['Transport type', item.subcategory || item.category],
+          ['Area', item.area],
+          ['Address', item.address],
+          ['Operating hours', item.openingHours],
+          ['Phone', item.contact && item.contact.phone],
+          ['Email', item.contact && item.contact.email],
+          ['Website', item.contact && item.contact.website],
+          ['Latitude', coordinates.lat],
+          ['Longitude', coordinates.lng],
+          ['Verification', item.verificationStatus === 'verified' ? 'Verified listing' : item.verificationStatus]
+        ];
+      }
+
+      function render(item) {
+        profile = item.seedReviewRequired === true ? {} : (item.flightAgentProfile || {});
+        var name = text(item.displayName || profile.name || 'Transport service');
+        var address = text(item.address || profile.location || item.area || 'Yola, Adamawa State');
+        var contact = item.contact || {};
+        var coordinates = item.coordinates || {};
+        var mapQuery = coordinates.lat != null && coordinates.lng != null
+          ? coordinates.lat + ',' + coordinates.lng
+          : [name, address].filter(Boolean).join(' ');
+        var mapUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(mapQuery);
+        var services = [].concat(item.services || [], item.highlights || [], item.tags || [], profile.svcStrip || [])
+          .map(text)
+          .filter(function (value, index, list) { return value && list.indexOf(value) === index; });
+        var destinations = Array.isArray(profile.destinations) ? profile.destinations : [];
+        var routeItems = destinations.map(function (destination) {
+          return { name: destination.name, detail: destination.type || 'Destination' };
+        });
+        (profile.journey || []).forEach(function (journey) {
+          if (journey && journey.title && !routeItems.some(function (route) { return route.name === journey.title; })) {
+            routeItems.push({ name: journey.title, detail: journey.desc || 'Transport service' });
+          }
+        });
+
+        document.getElementById('name').textContent = name;
+        document.getElementById('description').textContent = text(item.description || profile.description || 'Transport services and location information from the Yola AI Info Hub directory.');
+        document.getElementById('address').textContent = address;
+        document.getElementById('directions').href = mapUrl;
+        document.getElementById('map-link').href = mapUrl;
+        document.getElementById('map').src = 'https://maps.google.com/maps?q=' + encodeURIComponent(mapQuery) + '&output=embed';
+        document.title = name + ' — Transport Details · Yola AI Info Hub';
+
+        var badges = document.getElementById('badges');
+        [item.subcategory === 'Flights' ? 'Transport service' : (item.subcategory || item.category), item.area || 'Yola', item.verificationStatus === 'verified' ? 'Verified listing' : 'Directory listing']
+          .map(text)
+          .filter(Boolean)
+          .forEach(function (label) {
+            var badge = document.createElement('span');
+            badge.className = 'badge';
+            badge.textContent = label;
+            badges.appendChild(badge);
+          });
+        var heroImage = text(item.heroImage || item.image || profile.heroImage);
+        if (heroImage) {
+          var image = document.getElementById('hero-image');
+          image.src = mediaUrl(heroImage);
+          image.alt = name;
+          image.hidden = false;
+          document.getElementById('hero-placeholder').hidden = true;
+          image.addEventListener('error', function () {
+            image.hidden = true;
+            document.getElementById('hero-placeholder').hidden = false;
+          }, { once: true });
+        }
+        if (contact.phone) {
+          var call = document.getElementById('call');
+          call.href = 'tel:' + String(contact.phone).replace(/[^\d+]/g, '');
+          call.hidden = false;
+        }
+
+        recordFactValues(item).forEach(function (fact) { addFact(document.getElementById('facts'), fact[0], fact[1]); });
+        if (profile.facts && profile.facts.length) {
+          var profileFactsCard = document.getElementById('profile-facts-card');
+          profile.facts.forEach(function (fact) {
+            if (fact) addFact(document.getElementById('profile-facts'), fact.label || 'Information', fact.value);
+          });
+          profileFactsCard.hidden = !document.getElementById('profile-facts').children.length;
+        }
+
+        var serviceContainer = document.getElementById('services');
+        services.forEach(function (service, index) {
+          var entry = document.createElement('div');
+          entry.className = 'service';
+          var icon = document.createElement('span');
+          icon.className = 'service-icon';
+          icon.textContent = index === 0 ? '🚌' : '↗';
+          var copy = document.createElement('div');
+          var title = document.createElement('strong');
+          title.textContent = service;
+          var caption = document.createElement('small');
+          caption.textContent = 'Listed transport service or facility';
+          copy.append(title, caption);
+          entry.append(icon, copy);
+          serviceContainer.appendChild(entry);
+        });
+        document.getElementById('services-card').hidden = !services.length;
+
+        var routeContainer = document.getElementById('routes');
+        routeItems.forEach(function (route) {
+          if (!route.name) return;
+          var row = document.createElement('div');
+          row.className = 'route';
+          var routeName = document.createElement('strong');
+          routeName.textContent = route.name;
+          var detail = document.createElement('span');
+          detail.textContent = text(route.detail);
+          row.append(routeName, detail);
+          routeContainer.appendChild(row);
+        });
+        document.getElementById('routes-card').hidden = !routeContainer.children.length;
+
+        var hours = [];
+        if (Array.isArray(profile.hours)) {
+          hours = profile.hours.map(function (entry) {
+            return { label: entry.day, value: entry.time };
+          });
+        }
+        if (!hours.length && item.openingHours) hours.push({ label: 'Schedule', value: item.openingHours });
+        hours.forEach(function (entry) {
+          if (!entry.value) return;
+          var row = document.createElement('div');
+          row.className = 'hour-row';
+          var label = document.createElement('strong');
+          label.textContent = text(entry.label || 'Hours');
+          var value = document.createElement('span');
+          value.textContent = text(entry.value);
+          row.append(label, value);
+          document.getElementById('hours').appendChild(row);
+        });
+        document.getElementById('hours-card').hidden = !document.getElementById('hours').children.length;
+
+        var contacts = document.getElementById('contacts');
+        addContact(contacts, '📍', 'Address', address, '');
+        addContact(contacts, '☎', 'Phone', contact.phone, contact.phone ? 'tel:' + String(contact.phone).replace(/[^\d+]/g, '') : '');
+        addContact(contacts, '✉', 'Email', contact.email, contact.email ? 'mailto:' + contact.email : '');
+        var website = text(contact.website);
+        addContact(contacts, '↗', 'Website', website, website ? (/^https?:\/\//i.test(website) ? website : 'https://' + website) : '');
+        (profile.contacts || []).forEach(function (entry) {
+          if (entry && entry.value && ![address, contact.phone, contact.email, website].includes(entry.value)) {
+            addContact(contacts, entry.icon || '•', entry.label || 'Contact', entry.value, '');
+          }
+        });
+        document.getElementById('contact-card').hidden = !contacts.children.length;
+
+        var gallery = document.getElementById('gallery');
+        var images = [].concat(item.galleryImages || [], profile.gallery || [])
+          .map(function (entry) { return typeof entry === 'string' ? entry : entry && entry.image; })
+          .filter(function (value, index, list) { return value && list.indexOf(value) === index; });
+        images.forEach(function (source) {
+          var image = document.createElement('img');
+          image.src = mediaUrl(source);
+          image.alt = name + ' transport location';
+          image.loading = 'lazy';
+          gallery.appendChild(image);
+        });
+        document.getElementById('gallery-card').hidden = !gallery.children.length;
+
+        loading.hidden = true;
+        details.hidden = false;
+      }
+
+      if (!placeId) {
+        loading.hidden = true;
+        errorPanel.hidden = false;
+        document.getElementById('error-title').textContent = 'Transport listing not specified';
+        document.getElementById('error-message').textContent = 'Return to NaviInfo and choose a transport listing to view its details.';
+      } else {
+        fetchPlace().then(render).catch(function (error) {
+          loading.hidden = true;
+          errorPanel.hidden = false;
+          document.getElementById('error-title').textContent = 'Transport details unavailable';
+          document.getElementById('error-message').textContent = text(error && error.message) || 'Unable to load this transport listing.';
+          console.error('Unable to load transport details:', error);
+        });
+      }
+    }());
+  </script>
+</body>
+</html>

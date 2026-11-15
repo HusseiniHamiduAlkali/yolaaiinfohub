@@ -2,7 +2,7 @@
 <header class="hero">
     <div class="hero-inner">
         <span class="eyebrow">Yola · Environment</span>
-        <h1>Environmental <em>Information</em></h1>
+        <h1>Environment <em>Information</em></h1>
         <p>Know your environment, sort your waste and clean up your ward.</p>
     </div>
     <div class="hero-glow" aria-hidden="true"></div>
@@ -27,16 +27,16 @@
             </button>
         </div>-->
         <div class="filter-chips" role="tablist" aria-label="Filter by category" style="border-radius: inherit; margin: 4px 6px 0px 6px;">
-            <button class="chip active" data-filter="Dashboard" role="tab" aria-selected="true">Dashboard</button>
-            <button class="chip" data-filter="Atmosphere" role="tab">Atmospheric conditions</button>
-            <button class="chip" data-filter="Classifier" role="tab">AI Classifier</button>
-            <button class="chip" data-filter="Report" role="tab">Report dumping</button>
-            <button class="chip" data-filter="Recycling" role="tab">Recycling waste</button>
-            <button class="chip" data-filter="Schedule" role="tab">Schedule pick-ups</button>
-            <button class="chip" data-filter="Learn" role="tab">Learn tips</button>
-            <button class="chip" data-filter="Community" role="tab">Community</button>
-            <!--<button class="chip" data-filter="Initiatives" role="tab">Initiatives</button>
-            <button class="chip" data-filter="Radio and TV stations" role="tab">Radio & TV stations</button>-->
+            <button class="chip active" data-filter="Dashboard" role="tab" aria-selected="true"><i class="fas fa-gauge-high" aria-hidden="true"></i> Dashboard</button>
+            <button class="chip" data-filter="Atmosphere" role="tab"><i class="fas fa-wind" aria-hidden="true"></i> Atmospheric conditions</button>
+            <button class="chip" data-filter="Classifier" role="tab"><i class="fas fa-brain" aria-hidden="true"></i> AI Classifier</button>
+            <button class="chip" data-filter="Report" role="tab"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Report dumping</button>
+            <button class="chip" data-filter="Recycling" role="tab"><i class="fas fa-recycle" aria-hidden="true"></i> Recycling waste</button>
+            <button class="chip" data-filter="Schedule" role="tab"><i class="fas fa-calendar-check" aria-hidden="true"></i> Schedule pick-ups</button>
+            <button class="chip" data-filter="Learn" role="tab"><i class="fas fa-lightbulb" aria-hidden="true"></i> Learn tips</button>
+            <button class="chip" data-filter="Community" role="tab"><i class="fas fa-people-group" aria-hidden="true"></i> Community</button>
+            <button class="chip" data-filter="Initiatives" role="tab">Initiatives</button>
+            <button class="chip" data-filter="Radio and TV stations" role="tab">Radio & TV stations</button>
         </div>
     </div>
 
@@ -44,8 +44,8 @@
 
 <div class="section3" data-category="Dashboard">
 
-  <section class="hero" style="margin-top: 200px; border-radius: 40px;">
-    <div class="container" style="padding: 20px !important; border-radius: 22px;">
+  <section class="hero" style="margin-top: 200px; border-radius: 40px; padding: 0;">
+    <div class="container" style="border-radius: 22px; padding: 3rem;">
       
       <h2 style="color:#f3ecec !important;">Know your air. Sort your waste.<br>Clean up your ward.</h2>
       <p class="lead">EcoInfo brings live atmospheric conditions, AI-powered waste guidance and community clean-up tracking into one calm, fast dashboard built for Yola.</p>
@@ -116,7 +116,7 @@
           <p class="lead">Three tips rotated daily from the EcoInfo library, tuned to Yola's climate, markets and waste streams.</p>
           <a class="btn btn-emerald" href="/components/ecoinfo/learn.html">Open the full library</a>
         </div>
-        <div class="grid" id="tips" style="gap:14px"></div>
+        <div class="grid" id="dashboard-tips" style="gap:14px"></div>
       </div>
     </div>
   </section>
@@ -151,36 +151,23 @@
 <div class="section3" data-category="Atmosphere">
 
     
-  <header class="hero" style="border-radius: 50px; margin-top: 50px; padding: 50px;" aria-label="About Yola AI Info Hub">
-    <div class="hero-glow" aria-hidden="true"></div>
-    <div class="hero-inner" style="margin-bottom: 35px; justify-items: center; justify-self: center; text-align: center;">
-        <span class="eyebrow">Live from Open-Meteo · Yola 9.20°N, 12.50°E</span>
-        <h1>Atmospheric conditions</h1>
+  <section class="hero second-hero" aria-label="About Yola AI Info Hub">
+    <div class="second-container">
+        <h2>Atmospheric conditions</h2>
         <p class="lead">Everything happening in the air above Yola right now — and what it means for your commute, your health and your work outdoors.</p>
         <div class="hero-actions">
           <button class="btn btn-gold" id="refresh">Refresh now</button>
           <a class="btn btn-outline" href="#air">Jump to air quality</a>
+          <a class="btn btn-outline" href="#">Hourly outlook</a>
         </div>
     </div>
-  </header>
-
-  <section class="hero" style="display: none;">
-    <div class="container">
-      
-      <div class="now-card" id="now" style="margin-top:30px">
-        <div class="skeleton" style="height:28px;width:45%"></div>
-        <div class="skeleton" style="height:70px;margin-top:14px"></div>
-      </div>
-      <p class="small" id="status" style="color:rgba(245,240,224,0.6);margin-top:14px">Loading live conditions…</p>
-    </div>
   </section>
+
 
   <div class="">
       <!-- AetherFlow Weather Dashboard -->
     <div style="flex-direction: column; margin-top: 100px;" class="section-eco aetherflow-container">
-      <!--<h2 class="section-eco-h2" >Weather and Atmospheric conditions</h2>-->
       
-      <!--<div class="dashboard" id="dashboard" style="display: none;">-->
       <div class="dashboard" id="dashboard" >
         <!-- Hero Section -->
         <section class="bento-card hero-card">
@@ -465,16 +452,15 @@
 
 <div class="section3" data-category="Classifier">
 
-  <header class="hero" style="border-radius: 50px; margin-top: 50px; padding: 50px;" aria-label="About Yola AI Info Hub">
+  <header class="hero second-hero" aria-label="About Yola AI Info Hub">
     <div class="hero-glow" aria-hidden="true"></div>
-    <div class="hero-inner" style="margin-bottom: 35px; justify-items: center; justify-self: center; text-align: center;">
-        <span class="eyebrow">AI-assisted · works offline with local rules</span>
-        <h1>Your AI objects classifier</h1>
-        <h3>What is this, and how do I get rid of it safely?</h3>
-        <p class="lead">Photograph the item, describe it, or both. EcoInfo classifies it as recyclable, biodegradable or hazardous and gives you step-by-step disposal guidance tuned to what Yola's centres actually accept.</p>
+    <div class="second-container">
+        <h2>Your AI objects classifier</h2>
+        <p class="lead">What is this, and how do I get rid of it safely? <br> Photograph the item, describe it, or both. EcoInfo classifies it as recyclable, biodegradable or hazardous and gives you step-by-step disposal guidance tuned to what Yola's centres actually accept.</p>
         <div class="hero-actions">
           <a href="#dropzone"><button class="btn btn-gold" id="">Classify now</button></a>
-          <a class="btn btn-outline" href="../../index.html">Return home</a>
+          <a class="btn btn-outline" href="../../index.html">Return Home</a>
+          <a class="btn btn-outline" href="#habits">Ethical Habits</a>
         </div>
     </div>
   </header>
@@ -541,7 +527,7 @@
     </div>
   </section>
 
-  <section class="section" style="background:var(--cream-soft); padding: 0; border-radius: 22px;">
+  <section class="section" id="habits" style="background:var(--cream-soft); padding: 0; border-radius: 22px;">
     <div class="container">
       <div class="eyebrow">Golden rules</div>
       <h2>Four habits that make every classification easier</h2>
@@ -559,12 +545,11 @@
 
 <div class="section3" data-category="Report">
 
-  <header class="hero" style="border-radius: 50px; margin-top: 50px; padding: 50px;" aria-label="About Yola AI Info Hub">
+  <header class="hero second-hero" aria-label="About Yola AI Info Hub">
     <div class="hero-glow" aria-hidden="true"></div>
-    <div class="hero-inner" style="margin-bottom: 35px; justify-items: center; justify-self: center; text-align: center;">
-      <span class="eyebrow">Community waste enforcement</span>
-      <h1>Report illegal dumping</h1>
-      <p class="lead">Fresh dump sites are cheap to clear; ignored ones become permanent. Send photo evidence and an exact location, and follow the clean-up with your tracking code.</p>
+    <div class="second-container">
+      <h2>Report illegal dumping</h2>
+      <p class="lead">Community waste enforcement <br> Fresh dump sites are cheap to clear; ignored ones become permanent. <br> Send photo evidence and an exact location, and follow the clean-up with your tracking code.</p>
       <div class="hero-actions">
         <a class="btn btn-gold" href="#form-card">File a report</a>
         <a class="btn btn-outline" href="#track">Track an existing report</a>
@@ -725,11 +710,10 @@
 
 <div class="section3" data-category="Recycling">
 
-  <header class="hero" style="border-radius: 50px; margin-top: 50px; padding: 50px;" aria-label="About Yola AI Info Hub">
+  <header class="hero second-hero" aria-label="About Yola AI Info Hub">
     <div class="hero-glow" aria-hidden="true"></div>
-    <div class="hero-inner" style="margin-bottom: 35px; justify-items: center; justify-self: center; text-align: center;">
-      <span class="eyebrow">Directory · updated for Yola North, Yola South &amp; Girei</span>
-      <h1>Where your waste is worth something</h1>
+    <div class="second-container">
+      <h2>Where your waste is worth something</h2>
       <p class="lead">Buy-back hubs that pay per kilogram, free e-waste intake, composting sites and the specialist point for hazardous material — with hours, phone numbers and directions.</p>
       <div class="hero-actions">
         <button class="btn btn-gold" id="locate">Sort by distance from me</button>
@@ -766,12 +750,11 @@
 
 <div class="section3" data-category="Schedule">
 
-  <header class="hero" style="border-radius: 50px; margin-top: 50px; padding: 50px;" aria-label="About Yola AI Info Hub">
+  <header class="hero second-hero" aria-label="About Yola AI Info Hub">
     <div class="hero-glow" aria-hidden="true"></div>
-    <div class="hero-inner" style="margin-bottom: 35px; justify-items: center; justify-self: center; text-align: center;">
-      <span class="eyebrow">Waste management</span>
-      <h1>Collection schedule &amp; household tracking</h1>
-      <p class="lead" id="provider">Loading provider…</p>
+    <div class="second-container">
+      <h2>Collection schedule &amp; household tracking</h2>
+      <p class="lead" id="provider">Waste management <br> Loading provider…</p>
       <div class="hero-actions">
         <a class="btn btn-gold" href="#zone-picker">Find my pickup days</a>
         <a class="btn btn-outline" href="#log">Log my household waste</a>
@@ -852,11 +835,10 @@
 
 <div class="section3" data-category="Learn">
 
-  <header class="hero" style="border-radius: 50px; margin-top: 50px; padding: 50px;" aria-label="About Yola AI Info Hub">
+  <header class="hero second-hero" aria-label="About Yola AI Info Hub">
     <div class="hero-glow" aria-hidden="true"></div>
-    <div class="hero-inner" style="margin-bottom: 35px; justify-items: center; justify-self: center; text-align: center;">
-      <span class="eyebrow">Knowledge base</span>
-      <h1>Learn, measure &amp; improve</h1>
+    <div class="second-container">
+      <h2>Learn, measure &amp; improve</h2>
       <p class="lead">Guidance written for Yola's climate and waste streams, a carbon calculator built on local emission factors, and a quiz to sharpen what you know.</p>
       <div class="hero-actions">
         <a class="btn btn-gold" href="#calculator">Calculate my footprint</a>
@@ -870,7 +852,7 @@
     <div class="eyebrow">Eco library</div>
     <h2>Practical tips that actually apply here</h2>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:18px 0" id="tip-filters"></div>
-    <div class="grid grid-3" id="tips"></div>
+    <div class="grid grid-3" id="learn-tips"></div>
   </div>
   </section>
 
@@ -915,11 +897,10 @@
 
 <div class="section3" data-category="Community">
 
-  <header class="hero" style="border-radius: 50px; margin-top: 50px; padding: 50px;" aria-label="About Yola AI Info Hub">
+  <header class="hero second-hero" aria-label="About Yola AI Info Hub">
     <div class="hero-glow" aria-hidden="true"></div>
-    <div class="hero-inner" style="margin-bottom: 35px; justify-items: center; justify-self: center; text-align: center;">
-      <span class="eyebrow">Togetherness</span>
-      <h1>The community half of the work</h1>
+    <div class="second-container">
+      <h2>The community half of the work</h2>
       <p class="lead">Alerts from officials, clean-ups you can join this month, and a friendly ward rivalry over how much waste we keep out of drains and open plots.</p>
       <div class="hero-actions">
         <a class="btn btn-gold" href="#events-section">Join a clean-up</a>

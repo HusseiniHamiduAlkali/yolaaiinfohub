@@ -26,10 +26,12 @@
   <link rel="stylesheet" href="styles/naviinfo.css">
   <link rel="stylesheet" href="styles/communityinfo.css">
   <link rel="stylesheet" href="styles/mediinfo.css">
+  <link rel="stylesheet" href="styles/ecoinfo.css">
   <link rel="stylesheet" href="styles/auth.css">
   <link rel="stylesheet" href="/components/naviinfo/styles/maps.css">
   <link rel="stylesheet" href="styles/servi.css">
   <link rel="stylesheet" href="/components/naviinfo/styles/yola-maps.css">
+  <link rel="stylesheet" href="/components/dealzinfo/public/css/dealz.css">
   <link rel="stylesheet" href="fontawesome/css/all.min.css">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,6 +47,14 @@
   <div id="main-content">
   <div id="ecoinfo-content"></div>
   <div id="eduinfo-content"></div>
+  </div>
+  <div class="template-scroll-controls" aria-label="Page navigation">
+    <button id="scroll-to-top" class="template-scroll-button" type="button" aria-label="Scroll to top of template" title="Scroll to top" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 15 6-6 6 6M6 9l6-6 6 6" /></svg>
+    </button>
+    <button id="scroll-to-bottom" class="template-scroll-button" type="button" aria-label="Scroll to bottom of page" title="Scroll to bottom" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6M6 15l6 6 6-6" /></svg>
+    </button>
   </div>
 
   <div class="chat-backdrop"></div>
@@ -95,6 +105,7 @@
   <script src="scripts/i18n.js" defer></script>
   <script src="scripts/learnmore-links.js?t=20260308" defer></script>
   <script src="scripts/dark-mode.js?t=20260308" defer></script>
+  <script src="scripts/commonAI.js" defer></script>
   <script src="components/navbar.js?t=20260308" defer></script>
   <script src="scripts/auth.js?t=20260308" defer></script>
   <script src="components/AI/chatHistoryManager.js?t=20260308" defer></script>
@@ -113,23 +124,27 @@
   <script src="components/ecoinfo.js?t=20260308" defer></script>
   <script src="components/serviinfo.js?t=20260308" defer></script>
   <script src="components/communityinfo.js?t=20260308" defer></script>
-  <script src="components/naviinfo/scripts/naviDirectory.js?t=20260920" defer></script>
+  <script src="components/naviinfo/scripts/naviDirectory.js?t=20261115" defer></script>
   <script src="scripts/details-navigation.js?t=20260308" defer></script>
+  <script src="scripts/scrollControls.js" defer></script>
   <script src="Data/NaviInfo/place-coordinates.js"></script>
   <script src="pages/scripts/pages.js"></script>
   <script src="components/serviinfo/scripts/serviDirectory.js"></script>
   <script src="components/serviinfo/scripts/serviFiltersHandler.js"></script>
   <script src=""></script>
-  <script src="app.js?t=20260308" defer></script>
+  <script src="app.js?t=20261115" defer></script>
   
   <script src="scripts/apiConfig.js"></script>
+  <script src="scripts/cardDataCache.js?t=20261115"></script>
   <script src="scripts/googleMaps.js"></script>
 
 
   <script>
     // Section loader for auth and main pages
     // Internal loader that actually performs the section load. Returns a Promise.
-    window.__performLoadSection = function(section) {
+    window.__performLoadSection = function(section, navigationId) {
+      const isCurrentNavigation = () => navigationId == null || navigationId === window.__sectionNavigationId;
+      if (!isCurrentNavigation()) return Promise.resolve();
       if (typeof section === 'string') {
         window.currentSection = section.toLowerCase();
       }
@@ -192,12 +207,25 @@
       const ret = window.renderSection();
       if (ret && typeof ret.then === 'function') {
         ret.then(() => {
-          window.highlightActiveNav?.(section);
-          resolve();
-        }).catch(e => { console.error('renderSection threw (async)', e); resolve(); });
+      if (!isCurrentNavigation()) {
+        resolve();
         return;
       }
-    }catch(e){ console.error('renderSection threw', e); }
+      window.highlightActiveNav?.(section);
+      resolve();
+    }).catch(e => {
+      if (isCurrentNavigation()) console.error('renderSection threw (async)', e);
+      resolve();
+    });
+    return;
+  }
+    }catch(e){
+  if (isCurrentNavigation()) console.error('renderSection threw', e);
+    }
+    if (!isCurrentNavigation()) {
+  resolve();
+  return;
+    }
     window.highlightActiveNav?.(section);
     return resolve();
   }
@@ -207,19 +235,36 @@
   script.src = baseSrc + '?_r=' + Date.now();
         script.setAttribute('data-section-script', 'true');
         script.onload = () => {
+          if (!isCurrentNavigation()) {
+            resolve();
+            return;
+          }
           console.log('performLoadSection: script loaded for', section, 'window.renderSection exists?', typeof window.renderSection === 'function');
           try{
             if (window.renderSection) {
               const ret = window.renderSection();
               if (ret && typeof ret.then === 'function') {
                 ret.then(() => {
+                  if (!isCurrentNavigation()) {
+                    resolve();
+                    return;
+                  }
                   window.highlightActiveNav?.(section);
                   resolve();
-                }).catch(err => { console.error('renderSection error (async)', err); resolve(); });
+                }).catch(err => {
+                  if (isCurrentNavigation()) console.error('renderSection error (async)', err);
+                  resolve();
+                });
                 return;
               }
             }
-          }catch(e){ console.error('renderSection error', e); }
+          }catch(e){
+            if (isCurrentNavigation()) console.error('renderSection error', e);
+          }
+          if (!isCurrentNavigation()) {
+            resolve();
+            return;
+          }
           window.highlightActiveNav?.(section);
           resolve();
         };
@@ -228,30 +273,49 @@
       });
 
       if (section === 'naviinfo') {
-        return promise.then(() => window.ensureGoogleMapsSDK().catch(e => { console.warn('Google Maps load failed', e); }));
+        return promise.then(() => {
+          if (!isCurrentNavigation()) return;
+          return window.ensureGoogleMapsSDK().catch(e => { console.warn('Google Maps load failed', e); });
+        });
       } else {
         return promise;
       }
     };
 
-    // Public loader: if a restore is in progress, queue requests (ignore 'home')
+    // User navigation takes precedence over a pending section restore.
     window.__sectionLoadPromises = window.__sectionLoadPromises || {};
+    window.__sectionLoadNavigationIds = window.__sectionLoadNavigationIds || {};
+    window.__sectionNavigationId = window.__sectionNavigationId || 0;
     window.loadSection = function(section){
       const normalizedSection = String(section || 'home').toLowerCase();
-      window.__pendingLoadQueue = window.__pendingLoadQueue || [];
-      if(window.__restoringSection){
-        console.log('loadSection queued during restore:', normalizedSection, 'flag state:', window.__restoringSection);
-        return new Promise((resolve, reject) => {
-          window.__pendingLoadQueue.push({section: normalizedSection, resolve, reject});
-        });
-      }
-      if (window.__sectionLoadPromises[normalizedSection]) {
+      if (window.__sectionLoadPromises[normalizedSection] &&
+          window.__sectionLoadNavigationIds[normalizedSection] === window.__sectionNavigationId &&
+          !window.__restoringSection) {
         return window.__sectionLoadPromises[normalizedSection];
       }
-      const promise = window.__performLoadSection(normalizedSection);
+      let restoreLoadPromise = null;
+      if (window.__restoringSection) {
+        console.log('Cancelling section restore for user navigation:', normalizedSection);
+        restoreLoadPromise = window.__activeRestoreLoad;
+        window.__restoringSection = false;
+        window.__restoreJustCompleted = true;
+        ['lastSection', 'lastScroll', 'lastScrollMain', 'lastScrollWindow'].forEach(key => sessionStorage.removeItem(key));
+      }
+      const navigationId = ++window.__sectionNavigationId;
+      const promise = restoreLoadPromise
+        ? Promise.resolve(restoreLoadPromise)
+            .catch(err => {
+              console.warn('Restored section load failed before user navigation:', err);
+            })
+            .then(() => window.__performLoadSection(normalizedSection, navigationId))
+        : window.__performLoadSection(normalizedSection, navigationId);
       window.__sectionLoadPromises[normalizedSection] = promise;
+      window.__sectionLoadNavigationIds[normalizedSection] = navigationId;
       promise.finally(() => {
-        delete window.__sectionLoadPromises[normalizedSection];
+        if (window.__sectionLoadPromises[normalizedSection] === promise) {
+          delete window.__sectionLoadPromises[normalizedSection];
+          delete window.__sectionLoadNavigationIds[normalizedSection];
+        }
       });
       return promise;
     };
@@ -362,19 +426,24 @@
       const pendingScroll = pendingScrollMain || pendingScrollWindow || pendingScrollLegacy || 0;
       console.log('index.html restore check:', {pendingSection, pendingScrollMain, pendingScrollWindow, pendingScrollLegacy, pendingScroll});
       if(pendingSection){
-        // mark that we're in restore mode so other callers don't override
+        const restoreNavigationId = ++window.__sectionNavigationId;
         window.__restoringSection = true;
         console.log('Restoring section:', pendingSection);
-        // Directly perform the load for restore to avoid queuing the request
-        window.__performLoadSection(pendingSection).then(()=>{
+        const restoreLoadPromise = window.__performLoadSection(pendingSection, restoreNavigationId);
+        window.__activeRestoreLoad = restoreLoadPromise;
+        restoreLoadPromise.then(async ()=>{
+          if (window.__activeRestoreLoad === restoreLoadPromise) window.__activeRestoreLoad = null;
+          if (restoreNavigationId !== window.__sectionNavigationId) return;
           // One deterministic scroll after the section has rendered.
           // Wait for layout stabilization (two animation frames) and retry a few times
           console.log('Section loaded, scrolling to:', pendingScroll);
           // Decide whether to restore main-content scroll or window/document scroll
           const preferMain = Boolean(pendingScrollMain && pendingScrollMain > 0);
-          (async function waitAndScroll(target, useMain){
+          await (async function waitAndScroll(target, useMain){
+            const isCurrentRestore = () => restoreNavigationId === window.__sectionNavigationId;
             const main = document.getElementById('main-content');
             function doScroll(){
+              if (!isCurrentRestore()) return;
               try{
                 if(useMain && main && typeof main.scrollTo === 'function'){
                   main.scrollTo(0, target);
@@ -388,6 +457,7 @@
             }
             // allow initial layout to settle (two frames)
             await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+            if (!isCurrentRestore()) return;
             doScroll();
             // Wait for images inside main-content to load (or timeout) then try again
             try{
@@ -417,6 +487,7 @@
               // wait briefly for possible late-added images
               await new Promise(res => setTimeout(res, 800));
               mo.disconnect();
+              if (!isCurrentRestore()) return;
               const newPending = addedImgs.filter(i => !i.complete);
               if(newPending.length){
                 await Promise.race([
@@ -429,6 +500,7 @@
             // retry a few times to handle other late layout shifts (fonts, 3rd-party widgets)
             for(let i=0;i<8;i++){
               await new Promise(r=>setTimeout(r, 160));
+              if (!isCurrentRestore()) return;
               doScroll();
               const pos = useMain && main ? main.scrollTop : (window.scrollY || document.documentElement.scrollTop || 0);
               console.log('restore: attempt', i+1, 'measured', pos, 'target', target, 'useMain', useMain);
@@ -440,38 +512,23 @@
               console.log('restore: sectionReady timestamp', window.__lastSectionReady, 'measured', pos);
             }
           })(pendingScroll, preferMain);
+          if (restoreNavigationId !== window.__sectionNavigationId) return;
           // Clear stored values so they aren't reused
           sessionStorage.removeItem('lastSection');
           sessionStorage.removeItem('lastScroll');
           sessionStorage.removeItem('lastScrollMain');
           sessionStorage.removeItem('lastScrollWindow');
-            // Drain any queued load requests (skip any 'home' requests)
-            const q = window.__pendingLoadQueue || [];
-            window.__pendingLoadQueue = [];
-            (async function drain(){
-              for(const req of q){
-                // Skip any queued home requests so restore isn't overwritten
-                if(req && req.section === 'home'){
-                  console.log('drain: skipping queued home request');
-                  try{ req.resolve(); }catch(e){}
-                  continue;
-                }
-                try{
-                  await window.__performLoadSection(req.section);
-                  req.resolve();
-                }catch(err){ req.reject(err); }
-              }
-              // NOW unset the restoring flag after all queued items are done
-              console.log('drain complete: clearing __restoringSection flag');
-              window.__restoringSection = false;
-              // Signal to app.js that restore just completed so it skips default load
-              window.__restoreJustCompleted = true;
-            })();
+          window.__restoringSection = false;
+          window.__restoreJustCompleted = true;
         }).catch((err)=>{
+          if (window.__activeRestoreLoad === restoreLoadPromise) window.__activeRestoreLoad = null;
+          if (restoreNavigationId !== window.__sectionNavigationId) return;
           console.error('Error loading section for restore', err);
           // ensure we clear the restoring flag so normal navigation resumes
           sessionStorage.removeItem('lastSection');
           sessionStorage.removeItem('lastScroll');
+          sessionStorage.removeItem('lastScrollMain');
+          sessionStorage.removeItem('lastScrollWindow');
           window.__restoringSection = false;
         });
       } else {
@@ -538,7 +595,7 @@
           entry.target.classList.remove('showing');
         }
       });
-    }, { threshold: 0.2 });
+    }, { threshold: 0.2, rootMargin: '100px 0px' });
 
     revealCards.forEach(card => observer.observe(card));
   }

@@ -64,6 +64,72 @@ function renderStats() {
     .join("");
 }
 
+const CONTENT_COLLECTIONS = [
+  { value: "centres", label: "Recycling centres" },
+  { value: "waste-categories", label: "Waste categories" },
+  { value: "schedule", label: "Collection schedule" },
+  { value: "tips", label: "Eco tips & carbon factors" },
+];
+
+async function initContentEditor() {
+  const wrap = document.createElement("div");
+  wrap.className = "card";
+  wrap.style.padding = "20px";
+  wrap.style.marginTop = "28px";
+  wrap.innerHTML = `
+    <div class="eyebrow">Content library</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h3 style="margin:0">Edit EcoInfo datasets</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select class="select" id="content-select" aria-label="Choose a database record set">
+          ${CONTENT_COLLECTIONS.map((item) => `<option value="${item.value}">${item.label}</option>`).join("")}
+        </select>
+        <button class="btn btn-ghost btn-sm" id="content-refresh" type="button">Refresh</button>
+      </div>
+    </div>
+    <p class="small muted">Edit the JSON below to add, change, or remove records. Keep each record ID unique; invalid data will not be saved.</p>
+    <textarea class="textarea" id="content-json" rows="20" spellcheck="false" style="min-height:360px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px;"></textarea>
+    <div class="hero-actions" style="margin-top:14px">
+      <button class="btn btn-gold" id="content-save" type="button">Save dataset</button>
+    </div>
+  `;
+
+  const consoleEl = document.getElementById("console");
+  if (consoleEl) consoleEl.appendChild(wrap);
+
+  const contentSelect = $("#content-select");
+  const contentJson = $("#content-json");
+  const contentRefresh = $("#content-refresh");
+  const contentSave = $("#content-save");
+
+  async function loadSelectedContent() {
+    const collection = contentSelect.value;
+    contentJson.value = "Loading…";
+    try {
+      const row = await api.adminContent(collection);
+      contentJson.value = JSON.stringify(row.data, null, 2);
+    } catch (err) {
+      contentJson.value = "";
+      toast(err.message || "Unable to load this dataset.", "err");
+    }
+  }
+
+  contentSelect?.addEventListener("change", loadSelectedContent);
+  contentRefresh?.addEventListener("click", loadSelectedContent);
+  contentSave?.addEventListener("click", async () => {
+    try {
+      const payload = JSON.parse(contentJson.value);
+      const row = await api.saveAdminContent(contentSelect.value, payload);
+      contentJson.value = JSON.stringify(row.data, null, 2);
+      toast(`${contentSelect.options[contentSelect.selectedIndex].text} saved.`);
+    } catch (err) {
+      toast(err.message || "Invalid JSON or save failed.", "err");
+    }
+  });
+
+  loadSelectedContent();
+}
+
 function sevPill(s) {
   const map = { high: "pill-bad", medium: "pill-fair", low: "pill-good" };
   return `<span class="pill ${map[s] || ""}">${escapeHtml(s || "—")}</span>`;
@@ -200,3 +266,4 @@ $("#alert-form")?.addEventListener("submit", async (e) => {
 });
 
 loadReports();
+initContentEditor();

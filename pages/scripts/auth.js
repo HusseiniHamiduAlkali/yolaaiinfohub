@@ -69,6 +69,7 @@
             state: data.state || "",
             lga: data.lga || "",
             address: data.address || "",
+            postcode: data.postcode || "",
             profilePicture: data.profilePicture || "",
             avatar: data.avatar || ""
         };
@@ -452,6 +453,44 @@
         });
     }
 
+    var signupPostcode = document.getElementById("su-postcode");
+    if (signupPostcode && window.NipostPostcode) {
+        window.NipostPostcode.attach(
+            signupPostcode,
+            document.getElementById("su-postcodeSuggestions"),
+            {
+                onStatus: function (message) {
+                    var status = document.getElementById("su-postcodeStatus");
+                    if (status) status.textContent = message;
+                },
+                onApply: function (location) {
+                    var stateSelect = document.getElementById("su-state");
+                    var lgaSelect = document.getElementById("su-lga");
+                    var address = document.getElementById("su-address");
+                    var stateOption = stateSelect && Array.prototype.find.call(stateSelect.options, function (option) {
+                        return option.text.trim().toLowerCase() === location.state.trim().toLowerCase() ||
+                            option.value.trim().toLowerCase() === location.state.trim().toLowerCase();
+                    });
+                    if (stateOption) {
+                        stateSelect.value = stateOption.value;
+                        stateSelect.dispatchEvent(new Event("change", { bubbles: true }));
+                        var lgaOption = Array.prototype.find.call(lgaSelect.options, function (option) {
+                            return option.text.trim().toLowerCase() === location.lga.trim().toLowerCase() ||
+                                option.value.trim().toLowerCase() === location.lga.trim().toLowerCase();
+                        });
+                        if (lgaOption) lgaSelect.value = lgaOption.value;
+                    }
+                    if (address && !address.value.trim() && location.address) {
+                        address.value = location.address;
+                        address.dispatchEvent(new Event("input", { bubbles: true }));
+                    }
+                    var status = document.getElementById("su-postcodeStatus");
+                    if (status) status.textContent = "Postcode selected. Review the suggested fields and complete your street or landmark address.";
+                }
+            }
+        );
+    }
+
     // Sign up submit
     var signupForm = document.getElementById("signupForm");
     if (signupForm) {
@@ -532,6 +571,7 @@
                     password: pw.value,
                     phone: phone.value.trim(),
                     address: address.value.trim(),
+                    postcode: signupPostcode ? signupPostcode.value.trim() : "",
                     state: stateSelect && stateSelect.value ? stateSelect.value : "N/A",
                     lga: lgaSelect && lgaSelect.value ? lgaSelect.value : "N/A",
                     termsAccepted: !!terms.checked
@@ -561,6 +601,7 @@
                     state: payload.state,
                     lga: payload.lga,
                     address: payload.address,
+                    postcode: payload.postcode,
                     profilePicture: "",
                     avatar: ""
                 };
@@ -733,5 +774,3 @@
         });
     }
 })();
-
-

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nigerian postcode finder — Yola AI Info Hub</title>
+  <meta name="description" content="Look up and confirm a Nigerian alphanumeric postcode using the NIPOST postcode service.">
+  <link rel="stylesheet" href="/styles/global.css">
+  <link rel="stylesheet" href="/pages/styles/pages.css">
+  <link rel="stylesheet" href="/fontawesome/css/all.min.css">
+  <style>
+    .postcode-finder { max-width: 720px; margin: 3rem auto; padding: 2rem; }
+    .postcode-finder .suggestions { position: static; margin-top: .5rem; }
+    .postcode-result { margin-top: 1.5rem; padding: 1rem; border-radius: 12px; background: var(--surface, #fff); }
+    .postcode-result[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main class="page-content postcode-finder">
+    <a class="btn btn-secondary" href="/"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Yola AI Info Hub</a>
+    <section class="section" aria-labelledby="postcode-title">
+      <span class="section-eyebrow">NIPOST postcode</span>
+      <h1 class="section-title" id="postcode-title">Find a Nigerian postcode</h1>
+      <p class="lead">Search by postcode segments or enter a code and press Enter. Review the returned location before confirming. You can always continue with a manual address.</p>
+      <label class="form-label" for="postcode-finder-input">Postcode</label>
+      <input class="form-input" id="postcode-finder-input" type="text" autocomplete="off" placeholder="e.g. EK-01-A03-FK-01" aria-expanded="false" aria-controls="postcode-finder-suggestions">
+      <ul class="suggestions nipost-suggestions" id="postcode-finder-suggestions" role="listbox" hidden></ul>
+      <p id="postcode-finder-status" role="status" aria-live="polite">Start typing to see NIPOST suggestions.</p>
+      <article class="postcode-result" id="postcode-finder-result" hidden>
+        <h2>Confirmed postcode</h2>
+        <p id="postcode-finder-code"></p>
+        <p id="postcode-finder-address"></p>
+      </article>
+    </section>
+  </main>
+  <script src="/scripts/apiConfig.js"></script>
+  <script src="/scripts/nipostPostcode.js"></script>
+  <script>
+    (function () {
+      var result = document.getElementById('postcode-finder-result');
+      window.NipostPostcode.attach(
+        document.getElementById('postcode-finder-input'),
+        document.getElementById('postcode-finder-suggestions'),
+        {
+          onStatus: function (message) {
+            document.getElementById('postcode-finder-status').textContent = message;
+          },
+          onApply: function (location) {
+            document.getElementById('postcode-finder-code').textContent = location.postcode;
+            document.getElementById('postcode-finder-address').textContent =
+              [location.address, location.locality, location.lga, location.state].filter(Boolean).join(', ') ||
+              'NIPOST confirmed the postcode; no additional address detail was available.';
+            document.getElementById('postcode-finder-status').textContent = 'Postcode confirmed.';
+            result.hidden = false;
+          }
+        }
+      );
+    }());
+  </script>
+</body>
+</html>

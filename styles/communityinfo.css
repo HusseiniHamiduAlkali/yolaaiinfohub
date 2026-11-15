@@ -13,6 +13,12 @@
     border: 1px solid var(--border);
     box-shadow: var(--shadow);
     transition: .35s ease;
+    margin-bottom: 12px;
+}
+
+.news-card.community-card-text-only .content {
+    position: static;
+    transform: none;
 }
 
 .news-card:hover {
@@ -23,7 +29,7 @@
 .news-card img {
     display: block;
     width: 100%;
-    object-fit: cover;
+    object-fit: fill;
 }
 
 .news-card h3 {
@@ -102,6 +108,9 @@
     transform: translateY(0);
 }
 
+.anc > .learn-btn {transform: translate(-135px, -40px); transition: .8s ease; margin-left: 20px;}
+.anc:hover > .learn-btn { transform: translate(0px, -40px);}
+
 
 
 
@@ -153,17 +162,18 @@
 .cycle-card a {margin-left: 20px;}
 .cycle-img-placeholder {
     height: 300px !important;
-    width: 300px !important;
+    width: 325px !important;
     align-self: center;
-    margin: 30px auto 18px !important;
+    margin: 15px 0 7px !important;
     border-radius: 50% !important;
-    border: 5px solid var(--gold-light) !important;
+    border: 2.5px solid var(--gold-light) !important;
     background: #fff !important;
 }
 .cycle-img {
-    width: 300px !important;
-    height: 280px !important;
-    
+    /*width: 300px !important;
+    height: 280px !important;*/
+    width: 100% !important;
+    height: 100% !important;
     
     
     
@@ -214,7 +224,9 @@
 
 
 @media (max-width: 600px) {
-    .news-cards-container {grid-auto-columns: 85%;}
+    .news-cards-container {grid-auto-columns: 67%;}
+    .news-card {width: 320px !important;}
+    .card-interactive .content {transform: translateY(125px) !important;}
     .cycle-img-placeholder { height: 120px !important; width: 120px !important; margin: 12px !important; }
     .cycle-img {width: 100% !important; height: 100% !important;}
     .cycle-card {border-radius: 85px 22px 22px 85px !important;}

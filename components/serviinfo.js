@@ -24,6 +24,12 @@ window.renderServiSection = function() {
 
   return fetch('templates/servi.html').then(r => r.text()).then(html => {
     document.getElementById('main-content').innerHTML = html;
+    document.querySelectorAll('#directory .section3[data-category]').forEach(function (group) {
+      group.dataset.databaseBacked = 'true';
+    });
+    if (window.setupInlineOfflineCardFallback) {
+      window.setupInlineOfflineCardFallback();
+    }
 
     return (window.loadServiDirectory ? window.loadServiDirectory() : Promise.resolve())
       .then(function () {
@@ -61,7 +67,7 @@ window.renderServiSection = function() {
               entry.target.classList.remove('showing');
             }
           });
-        }, { threshold: 0.2 });
+        }, { threshold: 0.2, rootMargin: '100px 0px' });
         revealCards.forEach(card => cardObserver.observe(card));
       }
     }
@@ -277,8 +283,11 @@ function initializeServiDirectory() {
         var matchesSearch = !q || getSearchText(item).indexOf(q) !== -1;
         var matchesArea = chosenArea === 'All' || normalizeCategory(item.getAttribute('data-area')) === chosenArea;
         var matchesItem = matchesCategory && matchesSearch && matchesArea;
+        var seeAll = group.querySelector('.see-all');
+        var expanded = seeAll && seeAll.getAttribute('aria-expanded') === 'true';
+        var withinPreview = !seeAll || expanded || visibleSectionItems < 3;
 
-        item.hidden = !matchesItem;
+        item.hidden = !matchesItem || !withinPreview || item.dataset.inlineFallbackHidden === 'true';
         if (matchesItem) visibleSectionItems += 1;
       });
 
@@ -309,7 +318,7 @@ function initializeServiDirectory() {
       var matchesVerified = !verifiedOnly || !verifiedOnly.checked || normalizeCategory(card.getAttribute('data-verified')) === 'true';
 
       var isVisible = matchesCategory && matchesSearch && matchesArea && matchesRating && matchesOpen && matchesVerified;
-      card.hidden = !isVisible;
+      card.hidden = !isVisible || card.dataset.inlineFallbackHidden === 'true';
       if (isVisible) visibleCards.push(card);
     });
 
@@ -421,5 +430,3 @@ if (document.readyState === 'loading') {
 } else {
   initializeServiDirectory();
 }
-
-

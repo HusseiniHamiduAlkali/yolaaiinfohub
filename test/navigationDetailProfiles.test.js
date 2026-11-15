@@ -104,18 +104,60 @@ test('sample profile seeding protects published and non-draft records', () => {
   );
 });
 
-test('base importer catalogs 191 active cards and the three selected Green Spaces cards', () => {
+test('base importer catalogs 203 active cards and the three selected Green Spaces cards', () => {
   const cards = navigationPlaceImporter.parseCards();
   const inventory = navigationPlaceImporter.summarize(cards);
 
-  assert.equal(inventory.found, 194);
+  assert.equal(inventory.found, 206);
   assert.deepEqual(inventory.duplicateIds, []);
   assert.equal(inventory.counts['Parks and Recreation'], 9);
   assert.equal(cards.filter(function (card) { return card.subcategory === 'Parks and Recreation'; }).length, 9);
-  assert.equal(new Set(cards.map(function (card) { return card.slug; })).size, 194);
+  assert.equal(new Set(cards.map(function (card) { return card.slug; })).size, 206);
   assert.ok(cards.some(function (card) { return card.slug === 'benue-valley-reserve'; }));
   assert.ok(cards.some(function (card) { return card.slug === 'yola-community-garden'; }));
   assert.ok(cards.some(function (card) { return card.slug === 'yola-eco-park'; }));
+});
+
+test('government and laboratory cards use their shared database-backed detail pages', () => {
+  const cards = navigationPlaceImporter.parseCards();
+  const laboratories = cards.filter(function (card) { return card.detailProfileType === 'laboratory'; });
+  const governmentOffices = cards.filter(function (card) { return card.detailProfileType === 'governmentOffice'; });
+
+  assert.equal(laboratories.length, 5);
+  assert.equal(governmentOffices.length, 7);
+  assert.ok(laboratories.some(function (card) { return card.slug === 'federal-medical-centre-yola-laboratory'; }));
+  assert.ok(governmentOffices.some(function (card) { return card.slug === 'nigerian-immigration-service-yola'; }));
+  assert.equal(navigationPlaceImporter.detailPageConfigurations['laboratory-details.html'].detailProfileType, 'laboratory');
+  assert.equal(navigationPlaceImporter.detailPageConfigurations['government-offices-details.html'].detailProfileType, 'governmentOffice');
+  assert.equal(new Set(cards.map(function (card) { return card.slug; })).size, cards.length);
+  assert.ok(laboratories.concat(governmentOffices).every(function (card) {
+    return card.status === 'published' && card.verificationStatus === 'unverified';
+  }));
+  assert.equal(cards.find(function (card) { return card.slug === 'adamawa-sunshine-motor-park'; }).status, 'draft');
+});
+
+test('Navi importer inserts only missing records and does not replace existing entries', async () => {
+  const cards = navigationPlaceImporter.parseCards().slice(0, 3);
+  const existing = [{ slug: cards[0].slug, displayName: cards[0].displayName }];
+  const writes = [];
+  const model = {
+    async updateOne(filter, update, options) {
+      writes.push({ filter, update, options });
+      return { upsertedCount: 1 };
+    }
+  };
+  const result = await navigationPlaceImporter.importMissingRecords(cards, existing, model);
+
+  assert.deepEqual(result.existing, [cards[0].slug]);
+  assert.deepEqual(result.inserted, cards.slice(1).map(function (card) { return card.slug; }));
+  assert.deepEqual(result.nameConflicts, []);
+  assert.equal(writes.length, 2);
+  writes.forEach(function (write) {
+    assert.deepEqual(Object.keys(write.update), ['$setOnInsert']);
+    assert.equal(write.options.upsert, true);
+    assert.equal(write.update.$setOnInsert.status, 'draft');
+    assert.equal(write.update.$setOnInsert.verificationStatus, 'unverified');
+  });
 });
 
 test('base importer assigns the same subcategory to cards using the same detail template', () => {
@@ -267,10 +309,10 @@ test('base importer seeds drafts and preserves populated fields and moderation s
 test('each Navi card resolves to one matching detail profile family or the generic fallback', () => {
   const cards = navigationPlaceImporter.parseCards();
   const types = cards.map(detailProfileType);
-  assert.equal(types.length, 194);
+  assert.equal(types.length, 206);
   types.forEach(function (type) { assert.ok(Object.prototype.hasOwnProperty.call(PROFILE_FIELDS, type), type); });
   assert.equal(detailProfileType(cards.find(card => card.slug === 'benue-valley-reserve')), 'parksRecreation');
-  assert.equal(detailProfileType(cards.find(card => card.slug === 'fresh-air-mass-transit-bus-stops')), 'generic');
+  assert.equal(detailProfileType(cards.find(card => card.slug === 'fresh-air-mass-transit-bus-stops')), 'flightAgent');
   assert.equal(detailProfileType(cards.find(card => card.slug === 'muna-hotel')), 'hospitality');
   assert.equal(detailProfileType(cards.find(card => card.slug === 'items7-restaurant')), 'generic');
   assert.equal(detailProfileType(cards.find(card => card.slug === 'modibbo-adama-teaching-hospital-mauth-yola')), 'healthcare');
@@ -401,17 +443,17 @@ test('template-profile initializer extracts all nine page datasets including arr
   assert.equal(templates.sportsSpa.statusItems.length, 4);
 });
 
-test('all-card demo seeder creates 194 generic profiles and 63 specialized demo profiles without publishing', () => {
+test('all-card demo seeder creates 206 generic profiles and 63 specialized demo profiles without publishing', () => {
   const cards = navigationPlaceImporter.parseCards();
   const records = cards.map(function (card) {
     return { slug: card.slug, status: 'published', verificationStatus: 'unverified', demoPublished: false };
   });
   const summary = demoProfileInitializer.buildDemoUpdates(cards, records, templateProfileInitializer.makeTemplateProfiles());
 
-  assert.equal(summary.cardCount, 194);
-  assert.equal(summary.genericProfiles, 194);
+  assert.equal(summary.cardCount, 206);
+  assert.equal(summary.genericProfiles, 206);
   assert.equal(summary.specializedProfiles, 63);
-  assert.equal(summary.updates.length, 194);
+  assert.equal(summary.updates.length, 206);
   const eventUpdate = summary.updates.find(function (update) { return update.slug === 'mahmudu-ribadu-square-yola'; });
   assert.equal(eventUpdate.changes.demoProfile.demoContent, true);
   assert.equal(eventUpdate.changes.demoPublished, false);

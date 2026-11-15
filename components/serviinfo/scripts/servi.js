@@ -1,6 +1,34 @@
 (function () {
     "use strict";
 
+    async function populateCategoryAndAreaDropdowns() {
+        var apiBase = typeof window.getApiBase === "function" ? window.getApiBase() : (window.API_BASE || window.location.origin);
+        try {
+            var response = await fetch(apiBase + "/api/content/professionals");
+            if (!response.ok) throw new Error("Could not fetch categories and areas.");
+            var data = await response.json();
+            if (!Array.isArray(data.categories) || !data.categories.length ||
+                !Array.isArray(data.areas) || !data.areas.length) {
+                throw new Error("The server returned an invalid category or area list.");
+            }
+
+            function updateOptions(select, values, placeholder) {
+                if (!select) return;
+                var previousValue = select.value;
+                select.replaceChildren(new Option(placeholder, ""));
+                values.forEach(function (value) {
+                    select.add(new Option(value, value));
+                });
+                if (values.includes(previousValue)) select.value = previousValue;
+            }
+
+            updateOptions(document.getElementById("category"), data.categories, "Select a category");
+            updateOptions(document.getElementById("area"), data.areas, "Select an area");
+        } catch (error) {
+            console.error("Unable to refresh ServiInfo categories and areas; using the page defaults.", error);
+        }
+    }
+
     function initializeServiPage() {
         var yearEl = document.getElementById("year");
         if (yearEl) yearEl.textContent = new Date().getFullYear();
@@ -20,8 +48,9 @@
 
         var joinForm = document.getElementById("joinForm");
         if (joinForm) {
+            populateCategoryAndAreaDropdowns();
             var success = document.getElementById("joinSuccess");
-            joinForm.addEventListener("submit", function (e) {
+            joinForm.addEventListener("submit", async function (e) {
                 e.preventDefault();
                 var valid = true;
 
@@ -36,12 +65,65 @@
                 });
 
                 if (!valid) { if (success) success.hidden = true; return; }
-                if (success) {
-                    success.hidden = false;
-                    success.scrollIntoView({ behavior: "smooth", block: "center" });
+                var submitButton = joinForm.querySelector('button[type="submit"]');
+                var apiBase = typeof window.getApiBase === "function" ? window.getApiBase() : (window.API_BASE || window.location.origin);
+                var payload = {
+                    displayName: document.getElementById("fullName").value.trim(),
+                    profession: document.getElementById("profession").value.trim(),
+                    category: document.getElementById("category").value,
+                    area: document.getElementById("area").value,
+                    postcode: document.getElementById("join-postcode").value.trim(),
+                    yearsExperience: Number(document.getElementById("experience").value),
+                    phone: document.getElementById("phone").value.trim(),
+                    email: document.getElementById("email").value.trim(),
+                    price: document.getElementById("price").value.trim(),
+                    skills: document.getElementById("skills").value,
+                    bio: document.getElementById("bio").value.trim()
+                };
+                if (submitButton) submitButton.disabled = true;
+                try {
+                    var response = await fetch(apiBase + "/api/content/professionals/submissions", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+                    var result = await response.json().catch(function () { return {}; });
+                    if (!response.ok) throw new Error(result.error || "Unable to submit your listing.");
+                    if (success) {
+                        var title = document.createElement("strong");
+                        title.textContent = "Listing submitted for review.";
+                        var detail = document.createElement("div");
+                        detail.textContent = result.message || "Our team will review your details and reach out on the number you provided.";
+                        success.replaceChildren(title, detail);
+                        success.hidden = false;
+                        success.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }
+                    joinForm.reset();
+                } catch (error) {
+                    if (success) {
+                        success.hidden = false;
+                        success.textContent = error.message || "Unable to submit your listing. Please try again.";
+                        success.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }
+                } finally {
+                    if (submitButton) submitButton.disabled = false;
                 }
-                joinForm.reset();
             });
+
+            var postcodeInput = document.getElementById("join-postcode");
+            if (postcodeInput && window.NipostPostcode) {
+                window.NipostPostcode.attach(postcodeInput, document.getElementById("join-postcode-suggestions"), {
+                    onApply: function (location) {
+                        postcodeInput.value = location.postcode;
+                        var area = document.getElementById("area");
+                        var option = Array.prototype.find.call(area.options, function (candidate) {
+                            return candidate.text.trim().toLowerCase() === location.locality.toLowerCase() ||
+                                candidate.value.trim().toLowerCase() === location.locality.toLowerCase();
+                        });
+                        if (option) area.value = option.value;
+                    }
+                });
+            }
 
             joinForm.querySelectorAll("input, select, textarea").forEach(function (field) {
                 field.addEventListener("input", function () {

@@ -12,18 +12,18 @@ window.getAPIBase = function() {
   // Development: use the current hostname so we don't mix 'localhost' and '127.0.0.1'
   // which cause separate cookie domains and inconsistent session state.
   const host = window.location.hostname || 'localhost';
-  return `http://${host}:4002`;
+  return `http://${host}:4000`;
 };
 
 window.API_BASE = window.API_BASE || window.getAPIBase();
 window.API_BASE_CANDIDATES = window.API_BASE_CANDIDATES || [
   window.API_BASE,
-  'http://localhost:4002',
-  'http://127.0.0.1:4002',
-  'http://localhost:4001',
-  'http://127.0.0.1:4001',
   'http://localhost:4000',
   'http://127.0.0.1:4000',
+  'http://localhost:4001',
+  'http://127.0.0.1:4001',
+  'http://localhost:4002',
+  'http://127.0.0.1:4002',
   'http://localhost:3000',
   'http://127.0.0.1:3000'
 ].filter((value, index, arr) => value && arr.indexOf(value) === index);
@@ -88,6 +88,82 @@ function ensureNavbarLoaded(cb) {
     }
   }
 }
+
+window.setupInlineOfflineCardFallback = function () {
+  const templateRoot = (document.getElementById && document.getElementById('main-content')) || document;
+  const cardSelector = '.section4, .news-card, .pro-card, .spotlight-card';
+  const groups = Array.from(templateRoot.querySelectorAll('.section3[data-category]'));
+  const existingButtons = Array.from(templateRoot.querySelectorAll('.offline-inline-cards-button'));
+  let button = existingButtons.shift();
+  existingButtons.forEach((duplicate) => duplicate.remove());
+
+  const fallbackGroups = groups
+    .filter((group) => group.dataset.databaseBacked === 'true'
+      && group.dataset.databaseLoaded !== 'true'
+      && group.dataset.apiLoaded !== 'true'
+      && group.dataset.backendCardsLoaded !== 'true');
+  const fallbackCards = fallbackGroups
+    .flatMap((group) => Array.from(group.querySelectorAll(cardSelector)));
+  const revealCards = () => {
+    groups.forEach((group) => {
+      const seeAll = group.querySelector('.see-all');
+      const expanded = seeAll && (
+        seeAll.getAttribute('aria-expanded') === 'true'
+        || seeAll.dataset.expanded === 'true'
+        || seeAll._naviExpanded === true
+      );
+      Array.from(group.querySelectorAll(cardSelector)).forEach((card, index) => {
+        const collapsedBySeeAll = Boolean(seeAll) && !expanded && index >= 3;
+        delete card.dataset.inlineFallbackHidden;
+        card.hidden = collapsedBySeeAll;
+        if (card.classList) {
+          card.classList.toggle('hiding', collapsedBySeeAll);
+          card.classList.toggle('showing', !collapsedBySeeAll);
+          if (!collapsedBySeeAll) card.classList.remove('hiding');
+        }
+      });
+    });
+  };
+  if (!fallbackCards.length) {
+    if (button) button.remove();
+    return;
+  }
+
+  if (!button) {
+    button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'offline-inline-cards-button';
+    button.textContent = 'Show inline cards';
+    button.setAttribute('aria-label', 'Show inline cards');
+    button.style.cssText = 'display: inline-flex; align-items: center; justify-content: center; margin: 1rem 0 0; padding: 0.7rem 1.1rem; border: 1px solid rgba(255,255,255,0.18); background: rgba(15, 48, 38, 0.92); color: #f7f7f2; border-radius: 999px; font-weight: 700; cursor: pointer;';
+    const firstGroup = fallbackGroups[0];
+    if (firstGroup && firstGroup.parentNode) {
+      firstGroup.parentNode.insertBefore(button, firstGroup);
+    }
+  }
+
+  const alreadyRevealed = button.dataset.inlineFallbackRevealed === 'true';
+  if (alreadyRevealed) {
+    revealCards();
+    button.hidden = true;
+    return;
+  }
+
+  fallbackCards.forEach((card) => {
+    card.hidden = true;
+    card.dataset.inlineFallbackHidden = 'true';
+  });
+
+  button.hidden = false;
+  if (button.dataset.inlineFallbackBound !== 'true') {
+    button.dataset.inlineFallbackBound = 'true';
+    button.addEventListener('click', function () {
+      revealCards();
+      button.dataset.inlineFallbackRevealed = 'true';
+      button.hidden = true;
+    });
+  }
+};
 
 
 // Notification preferences helper

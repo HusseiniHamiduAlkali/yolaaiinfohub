@@ -253,7 +253,7 @@
   }
 
   function loadSimilar(category, currentId) {
-    return fetchApiJson('/api/content/navigation-places?limit=18')
+    return fetchApiJson('/api/content/navigation-places?limit=18&view=cards')
       .then(function (payload) {
         var items = (payload && payload.items) || [];
         var filtered = items.filter(function (item) {

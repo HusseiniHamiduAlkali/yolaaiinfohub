@@ -3,7 +3,7 @@
  *
  *   cd ecoinfo/server && npm install && npm run seed && npm start
  *
- * Serves the static pages from ../ and the API on http://localhost:4000.
+ * Serves the static pages from ../ and the API on the configured port (4002 by default).
  * Optional AI classification: set OPENAI_API_KEY or GEMINI_API_KEY in the
  * environment. Without a key the browser falls back to its local rules engine.
  */
@@ -16,16 +16,27 @@ import bcrypt from "bcryptjs";
 import Database from "better-sqlite3";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { normalizeClassification } from "../scripts/classification.mjs";
+import {
+  getContent,
+  initializeContentStore,
+  isContentCollection,
+  listContent,
+  saveContent,
+} from "./content-store.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 4002);
 const JWT_SECRET = process.env.JWT_SECRET || "change-me-in-production";
+const DB_PATH = process.env.ECOINFO_DB_PATH
+  ? path.resolve(process.env.ECOINFO_DB_PATH)
+  : path.join(__dirname, "ecoinfo.db");
 const MAIN_API_BASES = (process.env.MAIN_API_BASE || "http://localhost:4000,http://localhost:4001")
   .split(",")
   .map(base => base.trim().replace(/\/$/, ""))
   .filter(Boolean);
 
-const db = new Database(path.join(__dirname, "ecoinfo.db"));
+const db = new Database(DB_PATH);
 db.pragma("journal_mode = WAL");
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
@@ -54,6 +65,7 @@ CREATE TABLE IF NOT EXISTS alerts (
   at TEXT NOT NULL
 );
 `);
+initializeContentStore(db);
 
 const app = express();
 app.use(cors({ origin: true, credentials: true }));
@@ -128,6 +140,19 @@ function hydrate(r) {
 
 app.get("/api/health", (_req, res) => res.json({ ok: true, at: nowIso() }));
 
+function sendContent(collection, res) {
+  const content = getContent(db, collection);
+  if (!content) {
+    return res.status(503).json({ error: `EcoInfo ${collection} data is not initialized` });
+  }
+  return res.json(content.data);
+}
+
+app.get("/api/centres", (_req, res) => sendContent("centres", res));
+app.get("/api/waste-categories", (_req, res) => sendContent("waste-categories", res));
+app.get("/api/schedule", (_req, res) => sendContent("schedule", res));
+app.get("/api/tips", (_req, res) => sendContent("tips", res));
+
 app.post("/api/auth/login", (req, res) => {
   const { email, password } = req.body || {};
   const user = db.prepare("SELECT * FROM users WHERE email = ?").get(String(email || "").toLowerCase());
@@ -152,8 +177,16 @@ app.get("/api/auth/me", auth, (req, res) => res.json(req.user));
 
 app.post("/api/reports", (req, res) => {
   const b = req.body || {};
+  const requestedCode = typeof b.code === "string" ? b.code.trim().toUpperCase() : "";
   if (!b.wasteType || !b.landmark || !b.description) {
     return res.status(400).json({ error: "wasteType, landmark and description are required" });
+  }
+  if (requestedCode && !/^YEC-\d{4}-[A-Z0-9]{5}$/.test(requestedCode)) {
+    return res.status(400).json({ error: "Invalid report tracking code" });
+  }
+  if (requestedCode) {
+    const existing = db.prepare("SELECT code, status, createdAt FROM reports WHERE code = ?").get(requestedCode);
+    if (existing) return res.status(200).json(existing);
   }
   const photos = Object.keys(b)
     .filter((k) => k.startsWith("photo"))
@@ -162,7 +195,7 @@ app.post("/api/reports", (req, res) => {
     .slice(0, 4);
 
   const row = {
-    code: makeCode(),
+    code: requestedCode || makeCode(),
     wasteType: String(b.wasteType).slice(0, 120),
     severity: ["low", "medium", "high"].includes(b.severity) ? b.severity : "medium",
     landmark: String(b.landmark).slice(0, 240),
@@ -210,6 +243,29 @@ app.get("/api/admin/reports", auth, (req, res) => {
   res.json(rows);
 });
 
+app.get("/api/admin/content", auth, (_req, res) => {
+  res.json(listContent(db));
+});
+
+app.get("/api/admin/content/:collection", auth, (req, res) => {
+  if (!isContentCollection(req.params.collection)) {
+    return res.status(404).json({ error: "Unknown EcoInfo content collection" });
+  }
+  const content = getContent(db, req.params.collection);
+  if (!content) return res.status(404).json({ error: "EcoInfo content not found" });
+  res.json(content);
+});
+
+app.put("/api/admin/content/:collection", auth, (req, res) => {
+  const { collection } = req.params;
+  if (!isContentCollection(collection)) {
+    return res.status(404).json({ error: "Unknown EcoInfo content collection" });
+  }
+  const validationError = saveContent(db, collection, req.body);
+  if (validationError) return res.status(400).json({ error: validationError });
+  res.json(getContent(db, collection));
+});
+
 app.patch("/api/admin/reports/:id", auth, (req, res) => {
   const allowed = ["status", "assignee", "officerNote", "resolvedAt", "severity"];
   const patch = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => allowed.includes(k)));
@@ -249,20 +305,52 @@ Reply ONLY with JSON of this exact shape:
 Steps must be 3-5 short, concrete, locally realistic actions. Never advise burning waste.`;
 
 app.post("/api/classify", async (req, res) => {
-  const { description = "", context = "", images = [] } = req.body || {};
+  const body = req.body || {};
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+  const context = typeof body.context === "string" ? body.context.trim() : "";
+  const images = body.images === undefined ? [] : body.images;
+  const imageDataSize = Array.isArray(images)
+    ? images.reduce((total, image) => total + (typeof image === "string" ? image.length : 0), 0)
+    : 0;
+  if (description.length > 4000 || context.length > 500) {
+    return res.status(400).json({ error: "Description or context is too long" });
+  }
+  if (
+    !Array.isArray(images) ||
+    images.length > 3 ||
+    imageDataSize > 10_000_000 ||
+    images.some((image) =>
+      typeof image !== "string" ||
+      image.length > 4_000_000 ||
+      !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)
+    )
+  ) {
+    return res.status(400).json({ error: "Provide up to three valid image files" });
+  }
+  if (!description && images.length === 0) {
+    return res.status(400).json({ error: "Describe the item or upload a photo" });
+  }
+
   const openai = process.env.OPENAI_API_KEY;
   const gemini = process.env.GEMINI_API_KEY;
   if (!openai && !gemini) return res.status(503).json({ error: "No AI key configured on the server" });
 
-  try {
-    const result = openai
-      ? await classifyOpenAI({ openai, description, context, images })
-      : await classifyGemini({ gemini, description, context, images });
-    res.json({ ...result, engine: "ai" });
-  } catch (err) {
-    console.error("classify failed:", err.message);
-    res.status(502).json({ error: `AI provider error: ${err.message}` });
+  const providers = [
+    openai && ["OpenAI", () => classifyOpenAI({ openai, description, context, images })],
+    gemini && ["Gemini", () => classifyGemini({ gemini, description, context, images })],
+  ].filter(Boolean);
+  const errors = [];
+  for (const [name, classify] of providers) {
+    try {
+      const result = normalizeClassification(await classify());
+      if (!result) throw new Error("AI provider returned an invalid classification");
+      return res.json({ ...result, engine: "ai" });
+    } catch (err) {
+      errors.push(`${name}: ${err.message}`);
+    }
   }
+  console.error("classify failed:", errors.join("; "));
+  return res.status(502).json({ error: `AI provider error: ${errors.join("; ")}` });
 });
 
 async function classifyOpenAI({ openai, description, context, images }) {
@@ -292,7 +380,7 @@ async function classifyGemini({ gemini, description, context, images }) {
     const [meta, data] = img.split(",");
     parts.push({ inline_data: { mime_type: meta.slice(5).split(";")[0], data } });
   }
-  const model = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const r = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${gemini}`,
     {

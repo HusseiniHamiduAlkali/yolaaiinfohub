@@ -18,7 +18,9 @@ const PROFILE_FIELDS = {
   university: 'universityProfile',
   technical: 'technicalProfile',
   learning: 'learningProfile',
-  healthcare: 'healthcareProfile'
+  healthcare: 'healthcareProfile',
+  laboratory: null,
+  governmentOffice: null
 };
 
 function searchable(card) {
@@ -33,6 +35,8 @@ function detailProfileType(card) {
 
   if (/\bflight|airline|travel agent|travel and tours/.test(value)) return 'flightAgent';
   if (category === 'agents') return 'generic';
+  if (/\b(laboratories|laboratory|clinical test|diagnostic center|diagnostic centre)\b/.test(value)) return 'laboratory';
+  if (/\b(government|public services?|secretariats?|government agencies?)\b/.test(value)) return 'governmentOffice';
   if (/\bfilling stations?|fuel stations?|petrol stations?\b/.test(value)) return 'fillingStation';
   if (/\bbanks?|atms?\b/.test(value)) return 'bank';
   if (/\b(judiciary|judicial|courts?)\b/.test(value)) return 'judiciary';

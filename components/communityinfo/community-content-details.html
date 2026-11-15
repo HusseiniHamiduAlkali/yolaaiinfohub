@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Community announcements and local news from Yola and Adamawa State." />
+  <title>Community update | Yola AI Info Hub</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --green: #075b48;
+      --ink: #17352f;
+      --muted: #64746e;
+      --line: rgba(7, 91, 72, .14);
+      --paper: #fff;
+      --sand: #f5f0e2;
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--sand);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    a { color: var(--green); }
+    .page { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 56px; }
+    .back-link { display: inline-flex; gap: 8px; align-items: center; margin-bottom: 20px; font-size: 14px; font-weight: 700; text-decoration: none; }
+    .article { overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); box-shadow: 0 20px 55px rgba(13, 44, 35, .08); }
+    .article-image { display: block; width: 100%; max-height: 480px; object-fit: cover; background: #e7e2d4; }
+    .article-content { padding: clamp(22px, 5vw, 48px); }
+    .eyebrow { margin: 0 0 9px; color: var(--green); font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; color: #093b30; font: 600 clamp(30px, 5vw, 48px)/1.12 Georgia, serif; }
+    .excerpt { margin: 18px 0 0; color: #465e56; font-size: 18px; line-height: 1.65; }
+    .meta { display: flex; flex-wrap: wrap; gap: 9px 18px; margin: 19px 0 0; color: var(--muted); font-size: 13px; }
+    .meta span:empty { display: none; }
+    .article-body { margin-top: 30px; color: #293d37; font-size: 16px; line-height: 1.85; }
+    .article-body p { margin: 0 0 18px; white-space: pre-wrap; }
+    .article-body p:last-child { margin-bottom: 0; }
+    .image-caption { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+    .section { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
+    .section h2 { margin: 0 0 12px; color: #093b30; font: 600 21px Georgia, serif; }
+    .tags, .related-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag { padding: 6px 10px; border-radius: 999px; background: #edf5ef; color: #285d4f; font-size: 12px; }
+    .related-links a { font-weight: 700; }
+    .state { padding: 38px 24px; text-align: center; color: var(--muted); }
+    .state h1 { font-size: 30px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 600px) {
+      .page { width: min(100% - 20px, 920px); padding-top: 14px; }
+      .article { border-radius: 14px; }
+      .article-image { max-height: 320px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <a class="back-link" href="/#communityinfo">← Back to community</a>
+    <article id="article" class="article" hidden>
+      <img id="article-image" class="article-image" alt="" hidden />
+      <div class="article-content">
+        <p id="content-type" class="eyebrow"></p>
+        <h1 id="title"></h1>
+        <p id="excerpt" class="excerpt"></p>
+        <div id="image-caption" class="image-caption"></div>
+        <div class="meta">
+          <span id="published-date"></span>
+          <span id="event-date"></span>
+          <span id="author"></span>
+          <span id="source"></span>
+          <span id="location"></span>
+        </div>
+        <div id="body" class="article-body"></div>
+        <section id="tags-section" class="section" hidden>
+          <h2>Topics</h2>
+          <div id="tags" class="tags"></div>
+        </section>
+        <section id="links-section" class="section" hidden>
+          <h2>More information</h2>
+          <div id="links" class="related-links"></div>
+        </section>
+      </div>
+    </article>
+    <section id="state" class="article state" role="status" aria-live="polite">
+      <h1>Loading community update…</h1>
+      <p>Please wait while the full announcement or news story loads.</p>
+    </section>
+  </main>
+  <script src="/scripts/apiConfig.js"></script>
+  <script src="/components/communityinfo/community-content-details.js"></script>
+</body>
+</html>

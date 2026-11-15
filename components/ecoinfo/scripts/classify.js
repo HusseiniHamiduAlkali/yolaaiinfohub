@@ -1,59 +1,27 @@
 /* AI waste classifier: photo + description -> disposal guidance.
    Uses the local backend AI when available, otherwise a local rules engine. */
 
-import { $, $$, autoInit, compressImage, escapeHtml, loadJSON, store, toast } from "./ui.js";
-import { api } from "./api.js";
+import { $, $$, autoInit, compressImage, escapeHtml, store, toast } from "./ui.js";
+import { api, withFallback } from "./api.js";
+import { localClassify, normalizeClassification } from "./classification.mjs";
 
 autoInit();
 
 let CATEGORIES = [];
 let photos = []; // { name, dataUrl }
 
-loadJSON(new URL("../data/waste-categories.json", import.meta.url))
-  .then((json) => {
-    CATEGORIES = json.categories;
+withFallback(
+  () => api.wasteCategories(),
+  new URL("../data/waste-categories.json", import.meta.url),
+)
+  .then(({ data }) => {
+    CATEGORIES = Array.isArray(data.categories) ? data.categories : [];
     renderExamples();
   })
-  .catch(() => toast("Could not load the local waste knowledge base.", "err"));
-
-/* ---------------- local rules engine (offline fallback) ---------------- */
-
-function scoreCategory(cat, text) {
-  const hay = text.toLowerCase();
-  let score = 0;
-  for (const kw of cat.keywords) {
-    if (hay.includes(kw)) score += kw.split(" ").length * 2 + 1;
-  }
-  if (hay.includes(cat.label.toLowerCase())) score += 4;
-  return score;
-}
-
-function localClassify(text) {
-  const ranked = CATEGORIES.map((c) => ({ cat: c, score: scoreCategory(c, text) }))
-    .sort((a, b) => b.score - a.score);
-  const best = ranked[0];
-  if (!best || best.score === 0) {
-    const general = CATEGORIES.find((c) => c.id === "general");
-    return { ...toResult(general, 0.35), engine: "local" };
-  }
-  const confidence = Math.min(0.95, 0.45 + best.score * 0.08);
-  const alternatives = ranked.slice(1, 3).filter((r) => r.score > 0).map((r) => r.cat.label);
-  return { ...toResult(best.cat, confidence), alternatives, engine: "local" };
-}
-
-function toResult(cat, confidence) {
-  return {
-    label: cat.label,
-    material: cat.material,
-    recyclable: cat.recyclable,
-    biodegradable: cat.biodegradable,
-    hazardous: cat.hazardous,
-    confidence,
-    steps: cat.steps,
-    reuse: cat.reuse,
-    dropOffMaterial: cat.dropOffMaterial,
-  };
-}
+  .catch((error) => {
+    console.error("Could not load the local waste knowledge base:", error);
+    toast("Could not load the local waste knowledge base.", "err");
+  });
 
 /* ---------------- photo handling ---------------- */
 
@@ -74,7 +42,16 @@ dropzone?.addEventListener("drop", (e) => {
 fileInput?.addEventListener("change", (e) => addFiles(e.target.files));
 
 async function addFiles(fileList) {
-  const files = [...fileList].filter((f) => f.type.startsWith("image/")).slice(0, 3 - photos.length);
+  const selected = [...fileList];
+  const files = selected
+    .filter((file) => file.type.startsWith("image/"))
+    .slice(0, Math.max(0, 3 - photos.length));
+  if (selected.some((file) => !file.type.startsWith("image/"))) {
+    toast("Only image files can be classified.", "err");
+  }
+  if (files.length < selected.filter((file) => file.type.startsWith("image/")).length) {
+    toast("You can add up to three photos.", "err");
+  }
   if (!files.length) return;
   for (const f of files) {
     try {
@@ -118,27 +95,47 @@ $("#classify-form")?.addEventListener("submit", async (e) => {
   btn.textContent = "Analysing…";
   $("#result").innerHTML = skeleton();
 
-  let result;
   try {
-    result = await api.classify({
-      description,
-      context,
-      images: photos.map((p) => p.dataUrl),
-      knownCategories: CATEGORIES.map((c) => ({ id: c.id, label: c.label })),
-    });
-    result.engine = result.engine || "ai";
-  } catch (err) {
-    result = localClassify(`${description} ${context}`);
-    result.notice = err.offline
-      ? "AI service offline — this answer comes from the built-in Yola waste rules."
-      : `AI unavailable (${err.message}) — showing rules-engine guidance.`;
-  }
+    let result;
+    let aiError;
+    try {
+      const response = await api.classify({
+        description,
+        context,
+        images: photos.map((photo) => photo.dataUrl),
+        knownCategories: CATEGORIES.map((category) => ({ id: category.id, label: category.label })),
+      });
+      result = normalizeClassification(response);
+      if (!result) throw new Error("The AI service returned an invalid classification.");
+      result.engine = response.engine || "ai";
+    } catch (error) {
+      aiError = error;
+      result = localClassify(CATEGORIES, description);
+      if (result) {
+        result.notice = error.offline
+          ? "AI service offline — this answer comes from the built-in Yola waste rules."
+          : `AI unavailable (${error.message}) — showing rules-engine guidance.`;
+      }
+    }
 
-  renderResult(result, description);
-  saveHistory(result, description);
-  btn.disabled = false;
-  btn.textContent = "Classify item";
-  $("#result").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!result) {
+      const detail = aiError
+        ? `AI classification is unavailable (${aiError.message}), and the local rules could not identify this item. Describe its material or try again when the AI service is available.`
+        : "The item could not be classified. Describe its material or add a clearer photo.";
+      $("#result").innerHTML = `<div class="banner banner-info" role="status">${escapeHtml(detail)}</div>`;
+      return;
+    }
+
+    renderResult(result, description);
+    saveHistory(result, description);
+    $("#result").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (error) {
+    console.error("Classifier failed:", error);
+    $("#result").innerHTML = '<div class="banner banner-info" role="alert">Classification failed. Please try again.</div>';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Classify item";
+  }
 });
 
 $("#reset-btn")?.addEventListener("click", () => {

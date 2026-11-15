@@ -1,21 +1,29 @@
 /* Learn page: eco tips library, carbon footprint calculator, quiz. */
 
-import { $, $$, autoInit, escapeHtml, loadJSON, store, toast } from "./ui.js";
+import { $, $$, autoInit, escapeHtml, store, toast } from "./ui.js";
+import { api, withFallback } from "./api.js";
 
 autoInit();
 
 let TIPS = [];
 let FACTORS = {};
 let category = "All";
+const tipsContainer = $("#learn-tips") || $("#tips");
 
-loadJSON(new URL("../data/tips.json", import.meta.url))
-  .then((d) => {
-    TIPS = d.tips;
-    FACTORS = d.carbonFactors;
+withFallback(
+  () => api.tips(),
+  new URL("../data/tips.json", import.meta.url),
+)
+  .then(({ data }) => {
+    TIPS = data.tips;
+    FACTORS = data.carbonFactors;
     renderFilters();
     renderTips();
   })
-  .catch(() => toast("Could not load the eco library.", "err"));
+  .catch((error) => {
+    console.error("Could not load the eco library:", error);
+    toast("Could not load the eco library.", "err");
+  });
 
 function renderFilters() {
   const cats = ["All", ...new Set(TIPS.map((t) => t.category))];
@@ -33,7 +41,7 @@ function renderFilters() {
 
 function renderTips() {
   const rows = TIPS.filter((t) => category === "All" || t.category === category);
-  $("#tips").innerHTML = rows
+  tipsContainer.innerHTML = rows
     .map(
       (t) => `<article class="card card-hover" style="padding:22px">
         <div style="display:flex;justify-content:space-between;gap:8px">

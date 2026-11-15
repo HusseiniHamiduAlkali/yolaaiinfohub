@@ -3,12 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>DealzInfo — Yola Market Pulse: live commodity prices</title>
+    <title>DealzInfo — Yola market guide and price examples</title>
     <meta
       name="description"
-      content="Track commodity prices, compare Yola markets, follow price trends and find trusted local businesses across Yola and Adamawa State."
+      content="Browse static market guides, illustrative commodity prices, comparison examples and sample local business profiles for Yola and Adamawa State."
     />
-    <base href="/dealzinfo/" />
     <link rel="canonical" href="/dealzinfo/index.html" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,45 +16,95 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="../../../fontawesome/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <link rel="stylesheet" href="/components/dealzinfo/public/css/dealz.css"/>
+    <link rel="stylesheet" href="css/dealz.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <div id="site-header"></div>
+    <header class="site-header">
+      <div class="wrap">
+        <div class="header-bar">
+          <a class="brand" href="/dealzinfo/"><span class="brand-mark"><i class="fas fa-chart-column"></i></span><span class="brand-text"><strong>DealzInfo</strong><span>Yola Market Pulse</span></span></a>
+          <div class="header-actions">
+            <a class="button button-gold button-sm" href="/dealzinfo/submit.html"><i class="fas fa-plus"></i><span class="hide-xs">Submit data</span></a>
+            <button class="icon-button" type="button" data-theme-toggle aria-label="Switch between light and dark mode"><i class="fas fa-moon"></i></button>
+            <button class="icon-button nav-toggle" type="button" aria-expanded="false" aria-label="Show sections menu"><i class="fas fa-bars"></i></button>
+          </div>
+        </div>
+        <nav class="site-nav" data-open="false" aria-label="DealzInfo sections">
+          <ul>
+            <li><a href="/dealzinfo/" aria-current="page"><i class="fas fa-gauge-high"></i> Overview</a></li>
+            <li><a href="/dealzinfo/prices.html"><i class="fas fa-basket-shopping"></i> Prices</a></li>
+            <li><a href="/dealzinfo/compare.html"><i class="fas fa-scale-balanced"></i> Compare</a></li>
+            <li><a href="/dealzinfo/trends.html"><i class="fas fa-chart-line"></i> Trends</a></li>
+            <li><a href="/dealzinfo/markets.html"><i class="fas fa-store"></i> Markets</a></li>
+            <li><a href="/dealzinfo/map.html"><i class="fas fa-map-location-dot"></i> Map</a></li>
+            <li><a href="/dealzinfo/businesses.html"><i class="fas fa-building"></i> Businesses</a></li>
+            <li><a href="/dealzinfo/alerts.html"><i class="fas fa-bell"></i> Alerts</a></li>
+            <li><a href="/dealzinfo/watchlist.html"><i class="fas fa-star"></i> Watchlist</a></li>
+            <li><a href="/dealzinfo/history.html"><i class="fas fa-clock-rotate-left"></i> History</a></li>
+            <li><a href="/dealzinfo/currency.html"><i class="fas fa-coins"></i> Currency</a></li>
+            <li><a href="/dealzinfo/submit.html"><i class="fas fa-paper-plane"></i> Submit data</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
 
     <main id="main">
       <div class="wrap stack-lg">
         <section class="hero">
-          <p class="eyebrow">Yola Market Pulse</p>
-          <h1>Know today's market price <span class="gold-text">before you leave home</span></h1>
-          <p>
-            DealzInfo tracks commodity prices across Yola's markets, compares them side by side and connects
-            you to verified local businesses.
-          </p>
-          <form class="row" id="search-form" role="search" style="margin-top: 1rem; gap: 0.5rem">
-            <label class="sr-only" for="search-input">Search commodities, markets or businesses</label>
-            <input
-              id="search-input"
-              type="search"
-              placeholder="Search rice, Jimeta market, grains depot…"
-              style="flex: 1 1 16rem"
-            />
-            <button class="button button-gold" type="submit">Search</button>
-          </form>
-          <div class="chip-row" id="quick-links" style="margin-top: 0.75rem"></div>
+          <div class="hero-content">
+            <p class="eyebrow">Yola Market Pulse</p>
+            <h1>Explore Yola markets <span class="gold-text">with a practical guide</span></h1>
+            <p>
+              Browse illustrative price examples, learn what to compare when shopping, and explore sample
+              market and business directory entries for Yola and Adamawa. This static guide is for
+              orientation only; confirm details with local traders before making decisions.
+            </p>
+            <div class="row" style="margin-top: 1rem">
+              <a class="button button-gold" href="/dealzinfo/prices.html">Browse example prices</a>
+              <a class="button button-outline" href="/dealzinfo/markets.html">Explore Yola markets</a>
+            </div>
+            <div class="chip-row" style="margin-top: 0.9rem" aria-label="Popular commodities">
+              <a class="chip" href="/dealzinfo/compare.html">Rice</a><a class="chip" href="/dealzinfo/compare.html">Maize</a><a class="chip" href="/dealzinfo/compare.html">Beans</a><a class="chip" href="/dealzinfo/compare.html">Tomatoes</a><a class="chip" href="/dealzinfo/compare.html">Yam</a>
+            </div>
+          </div>
+          <div class="hero-panel">
+            <div class="mini-metric">
+              <span class="mini-label">Example best buy</span>
+              <strong>Rice (5kg)</strong>
+              <small>Example price · Yola North</small>
+            </div>
+            <div class="mini-metric accent">
+              <span class="mini-label">Fastest trend</span>
+              <strong>Maize: sample trend</strong>
+              <small>Illustrative, not recorded data</small>
+            </div>
+          </div>
         </section>
 
         <section aria-labelledby="stats-heading" class="stack">
-          <h2 id="stats-heading">Market snapshot</h2>
-          <div class="grid grid-4" id="stats"></div>
+          <div class="section-head">
+            <h2 id="stats-heading">Market snapshot</h2>
+            <p class="section-copy">A quick overview of the illustrative prices, example market guides and sample business profiles on this page.</p>
+          </div>
+          <div class="grid grid-4">
+            <article class="card stat"><p class="label">Markets covered</p><p class="value">6</p><p class="tiny muted">Example directory locations</p></article>
+            <article class="card stat"><p class="label">Commodity groups</p><p class="value">7+</p><p class="tiny muted">Food, grains, fish and more</p></article>
+            <article class="card stat"><p class="label">Price history</p><p class="value">180 days</p><p class="tiny muted">Illustrative sample range</p></article>
+            <article class="card stat"><p class="label">Local listings</p><p class="value">10</p><p class="tiny muted">Sample business profiles</p></article>
+          </div>
         </section>
 
         <section aria-labelledby="latest-heading" class="stack">
           <div class="row row-between">
-            <h2 id="latest-heading">Latest prices</h2>
+            <h2 id="latest-heading">Example prices</h2>
             <a class="button button-outline button-sm" href="prices.html">View all prices</a>
           </div>
-          <div class="grid grid-3" id="latest"></div>
+          <div class="grid grid-3">
+            <article class="card"><div class="card-head"><h3>Rice (local)</h3><span class="badge badge-down">Example</span></div><p class="price">₦1,850 <span class="small muted">/ kg</span></p><p class="small muted">Commonly traded at Yola Main Market. Check the variety, grade and bag size before comparing.</p></article>
+            <article class="card"><div class="card-head"><h3>Maize</h3><span class="badge badge-gold">Example</span></div><p class="price">₦780 <span class="small muted">/ kg</span></p><p class="small muted">A staple grain traded in Yola and nearby farming communities. Seasonal supply can affect local prices.</p></article>
+            <article class="card"><div class="card-head"><h3>Beans (cowpea)</h3><span class="badge badge-down">Example</span></div><p class="price">₦1,420 <span class="small muted">/ kg</span></p><p class="small muted">Variety, cleaning and storage condition influence the asking price from one trader to another.</p></article>
+          </div>
         </section>
 
         <section aria-labelledby="alerts-heading" class="stack">
@@ -63,12 +112,19 @@
             <h2 id="alerts-heading">Movements &amp; alerts</h2>
             <a class="button button-outline button-sm" href="alerts.html">All alerts</a>
           </div>
-          <div class="grid grid-2" id="alerts"></div>
+          <div class="grid grid-2">
+            <article class="card"><span class="badge badge-warn">Market note</span><h3>Seasonal supply shapes grain prices</h3><p class="small muted">Harvest timing, transport costs and demand can move prices quickly. Compare the same unit and quality at more than one stall.</p></article>
+            <article class="card"><span class="badge badge-gold">Data reminder</span><h3>Always check the quote date</h3><p class="small muted">A market price is only useful when the product, unit, location and survey date are clear. Confirm the final price directly with the seller.</p></article>
+          </div>
         </section>
 
         <section aria-labelledby="featured-heading" class="stack">
           <h2 id="featured-heading">Featured markets</h2>
-          <div class="grid grid-3" id="featured-markets"></div>
+          <div class="grid grid-3">
+            <a class="card" href="/dealzinfo/markets.html#market-yola-main"><h3>Yola Main Market</h3><p class="small muted">Yola South · Mon–Sat, 7:00 AM–6:00 PM</p><p class="small">A large general market for grains, foodstuff, livestock and household goods.</p><span class="badge badge-gold">Market guide</span></a>
+            <a class="card" href="/dealzinfo/markets.html#market-jimeta"><h3>Jimeta Modern Market</h3><p class="small muted">Jimeta · Daily, 6:30 AM–7:00 PM</p><p class="small">A busy trading centre serving Jimeta and Yola North with food, fish, textiles and everyday goods.</p><span class="badge badge-gold">Market guide</span></a>
+            <a class="card" href="/dealzinfo/markets.html#market-kasuwan-tike"><h3>Kasuwan Tike</h3><p class="small muted">Yola North · Mon–Sat, 7:00 AM–5:30 PM</p><p class="small">A neighbourhood market known for fresh vegetables, tomatoes, pepper and fruit.</p><span class="badge badge-gold">Market guide</span></a>
+          </div>
         </section>
 
         <section aria-labelledby="biz-heading" class="stack">
@@ -76,20 +132,38 @@
             <h2 id="biz-heading">Featured businesses</h2>
             <a class="button button-outline button-sm" href="businesses.html">Business directory</a>
           </div>
-          <div class="grid grid-3" id="featured-businesses"></div>
+          <div class="grid grid-3">
+            <a class="card" href="/dealzinfo/businesses.html#business-sabon-gari"><div class="card-head"><h3>Sabon Gari Grains Depot</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Wholesaler · Yola South</p><p class="small">Example of a bulk grains supplier profile for rice, maize, millet and sorghum.</p></a>
+            <a class="card" href="/dealzinfo/businesses.html#business-jimeta-fresh"><div class="card-head"><h3>Jimeta Fresh Foods</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Grocery shop · Jimeta</p><p class="small">Example of a neighbourhood grocery profile for spices and household essentials.</p></a>
+            <a class="card" href="/dealzinfo/businesses.html#business-agro-inputs"><div class="card-head"><h3>Adamawa Agro Inputs</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Agricultural supplier · Girei</p><p class="small">Example of an agricultural supplier profile for fertilizer, seeds and farm tools.</p></a>
+          </div>
         </section>
 
         <section aria-labelledby="ann-heading" class="stack">
           <h2 id="ann-heading">Notices</h2>
-          <div class="grid grid-2" id="announcements"></div>
+          <div class="grid grid-2">
+            <article class="card"><p class="tiny muted">BUYER GUIDE</p><h3>Compare like for like</h3><p class="small">Check the same commodity grade, unit and quantity at each market. A per-bag quote cannot be compared fairly with a per-kilogram quote without converting it.</p></article>
+            <article class="card"><p class="tiny muted">COMMUNITY NOTE</p><h3>Help improve local market information</h3><p class="small">Keep a note of where and when you checked a price. Clear, recent observations help shoppers make better-informed decisions.</p></article>
+          </div>
+        </section>
+              <section class="live-panel stack" data-live="prices" aria-live="polite" aria-labelledby="live-index">
+          <div class="row row-between"><h2 id="live-index"><i class="fas fa-signal"></i> Latest prices</h2><span class="live-status">Checking for live data…</span></div>
+          <p class="small muted">This area fills in automatically with the newest reports when the DealzInfo server is online.</p>
+          <div class="live-slot"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div>
+          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now. The examples on this page still show how everything works.</p></template>
+        </section>
+        <section class="guide-section stack" aria-labelledby="how-index">
+          <div class="section-head"><h2 id="how-index"><i class="fas fa-route"></i> How it works</h2><p class="section-copy">Three simple steps to get the most from this page.</p></div>
+          <div class="guide-grid"><article class="card step-card"><span class="step-num">1</span><h3>Pick an item</h3><p class="small muted">Search or tap a popular commodity like rice or maize.</p></article><article class="card step-card"><span class="step-num">2</span><h3>Compare markets</h3><p class="small muted">See which Yola market lists the lower price for the same unit.</p></article><article class="card step-card"><span class="step-num">3</span><h3>Shop smarter</h3><p class="small muted">Visit with a target price and confirm with the trader.</p></article></div>
+        </section>
+        <section class="guide-grid" aria-label="Tips and questions">
+          <article class="card"><h2><i class="fas fa-lightbulb"></i> Smart tips</h2><ul class="tip-list"><li><i class="fas fa-circle-check"></i><span class="small">Always compare the same unit — kg, mudu or bag.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Early mornings usually have the freshest produce.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Check the quote date before relying on a price.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Share prices you see to help other shoppers.</span></li></ul></article>
+          <div class="faq"><h2><i class="fas fa-circle-question"></i> Common questions</h2><details><summary>Are these prices live?</summary><p class="small muted">When the DealzInfo server is online, the live section above shows the latest reports. Otherwise you see clearly marked examples.</p></details><details><summary>Which markets are covered?</summary><p class="small muted">Yola Main Market, Jimeta Modern Market, Kasuwan Tike, Numan, Girei and more across Adamawa.</p></details><details><summary>Can I add a price?</summary><p class="small muted">Yes — use Submit data. Every report is checked before it appears.</p></details></div>
         </section>
       </div>
     </main>
 
-    <div id="site-footer"></div>
-    <script src="/components/dealzinfo/public/js/shell.js"></script>
-    <script src="/components/dealzinfo/public/js/pages/overview.js"></script>
-    <script type="module" src="/js/shell.js"></script>
-    <script type="module" src="js/pages/overview.js"></script>
+    <footer class="site-footer"><div class="wrap"><div class="footer-grid"><section><h3><i class="fas fa-chart-column"></i> About DealzInfo</h3><p class="small">Yola Market Pulse helps shoppers, traders and families in Yola and Adamawa compare market prices and find trusted local businesses.</p><p class="small footer-tag"><i class="fas fa-circle-info"></i> Data comes from field surveys and approved community reports. Example content is clearly marked.</p></section><section><h3><i class="fas fa-compass"></i> Explore</h3><ul><li><a href="/dealzinfo/prices.html">Prices</a></li><li><a href="/dealzinfo/compare.html">Compare</a></li><li><a href="/dealzinfo/trends.html">Trends</a></li><li><a href="/dealzinfo/markets.html">Markets</a></li><li><a href="/dealzinfo/currency.html">Currency</a></li></ul></section><section><h3><i class="fas fa-hands-helping"></i> Contribute</h3><ul><li><a href="/dealzinfo/submit.html">Share a price</a></li><li><a href="/dealzinfo/businesses.html">Business directory</a></li><li><a href="/components/admin/admin-dealz.html">Dealz Admin</a></li></ul></section></div><div class="footer-bottom"><p>© 2026 DealzInfo · Yola AI Info Hub. Always check the quote date, unit, quality and market before you buy.</p></div></div></footer>
+    <script type="module" src="/dealzinfo/js/shell.js"></script>
   </body>
 </html>

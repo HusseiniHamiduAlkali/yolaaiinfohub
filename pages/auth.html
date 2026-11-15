@@ -359,6 +359,17 @@
                                         </div>
 
                                         <div class="form-field form-field-full">
+                                            <label class="form-label" for="su-postcode">NIPOST Postcode (optional)</label>
+                                            <div class="input-wrap">
+                                                <i class="fas fa-mail-bulk input-icon" aria-hidden="true"></i>
+                                                <input type="text" id="su-postcode" name="postcode" class="form-input" placeholder="e.g., EK-01-A03-FK-01" autocomplete="off" aria-expanded="false" aria-controls="su-postcodeSuggestions">
+                                                <button class="input-action" id="su-postcodeClear" type="button" aria-label="Clear postcode" hidden><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                                            </div>
+                                            <ul class="suggestions nipost-suggestions" id="su-postcodeSuggestions" role="listbox" hidden></ul>
+                                            <small class="form-hint" id="su-postcodeStatus">Choose a suggested match to review its location; address entry remains manual.</small>
+                                        </div>
+
+                                        <div class="field-group">
                                             <label class="form-label" for="su-address">Address <span class="required">*</span></label>
                                             <textarea class="form-input" id="su-address" name="address" rows="3" placeholder="Your address or nearest landmark" required></textarea>
                                         </div>
@@ -616,7 +627,7 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="../scripts/states-lgas.js"></script>
     <script src="/scripts/apiConfig.js"></script>
+    <script src="/scripts/nipostPostcode.js"></script>
     <script src="scripts/auth.js"></script>
 </body>
 </html>
-

@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yola, Adamawa State — City Profile | Yola AI Info Hub</title>
+<meta name="description" content="Discover Yola, capital of Adamawa State, Nigeria: history, landscapes, landmarks, development, commerce, culture and travel facts.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="/fontawesome/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+  (function(){try{if(localStorage.getItem('yola-theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();
+</script>
+<style>
+:root{
+  --emerald-950:#032a23;--emerald:#064e3b;--emerald-800:#075c46;--forest:#0d7a5f;--bright:#10b981;
+  --gold:#c9a84c;--gold-light:#f2d681;--cream:#f5f0e0;--mint:#ccebdd;
+  --bg:#fbf8ef;--surface:#ffffff;--surface-2:#f5f0e0;--text:#13271f;--muted:#4f6359;--line:#e6dcc0;
+  --shadow:0 10px 30px -12px rgba(6,78,59,.28);--radius:18px;
+  --serif:'Fraunces',Georgia,serif;--sans:'Manrope',system-ui,sans-serif;
+}
+[data-theme="dark"]{
+  --bg:#07120e;--surface:#0f1f19;--surface-2:#132a21;--text:#eaf3ee;--muted:#a5bab0;--line:#21392f;
+  --shadow:0 10px 30px -12px rgba(0,0,0,.6);--cream:#1a3029;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);line-height:1.65;transition:background .3s,color .3s}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{font-family:var(--serif);line-height:1.15}
+.wrap{width:min(1180px,92%);margin-inline:auto}
+
+/* Top bar */
+.topbar{position:sticky;top:0;z-index:50;background:rgba(6,78,59,.94);backdrop-filter:blur(10px);color:#fff;border-bottom:1px solid rgba(201,168,76,.35)}
+[data-theme="dark"] .topbar{background:rgba(3,22,17,.94)}
+.topbar .wrap{display:flex;align-items:center;gap:.75rem;height:62px}
+.icon-btn{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:12px;border:1px solid rgba(242,214,129,.35);background:rgba(255,255,255,.08);color:var(--gold-light);cursor:pointer;font-size:1rem;text-decoration:none;transition:.2s}
+.icon-btn:hover{background:var(--gold);color:var(--emerald-950)}
+.back-btn{width:auto;padding:0 .9rem;gap:.5rem;display:inline-flex;align-items:center;font-weight:700;font-size:.9rem; justify-content: center;}
+.brand{display:flex;align-items:center;gap:.55rem;font-family:var(--serif);font-weight:700;font-size:1.1rem;margin-right:auto}
+.brand i{color:var(--gold-light)}
+.nav{display:flex;gap:.2rem}
+.nav a{text-decoration:none;font-size:.86rem;font-weight:600;padding:.45rem .7rem;border-radius:9px;color:#e7f3ee}
+.nav a:hover{background:rgba(242,214,129,.15);color:var(--gold-light)}
+@media(max-width:960px){.nav{display:none}.back-btn span{display:none}.back-btn{width:42px;padding:0}}
+
+/* Hero */
+.hero{position:relative;min-height:88vh;display:flex;align-items:flex-end;color:#fff;overflow:hidden}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,42,35,.2) 0%,rgba(3,42,35,.55) 45%,rgba(3,42,35,.96) 100%)}
+.hero .wrap{position:relative;z-index:1;padding:5rem 0 3rem}
+.kicker{display:inline-flex;align-items:center;gap:.5rem;background:rgba(201,168,76,.18);border:1px solid var(--gold);color:var(--gold-light);padding:.35rem .9rem;border-radius:99px;font-size:.8rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.hero h1{font-size:clamp(2.6rem,7vw,5.4rem);margin:.9rem 0 .6rem}
+.hero h1 em{font-style:normal;color:var(--gold-light)}
+.hero p.lead{max-width:640px;font-size:clamp(1rem,1.8vw,1.18rem);color:#dcefe6}
+.hero-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.6rem}
+.btn{display:inline-flex;align-items:center;gap:.55rem;padding:.8rem 1.25rem;border-radius:12px;font-weight:700;text-decoration:none;font-size:.95rem;border:1px solid transparent;cursor:pointer}
+.btn-gold{background:linear-gradient(135deg,var(--gold-light),var(--gold));color:var(--emerald-950)}
+.btn-ghost{border-color:rgba(255,255,255,.4);color:#fff;background:rgba(255,255,255,.08)}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:.8rem;margin-top:2.4rem}
+.stat{background:rgba(255,255,255,.08);border:1px solid rgba(242,214,129,.28);border-radius:14px;padding:.9rem 1rem;backdrop-filter:blur(6px)}
+.stat i{color:var(--gold-light)}
+.stat b{display:block;font-family:var(--serif);font-size:1.35rem;margin-top:.25rem}
+.stat small{color:#c4ddd2;font-size:.78rem}
+@media(max-width:860px){.stats{grid-template-columns:repeat(2,1fr)}.stats .stat:last-child{grid-column:span 2}.hero{min-height:auto}.hero .wrap{padding-top:9rem}}
+
+/* Mobile jump chips */
+.jump{display:none;overflow-x:auto;gap:.5rem;padding:.8rem 4%;background:var(--surface);border-bottom:1px solid var(--line);scrollbar-width:none;position:sticky;top:62px;z-index:40}
+.jump a{flex:0 0 auto;text-decoration:none;font-size:.82rem;font-weight:700;padding:.45rem .85rem;border-radius:99px;background:var(--surface-2);color:var(--forest);border:1px solid var(--line)}
+[data-theme="dark"] .jump a{color:var(--gold-light)}
+@media(max-width:960px){.jump{display:flex}}
+
+/* Sections */
+section.block{padding:clamp(3rem,7vw,5.5rem) 0;scroll-margin-top:70px}
+section.alt{background:var(--surface-2)}
+.sec-head{max-width:720px;margin-bottom:2.2rem}
+.eyebrow{display:inline-flex;gap:.45rem;align-items:center;color:var(--forest);font-weight:800;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase}
+[data-theme="dark"] .eyebrow{color:var(--gold-light)}
+.sec-head h2{font-size:clamp(1.8rem,4vw,2.8rem);margin:.4rem 0 .7rem}
+.sec-head h2 span{color:var(--gold)}
+.sec-head p{color:var(--muted)}
+.split{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(1.5rem,4vw,3.5rem);align-items:center}
+.split.rev>:first-child{order:2}
+@media(max-width:860px){.split{grid-template-columns:1fr}.split.rev>:first-child{order:0}}
+.figure{position:relative;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);cursor:zoom-in}
+.figure img{width:100%;aspect-ratio:4/3;object-fit:cover;transition:transform .6s}
+.figure:hover img{transform:scale(1.04)}
+.figure figcaption{position:absolute;left:0;right:0;bottom:0;padding:1rem 1.1rem;background:linear-gradient(transparent,rgba(3,42,35,.92));color:#fff;font-size:.86rem}
+.figure figcaption i{color:var(--gold-light);margin-right:.35rem}
+.prose p{margin-bottom:1rem;color:var(--muted)}
+.prose p strong{color:var(--text)}
+
+/* Timeline */
+.timeline{position:relative;margin-top:2.5rem;display:grid;gap:1.1rem}
+.timeline::before{content:"";position:absolute;left:21px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--gold),var(--forest))}
+.tl{position:relative;padding-left:62px}
+.tl .dot{position:absolute;left:0;top:0;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--emerald);color:var(--gold-light);border:3px solid var(--bg)}
+.tl .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:1rem 1.2rem;box-shadow:var(--shadow)}
+.tl .yr{font-family:var(--serif);font-weight:800;color:var(--gold);font-size:1.1rem}
+.tl h3{font-size:1.08rem;margin:.15rem 0 .3rem}
+.tl p{color:var(--muted);font-size:.93rem}
+@media(min-width:900px){
+  .timeline::before{left:50%}
+  .tl{width:50%;padding-left:0;padding-right:46px}
+  .tl .dot{left:auto;right:-22px}
+  .tl:nth-child(even){margin-left:50%;padding-right:0;padding-left:46px}
+  .tl:nth-child(even) .dot{right:auto;left:-22px}
+}
+
+/* Cards grid */
+.grid{display:grid;gap:1.1rem;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.card-i{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:1.4rem;box-shadow:var(--shadow);transition:transform .25s,border-color .25s}
+.card-i:hover{transform:translateY(-4px);border-color:var(--gold)}
+.card-i .ic{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;font-size:1.25rem;background:linear-gradient(135deg,var(--emerald),var(--forest));color:var(--gold-light);margin-bottom:.9rem}
+.card-i h3{font-size:1.12rem;margin-bottom:.35rem}
+.card-i p{color:var(--muted);font-size:.93rem}
+.card-i .meta{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.8rem}
+.tag{font-size:.74rem;font-weight:700;padding:.25rem .6rem;border-radius:99px;background:var(--mint);color:var(--emerald)}
+[data-theme="dark"] .tag{background:#173a2e;color:var(--gold-light)}
+
+/* Feature list */
+.ticks{list-style:none;display:grid;gap:.7rem;margin-top:1rem}
+.ticks li{display:flex;gap:.7rem;align-items:flex-start;color:var(--muted)}
+.ticks i{color:var(--forest);margin-top:.3rem}
+[data-theme="dark"] .ticks i{color:var(--bright)}
+
+/* Banner quote */
+.banner{background:linear-gradient(135deg,var(--emerald-950),var(--emerald) 55%,var(--forest));color:#fff;border-radius:24px;padding:clamp(1.8rem,5vw,3.2rem);position:relative;overflow:hidden}
+.banner::after{content:"\f10d";font-family:"Font Awesome 6 Free";font-weight:900;position:absolute;right:2rem;top:.5rem;font-size:7rem;color:rgba(242,214,129,.12)}
+.banner blockquote{font-family:var(--serif);font-size:clamp(1.25rem,2.8vw,1.9rem);max-width:820px}
+.banner cite{display:block;margin-top:1rem;color:var(--gold-light);font-style:normal;font-weight:700}
+
+/* Economy bars */
+.bars{display:grid;gap:1rem;margin-top:1.3rem}
+.bar label{display:flex;justify-content:space-between;font-weight:700;font-size:.9rem;margin-bottom:.35rem}
+.bar .track{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar .fill{height:100%;width:0;background:linear-gradient(90deg,var(--forest),var(--gold));border-radius:99px;transition:width 1.4s ease}
+
+/* Gallery */
+.gallery{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:200px;gap:.8rem}
+.gallery .figure img{aspect-ratio:auto;height:100%}
+.gallery .figure:nth-child(1){grid-column:span 2;grid-row:span 2}
+.gallery .figure:nth-child(4){grid-column:span 2}
+@media(max-width:760px){.gallery{grid-template-columns:1fr 1fr;grid-auto-rows:150px}.gallery .figure:nth-child(1){grid-column:span 2;grid-row:span 1}}
+
+/* Info table */
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.8rem}
+.fact{display:flex;gap:.85rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.95rem 1rem}
+.fact i{width:40px;height:40px;flex:0 0 40px;border-radius:11px;display:grid;place-items:center;background:var(--surface-2);color:var(--gold)}
+.fact small{display:block;color:var(--muted);font-size:.76rem;text-transform:uppercase;letter-spacing:.05em}
+.fact b{font-size:.96rem}
+
+/* Accordion */
+.faq details{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:.7rem;overflow:hidden}
+.faq summary{cursor:pointer;list-style:none;padding:1rem 1.2rem;font-weight:700;display:flex;justify-content:space-between;gap:1rem}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary i{color:var(--gold);transition:transform .25s}
+.faq details[open] summary i{transform:rotate(45deg)}
+.faq details p{padding:0 1.2rem 1.1rem;color:var(--muted)}
+
+.note{display:flex;gap:.7rem;font-size:.86rem;color:var(--muted);background:var(--surface);border:1px dashed var(--gold);border-radius:12px;padding:.9rem 1rem;margin-top:2rem}
+.note i{color:var(--gold);margin-top:.2rem}
+
+/* Footer */
+footer{background:var(--emerald-950);color:#cfe3da;padding:3.5rem 0 1.5rem;margin-top:0}
+.foot{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:2rem}
+footer h4{color:var(--gold-light);font-family:var(--serif);margin-bottom:.8rem}
+footer ul{list-style:none;display:grid;gap:.45rem}
+footer a{text-decoration:none;font-size:.92rem}
+footer a:hover{color:var(--gold-light)}
+.socials{display:flex;gap:.5rem;margin-top:1rem}
+.socials a{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(242,214,129,.25)}
+.socials a:hover{background:var(--gold);color:var(--emerald-950)}
+.copy{border-top:1px solid rgba(242,214,129,.15);margin-top:2.5rem;padding-top:1.2rem;font-size:.82rem;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem}
+@media(max-width:860px){.foot{grid-template-columns:1fr 1fr}.foot>:first-child{grid-column:span 2}}
+
+/* Lightbox & to-top */
+.lightbox{position:fixed;inset:0;z-index:100;background:rgba(2,20,16,.92);display:grid;place-items:center;padding:1.5rem}
+.lightbox img{max-height:80vh;border-radius:14px}
+.lightbox p{color:#fff;text-align:center;margin-top:.8rem}
+.lightbox .icon-btn{position:absolute;top:1rem;right:1rem}
+.to-top{position:fixed;right:1rem;bottom:1rem;z-index:60;background:var(--gold);color:var(--emerald-950);border:none;width:46px;height:46px;border-radius:14px;box-shadow:var(--shadow);cursor:pointer;opacity:0;pointer-events:none;transition:.3s}
+.to-top.show{opacity:1;pointer-events:auto}
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .7s,transform .7s}
+.reveal.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a href="../../../index.html" class="icon-btn back-btn" id="backBtn" aria-label="Go back"><i class="fa-solid fa-arrow-left"></i><span>Back</span></a>
+    <div class="brand"><i class="fa-solid fa-landmark-dome"></i> Yola City</div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#history">History</a><a href="#landscape">Landscape</a><a href="#landmarks">Landmarks</a>
+      <a href="#development">Development</a><a href="#economy">Economy</a><a href="#culture">Culture</a><a href="#visit">Visit</a>
+    </nav>
+    <button class="icon-btn" id="themeBtn" aria-label="Toggle dark mode"><i class="fa-solid fa-moon"></i></button>
+  </div>
+</header>
+
+<div class="jump" aria-label="Jump to section">
+  <a href="#history"><i class="fa-solid fa-scroll"></i> History</a><a href="#landscape"><i class="fa-solid fa-mountain-sun"></i> Landscape</a>
+  <a href="#landmarks"><i class="fa-solid fa-building-columns"></i> Landmarks</a><a href="#development"><i class="fa-solid fa-city"></i> Development</a>
+  <a href="#economy"><i class="fa-solid fa-store"></i> Economy</a><a href="#culture"><i class="fa-solid fa-drum"></i> Culture</a>
+  <a href="#visit"><i class="fa-solid fa-plane"></i> Visit</a><a href="#faq"><i class="fa-solid fa-circle-question"></i> FAQ</a>
+</div>
+
+<section class="hero">
+  <img src="../images/benue.jpg" alt="Sunset over the River Benue with fishermen in canoes near Yola">
+  <div class="wrap">
+    <span class="kicker"><i class="fa-solid fa-location-dot"></i> Adamawa State · North-East Nigeria</span>
+    <h1>Yola — <em>Land of Beauty</em><br>on the River Benue</h1>
+    <p class="lead">Founded in 1841 as the seat of the Fombina (Adamawa) Emirate, Yola has grown into a twin city of royal heritage and modern commerce — where the ancient town meets bustling Jimeta, framed by hills, floodplains and the great Benue.</p>
+    <div class="hero-actions">
+      <a href="#history" class="btn btn-gold"><i class="fa-solid fa-compass"></i> Explore the city</a>
+      <a href="#visit" class="btn btn-ghost"><i class="fa-solid fa-suitcase-rolling"></i> Plan a visit</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><i class="fa-solid fa-calendar-days"></i><b>1841</b><small>Year founded</small></div>
+      <div class="stat"><i class="fa-solid fa-people-group"></i><b>~500k+</b><small>Metro population (est.)</small></div>
+      <div class="stat"><i class="fa-solid fa-crown"></i><b>Lamidate</b><small>Seat of the Lamido of Adamawa</small></div>
+      <div class="stat"><i class="fa-solid fa-water"></i><b>Benue</b><small>River valley city</small></div>
+      <div class="stat"><i class="fa-solid fa-temperature-high"></i><b>Tropical</b><small>Wet & dry savannah climate</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- Overview -->
+<section class="block">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow"><i class="fa-solid fa-circle-info"></i> At a glance</span>
+      <h2>City <span>quick facts</span></h2>
+      <p>Yola is the capital of Adamawa State. Today the name covers two linked towns: <strong>Yola Town</strong> (the historic emirate capital, Yola South) and <strong>Jimeta</strong> (the administrative and commercial centre, Yola North).</p>
+    </div>
+    <div class="facts reveal">
+      <div class="fact"><i class="fa-solid fa-flag"></i><div><small>Country</small><b>Nigeria</b></div></div>
+      <div class="fact"><i class="fa-solid fa-map"></i><div><small>State</small><b>Adamawa (capital)</b></div></div>
+      <div class="fact"><i class="fa-solid fa-map-pin"></i><div><small>Coordinates</small><b>≈ 9.2° N, 12.5° E</b></div></div>
+      <div class="fact"><i class="fa-solid fa-layer-group"></i><div><small>LGAs</small><b>Yola North & Yola South</b></div></div>
+      <div class="fact"><i class="fa-solid fa-language"></i><div><small>Main languages</small><b>Fulfulde, Hausa, English</b></div></div>
+      <div class="fact"><i class="fa-solid fa-clock"></i><div><small>Time zone</small><b>WAT (UTC+1)</b></div></div>
+      <div class="fact"><i class="fa-solid fa-plane-arrival"></i><div><small>Airport</small><b>Yola Airport (YOL)</b></div></div>
+      <div class="fact"><i class="fa-solid fa-phone"></i><div><small>Dialling code</small><b>+234</b></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- History -->
+<section class="block alt" id="history">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow"><i class="fa-solid fa-scroll"></i> Historic background</span>
+        <div class="sec-head" style="margin-bottom:1rem"><h2>From Fombina to <span>a modern capital</span></h2></div>
+        <div class="prose">
+          <p>Yola's story begins with <strong>Modibbo Adama bin Ardo Hassan</strong>, a Fulani scholar who received a flag from Sheikh Usman dan Fodio in the early 19th century to spread the Sokoto Caliphate's reforms into the lands of "Fombina" — the south. The vast emirate that grew from his campaigns came to be known as <strong>Adamawa</strong>, after him.</p>
+          <p>After several earlier capitals, the emirate seat settled at <strong>Yola in 1841</strong>. From here the Lamido (emir) ruled a territory stretching deep into present-day Cameroon, making Yola a centre of Islamic scholarship, trade and diplomacy.</p>
+          <p>In the colonial era the emirate was divided between British and German spheres. Yola became part of British Northern Nigeria, while much of old Adamawa went to Kamerun. The <strong>Lamido of Adamawa</strong> remains one of Nigeria's most respected traditional rulers today.</p>
+        </div>
+      </div>
+      <figure class="figure reveal" data-zoom>
+        <img src="../images/palace.jpg" alt="Emir's palace with horsemen in durbar regalia" loading="lazy">
+        <figcaption><i class="fa-solid fa-crown"></i>Royal heritage — palace architecture and durbar horsemen (illustrative)</figcaption>
+      </figure>
+    </div>
+
+    <div class="timeline">
+      <div class="tl reveal"><div class="dot"><i class="fa-solid fa-flag"></i></div><div class="card"><span class="yr">1806–1809</span><h3>Modibbo Adama receives the flag</h3><p>Commissioned by Usman dan Fodio to establish the emirate of Fombina in the south-east.</p></div></div>
+      <div class="tl reveal"><div class="dot"><i class="fa-solid fa-landmark"></i></div><div class="card"><span class="yr">1841</span><h3>Yola becomes the capital</h3><p>The emirate seat is established at Yola near the Benue, beginning the city's royal era.</p></div></div>
+      <div class="tl reveal"><div class="dot"><i class="fa-solid fa-ship"></i></div><div class="card"><span class="yr">Late 1800s</span><h3>River trade & explorers</h3><p>European traders and explorers arrive via the Benue; Jimeta grows as a river port and trading post.</p></div></div>
+      <div class="tl reveal"><div class="dot"><i class="fa-solid fa-scale-balanced"></i></div><div class="card"><span class="yr">1901</span><h3>British occupation</h3><p>Yola is taken into the Protectorate of Northern Nigeria; the old emirate is split by colonial borders.</p></div></div>
+      <div class="tl reveal"><div class="dot"><i class="fa-solid fa-map"></i></div><div class="card"><span class="yr">1976 → 1991</span><h3>State capital</h3><p>Yola becomes capital of Gongola State (1976), then of the new Adamawa State in 1991.</p></div></div>
+      <div class="tl reveal"><div class="dot"><i class="fa-solid fa-graduation-cap"></i></div><div class="card"><span class="yr">1981 · 2004</span><h3>Centres of learning</h3><p>Federal University of Technology (now Modibbo Adama University) and the American University of Nigeria open.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Landscape -->
+<section class="block" id="landscape">
+  <div class="wrap">
+    <div class="split rev">
+      <div class="reveal">
+        <span class="eyebrow"><i class="fa-solid fa-mountain-sun"></i> Landscapes</span>
+        <div class="sec-head" style="margin-bottom:1rem"><h2>Rivers, hills & <span>golden savannah</span></h2></div>
+        <div class="prose">
+          <p>Yola lies in the <strong>Upper Benue valley</strong>, on low ground along the river's southern bank. The landscape alternates between fertile floodplains, sandy riverbanks and rocky inselbergs rising from the savannah.</p>
+          <p>The rainy season (roughly May–October) turns the plains lush and green; the dry season brings warm Harmattan winds, clear skies and some of Nigeria's highest daytime temperatures.</p>
+        </div>
+        <ul class="ticks">
+          <li><i class="fa-solid fa-water"></i><span><strong>River Benue</strong> — fishing, farming, ferries and stunning sunsets.</span></li>
+          <li><i class="fa-solid fa-mountain"></i><span><strong>Bagale Hills & nearby ranges</strong> — dramatic rock outcrops around the city.</span></li>
+          <li><i class="fa-solid fa-tree"></i><span><strong>Guinea & Sudan savannah</strong> — baobab, shea, acacia and tall grasses.</span></li>
+          <li><i class="fa-solid fa-dove"></i><span><strong>Wetlands & lakes</strong> — rich birdlife along the floodplain.</span></li>
+        </ul>
+      </div>
+      <figure class="figure reveal" data-zoom>
+        <img src="../images/benue.jpg" alt="River Benue landscape near Yola" loading="lazy">
+        <figcaption><i class="fa-solid fa-sun"></i>Golden hour on the Benue floodplain</figcaption>
+      </figure>
+    </div>
+    <div class="grid" style="margin-top:2.5rem">
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-cloud-sun-rain"></i></div><h3>Climate</h3><p>Tropical wet-and-dry. Hot dry season (Nov–Apr), rainy season (May–Oct).</p><div class="meta"><span class="tag">Hot</span><span class="tag">Seasonal rains</span></div></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-seedling"></i></div><h3>Soils & farming</h3><p>Alluvial floodplain soils support rice, maize, sorghum, groundnuts and vegetables.</p><div class="meta"><span class="tag">Fertile</span><span class="tag">Irrigation</span></div></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-paw"></i></div><h3>Nature nearby</h3><p>Gateway to Adamawa's highlands, Mandara mountains and Gashaka-Gumti National Park further south.</p><div class="meta"><span class="tag">Eco-tourism</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Landmarks -->
+<section class="block alt" id="landmarks">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow"><i class="fa-solid fa-building-columns"></i> Structures & landmarks</span>
+      <h2>Places that <span>define Yola</span></h2>
+      <p>From royal palaces to modern civic buildings, these are the structures residents and visitors know best.</p>
+    </div>
+    <div class="grid">
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-crown"></i></div><h3>Lamido's Palace</h3><p>The historic seat of the Lamido of Adamawa in Yola Town — the heart of royal ceremonies and durbars.</p><div class="meta"><span class="tag">Heritage</span><span class="tag">Yola South</span></div></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-mosque"></i></div><h3>Yola Central Mosque</h3><p>A major place of worship near the palace with distinctive domes and minarets.</p><div class="meta"><span class="tag">Faith</span></div></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-church"></i></div><h3>Churches & cathedrals</h3><p>Yola hosts large Catholic, Lutheran and other congregations reflecting its diverse population.</p><div class="meta"><span class="tag">Faith</span></div></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-landmark-flag"></i></div><h3>Government House</h3><p>The seat of the Adamawa State government, along the main Jimeta–Yola corridor.</p><div class="meta"><span class="tag">Civic</span></div></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-flag-checkered"></i></div><h3>Mahmud Ribadu Square</h3><p>Large public ground for national celebrations, rallies and festival events.</p><div class="meta"><span class="tag">Events</span></div></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-bridge-water"></i></div><h3>Jimeta Bridge</h3><p>Crossing over the Benue linking Yola with the northern parts of the state.</p><div class="meta"><span class="tag">Infrastructure</span></div></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-futbol"></i></div><h3>Ribadu Square Stadium</h3><p>Home of local football and athletics, and a social hub on match days.</p><div class="meta"><span class="tag">Sports</span></div></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-tree-city"></i></div><h3>Lake Njuwa & parks</h3><p>A scenic lake area outside town popular for fishing, picnics and birdwatching.</p><div class="meta"><span class="tag">Leisure</span></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Development -->
+<section class="block" id="development">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow"><i class="fa-solid fa-city"></i> Development</span>
+        <div class="sec-head" style="margin-bottom:1rem"><h2>A growing city of <span>learning & enterprise</span></h2></div>
+        <div class="prose">
+          <p>Since becoming a state capital, Yola has expanded steadily: new road networks, government offices, residential estates, hospitals and schools have stretched the city along the Jimeta–Yola corridor.</p>
+          <p>Yola is a major <strong>education hub</strong> for the North-East, home to universities, polytechnics and specialist colleges that attract students from across Nigeria and beyond.</p>
+        </div>
+        <ul class="ticks">
+          <li><i class="fa-solid fa-graduation-cap"></i><span>Modibbo Adama University, American University of Nigeria, Adamawa State Polytechnic and more.</span></li>
+          <li><i class="fa-solid fa-hospital"></i><span>Federal Medical Centre Yola and a network of clinics and pharmacies.</span></li>
+          <li><i class="fa-solid fa-road"></i><span>Dualised city roads, flyover projects and expanding street lighting.</span></li>
+          <li><i class="fa-solid fa-plane"></i><span>Yola Airport with domestic flights to Abuja and Lagos.</span></li>
+          <li><i class="fa-solid fa-wifi"></i><span>Growing mobile, internet and digital-service coverage.</span></li>
+        </ul>
+      </div>
+      <figure class="figure reveal" data-zoom>
+        <img src="../images/city.jpg" alt="Modern campus boulevard with palm trees" loading="lazy">
+        <figcaption><i class="fa-solid fa-building"></i>Modern campuses and boulevards (illustrative)</figcaption>
+      </figure>
+    </div>
+    <div class="banner reveal" style="margin-top:3rem">
+      <blockquote>“Yola stands where tradition and progress share the same river — a royal city becoming a regional powerhouse.”</blockquote>
+      <cite>— Yola AI Info Hub</cite>
+    </div>
+  </div>
+</section>
+
+<!-- Economy -->
+<section class="block alt" id="economy">
+  <div class="wrap">
+    <div class="split rev">
+      <div class="reveal">
+        <span class="eyebrow"><i class="fa-solid fa-store"></i> Commercial activities</span>
+        <div class="sec-head" style="margin-bottom:1rem"><h2>Markets, trade & <span>the local economy</span></h2></div>
+        <div class="prose">
+          <p>Commerce is the city's lifeblood. <strong>Jimeta Modern Market</strong> and surrounding trading streets buzz daily with grains, textiles, livestock, electronics and household goods. Yola's position near the Cameroon border also supports cross-border trade.</p>
+          <p>Agriculture, civil service, education, health care, transport and a lively small-business sector employ most residents.</p>
+        </div>
+        <div class="bars" id="bars">
+          <div class="bar"><label><span><i class="fa-solid fa-wheat-awn"></i> Agriculture & agro-trade</span><span>Major</span></label><div class="track"><div class="fill" data-w="88"></div></div></div>
+          <div class="bar"><label><span><i class="fa-solid fa-shop"></i> Retail & markets</span><span>Major</span></label><div class="track"><div class="fill" data-w="80"></div></div></div>
+          <div class="bar"><label><span><i class="fa-solid fa-briefcase"></i> Public service</span><span>High</span></label><div class="track"><div class="fill" data-w="72"></div></div></div>
+          <div class="bar"><label><span><i class="fa-solid fa-school"></i> Education & health</span><span>High</span></label><div class="track"><div class="fill" data-w="66"></div></div></div>
+          <div class="bar"><label><span><i class="fa-solid fa-fish"></i> Fishing & livestock</span><span>Moderate</span></label><div class="track"><div class="fill" data-w="55"></div></div></div>
+        </div>
+        <p class="note" style="margin-top:1rem"><i class="fa-solid fa-circle-info"></i>Bars show relative importance, not official statistics.</p>
+      </div>
+      <figure class="figure reveal" data-zoom>
+        <img src="../images/market.jpg" alt="Busy market with grains and fabrics in Jimeta" loading="lazy">
+        <figcaption><i class="fa-solid fa-basket-shopping"></i>Grains, fabrics and fresh produce in Jimeta (illustrative)</figcaption>
+      </figure>
+    </div>
+    <div class="grid" style="margin-top:2.5rem">
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-cow"></i></div><h3>Livestock markets</h3><p>Cattle, goats and sheep traded weekly, tied to Fulani pastoral traditions.</p></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-building-columns"></i></div><h3>Banking & finance</h3><p>Branches of major Nigerian banks, ATMs, microfinance and mobile money agents.</p></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-hotel"></i></div><h3>Hospitality</h3><p>Hotels, guest houses, restaurants and suya spots serving visitors and business travellers.</p></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-truck-fast"></i></div><h3>Transport & logistics</h3><p>Motor parks, taxis, keke (tricycles) and haulage connecting the region.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Culture -->
+<section class="block" id="culture">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow"><i class="fa-solid fa-drum"></i> People & culture</span>
+      <h2>A mosaic of <span>peoples & traditions</span></h2>
+      <p>The Fulani heritage of the emirate sits alongside Bata, Mbula, Verre, Higi and many other communities, creating one of Nigeria's most culturally diverse capitals.</p>
+    </div>
+    <div class="grid">
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-horse"></i></div><h3>Durbar festivals</h3><p>Spectacular horseback parades during Sallah celebrations at the Lamido's palace.</p></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-utensils"></i></div><h3>Local cuisine</h3><p>Tuwo, miyan kuka, kilishi, fura da nono, fresh Benue fish and roadside suya.</p></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-shirt"></i></div><h3>Crafts & dress</h3><p>Embroidered babban riga, calabash carving, leatherwork, weaving and pottery.</p></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-music"></i></div><h3>Music & arts</h3><p>Traditional drumming, griot praise singing and a growing contemporary scene.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Gallery -->
+<section class="block alt">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow"><i class="fa-solid fa-images"></i> Gallery</span>
+      <h2>Yola in <span>pictures</span></h2>
+      <p>Tap any picture to view it larger. Images are illustrative impressions of the city.</p>
+    </div>
+    <div class="gallery">
+      <figure class="figure" data-zoom><img src="../images/benue.jpg" alt="River Benue at sunset" loading="lazy"><figcaption><i class="fa-solid fa-water"></i>River Benue</figcaption></figure>
+      <figure class="figure" data-zoom><img src="../images/palace.jpg" alt="Palace durbar" loading="lazy"><figcaption><i class="fa-solid fa-crown"></i>Royal durbar</figcaption></figure>
+      <figure class="figure" data-zoom><img src="../images/market.jpg" alt="Jimeta market" loading="lazy"><figcaption><i class="fa-solid fa-store"></i>Jimeta market</figcaption></figure>
+      <figure class="figure" data-zoom><img src="../images/city.jpg" alt="University boulevard" loading="lazy"><figcaption><i class="fa-solid fa-graduation-cap"></i>Campus life</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- Visit -->
+<section class="block" id="visit">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <span class="eyebrow"><i class="fa-solid fa-plane"></i> Visiting Yola</span>
+      <h2>Getting there & <span>getting around</span></h2>
+    </div>
+    <div class="grid">
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-plane-departure"></i></div><h3>By air</h3><p>Domestic flights land at Yola Airport, a short drive from Jimeta.</p></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-bus"></i></div><h3>By road</h3><p>Inter-state buses connect Yola with Gombe, Mubi, Jalingo, Maiduguri and Abuja.</p></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-taxi"></i></div><h3>In the city</h3><p>Taxis, keke tricycles and ride-hailing for quick trips between Yola Town and Jimeta.</p></div>
+      <div class="card-i reveal"><div class="ic"><i class="fa-solid fa-calendar-check"></i></div><h3>Best time</h3><p>November–February: cooler mornings, dry roads and festival season.</p></div>
+    </div>
+
+    <div class="faq" id="faq" style="margin-top:3rem">
+      <div class="sec-head reveal"><span class="eyebrow"><i class="fa-solid fa-circle-question"></i> FAQ</span><h2>Common <span>questions</span></h2></div>
+      <details><summary>What is the difference between Yola and Jimeta? <i class="fa-solid fa-plus"></i></summary><p>Yola Town is the old emirate capital; Jimeta grew as a river port and is now the administrative and commercial centre. Together they form greater Yola.</p></details>
+      <details><summary>Who is the Lamido of Adamawa? <i class="fa-solid fa-plus"></i></summary><p>The Lamido is the traditional ruler of the Adamawa Emirate, a line descended from Modibbo Adama, with his palace in Yola Town.</p></details>
+      <details><summary>Is Yola a good place to study? <i class="fa-solid fa-plus"></i></summary><p>Yes — it hosts federal, state and private universities plus polytechnics and colleges, making it an education hub for the North-East.</p></details>
+      <details><summary>What should I try to eat? <i class="fa-solid fa-plus"></i></summary><p>Try fresh Benue fish, kilishi, suya, tuwo with local soups and fura da nono.</p></details>
+    </div>
+
+    <p class="note"><i class="fa-solid fa-triangle-exclamation"></i>Dates, figures and descriptions are a general overview; please verify current details (population, flights, landmarks) with official sources before publishing.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <h4><i class="fa-solid fa-landmark-dome"></i> Yola AI Info Hub</h4>
+        <p style="font-size:.92rem">Your AI-powered guide to Yola and Adamawa State — places, services, people and stories.</p>
+        <div class="socials">
+          <a href="#" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+          <a href="#" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
+          <a href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+          <a href="#" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+          <a href="#" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
+        </div>
+      </div>
+      <div><h4>Explore</h4><ul><li><a href="#history">History</a></li><li><a href="#landmarks">Landmarks</a></li><li><a href="#economy">Economy</a></li><li><a href="#culture">Culture</a></li></ul></div>
+      <div><h4>Directories</h4><ul><li><a href="education-institutions-template.html">Education</a></li><li><a href="hospitals-pharmacies-template.html">Health</a></li><li><a href="hotels-restaurants-template.html">Hotels & food</a></li><li><a href="servi.html">ServiInfo</a></li></ul></div>
+      <div><h4>Help</h4><ul><li><a href="about.html">About us</a></li><li><a href="report.html">Report / comment</a></li><li><a href="#">Privacy</a></li><li><a href="#">Terms</a></li></ul></div>
+    </div>
+    <div class="copy"><span>© <span id="yr"></span> Yola AI Info Hub</span><span>Made with <i class="fa-solid fa-heart" style="color:var(--gold)"></i> in Adamawa</span></div>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true">
+  <button class="icon-btn" id="lbClose" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+  <div><img id="lbImg" alt=""><p id="lbCap"></p></div>
+</div>
+<button class="to-top" id="toTop" aria-label="Back to top"><i class="fa-solid fa-arrow-up"></i></button>
+
+<script>
+(function(){
+  var root=document.documentElement, themeBtn=document.getElementById('themeBtn');
+  function syncIcon(){var dark=root.getAttribute('data-theme')==='dark';themeBtn.innerHTML=dark?'<i class="fa-solid fa-sun"></i>':'<i class="fa-solid fa-moon"></i>';themeBtn.setAttribute('aria-label','Switch to '+(dark?'light':'dark')+' mode');themeBtn.setAttribute('aria-pressed',String(dark));}
+  syncIcon();
+  themeBtn.addEventListener('click',function(){
+    var dark=root.getAttribute('data-theme')==='dark';
+    if(dark)root.removeAttribute('data-theme');else root.setAttribute('data-theme','dark');
+    try{localStorage.setItem('yola-theme',dark?'light':'dark');}catch(e){}
+    syncIcon();
+  });
+  addEventListener('storage',function(e){
+    if(e.key!=='yola-theme')return;
+    if(e.newValue==='dark')root.setAttribute('data-theme','dark');else root.removeAttribute('data-theme');
+    syncIcon();
+  });
+
+  document.getElementById('backBtn').addEventListener('click',function(e){
+    if(history.length>1&&document.referrer){e.preventDefault();history.back();}
+  });
+
+  document.getElementById('yr').textContent=new Date().getFullYear();
+
+  var io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}})},{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(function(el){io.observe(el);});
+
+  var bars=document.getElementById('bars');
+  new IntersectionObserver(function(es,o){if(es[0].isIntersecting){bars.querySelectorAll('.fill').forEach(function(f){f.style.width=f.dataset.w+'%';});o.disconnect();}}).observe(bars);
+
+  var lb=document.getElementById('lightbox'),lbImg=document.getElementById('lbImg'),lbCap=document.getElementById('lbCap');
+  document.querySelectorAll('[data-zoom]').forEach(function(f){
+    f.addEventListener('click',function(){var i=f.querySelector('img');lbImg.src=i.src;lbImg.alt=i.alt;lbCap.textContent=(f.querySelector('figcaption')||{}).textContent||i.alt;lb.hidden=false;});
+  });
+  function closeLb(){lb.hidden=true;}
+  document.getElementById('lbClose').addEventListener('click',closeLb);
+  lb.addEventListener('click',function(e){if(e.target===lb)closeLb();});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeLb();});
+
+  var tt=document.getElementById('toTop');
+  addEventListener('scroll',function(){tt.classList.toggle('show',scrollY>700);},{passive:true});
+  tt.addEventListener('click',function(){scrollTo({top:0,behavior:'smooth'});});
+})();
+</script>
+</body>
+</html>

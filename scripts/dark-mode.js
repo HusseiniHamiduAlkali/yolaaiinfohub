@@ -3,6 +3,7 @@
     const nextTheme = theme || localStorage.getItem('yola-theme') || 'light';
     document.documentElement.setAttribute('data-theme', nextTheme);
     document.body.classList.toggle('dark', nextTheme === 'dark');
+    document.body.classList.toggle('dark-mode', nextTheme === 'dark');
     return nextTheme;
   }
 

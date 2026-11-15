@@ -1,0 +1,57 @@
+/* Shared resilience rules for NaviInfo detail templates.
+   These keep independently-authored templates aligned when live data is long. */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { overflow-x: clip; }
+
+body {
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+img,
+svg,
+video,
+canvas,
+iframe {
+  display: block;
+  max-width: 100%;
+}
+
+img,
+video { height: auto; }
+
+/* Grid and flex children otherwise default to their min-content width and can
+   push cards beyond their container when a record contains a long URL/name. */
+main *,
+header *,
+footer * { min-width: 0; }
+
+:where(.wrap, .shell, .section-container, .section-c, .nav-container, .nav-c,
+  .status-container, .today-container, .footer-grid, .hero-content) {
+  max-width: 100%;
+}
+
+:where(.layout, .overview, .about-grid, .contact-grid, .contact, .split,
+  .grid, .gallery, .record-content, .record-hero-inner) > * {
+  min-width: 0;
+}
+
+table { max-width: 100%; }
+
+/* Repair the learning-hub card selector without changing its template markup. */
+.link-card:hover {
+  background: var(--gold, #c9a961);
+  color: var(--d, #06291f);
+}
+
+@media (max-width: 480px) {
+  :where(.panel, .record-section, .content section, .soft-card, .contact-card,
+    .rail, .delivery-card, .schedule-card, .hours-table) {
+    max-width: 100%;
+  }
+
+  :where(.record-section, .content section) { overflow-wrap: anywhere; }
+}

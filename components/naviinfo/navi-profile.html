@@ -203,10 +203,10 @@
       document.getElementById('placeArea').textContent = item.area || 'Yola';
       document.getElementById('placeHours').textContent = profile.openingHours || item.openingHours || 'Hours vary';
       document.getElementById('placeDescription').textContent = profile.summary || item.description || 'No description provided yet.';
-      document.getElementById('placeAddress').textContent = profile.location || item.address || 'Address not yet available.';
+      document.getElementById('placeAddress').textContent = [profile.location || item.address || '', item.postcode ? 'NIPOST postcode: ' + item.postcode : ''].filter(Boolean).join(' · ') || 'Address not yet available.';
       document.getElementById('placeAvatar').textContent = initials(name);
       document.getElementById('contactTitle').textContent = 'Contact ' + name;
-      document.getElementById('contactSummary').textContent = (item.address || 'Local place details') + ' · ' + (item.area || 'Yola');
+      document.getElementById('contactSummary').textContent = [item.address || 'Local place details', item.area || 'Yola', item.postcode ? 'NIPOST ' + item.postcode : ''].filter(Boolean).join(' · ');
       renderTagList(profile.highlights && profile.highlights.length ? profile.highlights : (item.tags || []));
       renderServices(profile.services && profile.services.length ? profile.services : (item.services && item.services.length ? item.services : [item.category || 'Navigation service']));
       renderDemoExtras(profile);

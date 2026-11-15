@@ -58,37 +58,97 @@
     const total = document.createElement('p'); total.className = 'chart-total'; total.textContent = `${points.reduce((sum, point) => sum + point.value, 0).toLocaleString()} total`; target.appendChild(total);
   }
 
-  async function loadSummary() {
-    const data = await request('/api/admin/dashboard/summary');
-    const totals = data.totals;
-    document.getElementById('total-users').textContent = totals.users.toLocaleString();
-    document.getElementById('active-users').textContent = totals.activeUsers.toLocaleString();
-    document.getElementById('suspended-users').textContent = totals.suspendedUsers.toLocaleString();
-    document.getElementById('content-items').textContent = totals.contentItems.toLocaleString();
-    renderChart('registration-chart', data.charts.registrations);
-    renderChart('activity-chart', data.charts.lastActive);
+  function renderSummarySkeletons() {
+    document.querySelector('.stat-grid').setAttribute('aria-busy', 'true');
+    ['total-users', 'active-users', 'suspended-users', 'content-items'].forEach(id => {
+      document.getElementById(id).innerHTML = '<span class="skeleton skeleton-value" aria-hidden="true"></span>';
+    });
+    ['registration-chart', 'activity-chart'].forEach(id => {
+      const chart = document.getElementById(id);
+      chart.setAttribute('aria-busy', 'true');
+      chart.innerHTML = `<div class="chart-skeleton" aria-hidden="true">${'<span class="skeleton"></span>'.repeat(14)}</div>`;
+    });
     const activity = document.getElementById('recent-activity');
-    activity.innerHTML = data.recentActivity.length
-      ? data.recentActivity.map(user => `<li><strong>${escapeHtml(user.name || user.username)}</strong><span>${escapeHtml(user.email)} · ${escapeHtml(formatDate(user.lastLogin))}</span></li>`).join('')
-      : '<li class="empty">No sign-ins recorded yet.</li>';
+    activity.setAttribute('aria-busy', 'true');
+    activity.innerHTML = Array.from({ length: 3 }, () => '<li class="skeleton-activity" aria-hidden="true"><span class="skeleton"></span><span class="skeleton"></span></li>').join('');
+  }
+
+  function renderUserSkeletons() {
+    document.getElementById('user-count').innerHTML = '<span class="skeleton skeleton-line short" aria-hidden="true"></span>';
+    document.getElementById('users-table').setAttribute('aria-busy', 'true');
+    document.getElementById('users-table').innerHTML = Array.from({ length: 5 }, () => (
+      '<tr class="skeleton-row" aria-hidden="true"><td><span class="skeleton skeleton-line"></span><span class="skeleton skeleton-line short"></span></td>' +
+      '<td><span class="skeleton skeleton-line short"></span></td><td><span class="skeleton skeleton-line short"></span></td>' +
+      '<td><span class="skeleton skeleton-line"></span></td><td><span class="skeleton skeleton-line short"></span></td></tr>'
+    )).join('');
+  }
+
+  function showSummaryError() {
+    ['total-users', 'active-users', 'suspended-users', 'content-items'].forEach(id => {
+      document.getElementById(id).textContent = '—';
+    });
+    ['registration-chart', 'activity-chart'].forEach(id => {
+      const chart = document.getElementById(id);
+      chart.removeAttribute('aria-busy');
+      chart.textContent = 'Unable to load chart data.';
+    });
+    const activity = document.getElementById('recent-activity');
+    activity.removeAttribute('aria-busy');
+    activity.innerHTML = '<li class="empty">Unable to load recent activity.</li>';
+  }
+
+  async function loadSummary() {
+    try {
+      const data = await request('/api/admin/dashboard/summary');
+      const totals = data.totals;
+      document.getElementById('total-users').textContent = totals.users.toLocaleString();
+      document.getElementById('active-users').textContent = totals.activeUsers.toLocaleString();
+      document.getElementById('suspended-users').textContent = totals.suspendedUsers.toLocaleString();
+      document.getElementById('content-items').textContent = totals.contentItems.toLocaleString();
+      renderChart('registration-chart', data.charts.registrations);
+      renderChart('activity-chart', data.charts.lastActive);
+      const activity = document.getElementById('recent-activity');
+      activity.innerHTML = data.recentActivity.length
+        ? data.recentActivity.map(user => `<li><strong>${escapeHtml(user.name || user.username)}</strong><span>${escapeHtml(user.email)} · ${escapeHtml(formatDate(user.lastLogin))}</span></li>`).join('')
+        : '<li class="empty">No sign-ins recorded yet.</li>';
+    } catch (error) {
+      showSummaryError();
+      throw error;
+    } finally {
+      document.querySelector('.stat-grid').removeAttribute('aria-busy');
+      document.getElementById('registration-chart').removeAttribute('aria-busy');
+      document.getElementById('activity-chart').removeAttribute('aria-busy');
+      document.getElementById('recent-activity').removeAttribute('aria-busy');
+    }
   }
 
   async function loadUsers() {
+    renderUserSkeletons();
     const params = new URLSearchParams({ page: String(state.page), limit: '20' });
     ['search', 'role', 'status'].forEach(key => {
       const value = document.getElementById(key).value.trim();
       if (value) params.set(key, value);
     });
-    const data = await request(`/api/admin/dashboard/users?${params}`);
-    state.pages = data.pagination.pages;
-    document.getElementById('user-count').textContent = `${data.pagination.total.toLocaleString()} registered user${data.pagination.total === 1 ? '' : 's'}`;
-    document.getElementById('users-table').innerHTML = data.users.length
-      ? data.users.map(user => `<tr><td><strong>${escapeHtml(user.name || user.username)}</strong><span>@${escapeHtml(user.username)} · ${escapeHtml(user.email)}</span></td><td><span class="badge ${escapeHtml(user.role)}">${escapeHtml(user.role)}</span></td><td><span class="badge ${escapeHtml(user.accountStatus)}">${escapeHtml(user.accountStatus)}</span></td><td>${escapeHtml(formatDate(user.lastLogin))}</td><td><button class="button manage" type="button" data-user="${escapeHtml(JSON.stringify(user))}" aria-label="Manage ${escapeHtml(user.name || user.username)}"><i data-lucide="user-round-cog" aria-hidden="true"></i>Manage</button></td></tr>`).join('')
-      : '<tr><td colspan="5" class="empty">No users match these filters.</td></tr>';
-    document.getElementById('page-info').textContent = `Page ${data.pagination.page} of ${data.pagination.pages}`;
-    document.getElementById('previous').disabled = state.page <= 1;
-    document.getElementById('next').disabled = state.page >= state.pages;
-    refreshIcons();
+    try {
+      const data = await request(`/api/admin/dashboard/users?${params}`);
+      state.pages = data.pagination.pages;
+      document.getElementById('user-count').textContent = `${data.pagination.total.toLocaleString()} registered user${data.pagination.total === 1 ? '' : 's'}`;
+      document.getElementById('users-table').innerHTML = data.users.length
+        ? data.users.map(user => `<tr><td><strong>${escapeHtml(user.name || user.username)}</strong><span>@${escapeHtml(user.username)} · ${escapeHtml(user.email)}</span></td><td><span class="badge ${escapeHtml(user.role)}">${escapeHtml(user.role)}</span></td><td><span class="badge ${escapeHtml(user.accountStatus)}">${escapeHtml(user.accountStatus)}</span></td><td>${escapeHtml(formatDate(user.lastLogin))}</td><td><button class="button manage" type="button" data-user="${escapeHtml(JSON.stringify(user))}" aria-label="Manage ${escapeHtml(user.name || user.username)}"><i data-lucide="user-round-cog" aria-hidden="true"></i>Manage</button></td></tr>`).join('')
+        : '<tr><td colspan="5" class="empty">No users match these filters.</td></tr>';
+      document.getElementById('page-info').textContent = `Page ${data.pagination.page} of ${data.pagination.pages}`;
+      document.getElementById('previous').disabled = state.page <= 1;
+      document.getElementById('next').disabled = state.page >= state.pages;
+      refreshIcons();
+    } catch (error) {
+      document.getElementById('user-count').textContent = 'Users could not be loaded.';
+      document.getElementById('users-table').innerHTML = '<tr><td colspan="5" class="empty">Unable to load users.</td></tr>';
+      document.getElementById('previous').disabled = true;
+      document.getElementById('next').disabled = true;
+      throw error;
+    } finally {
+      document.getElementById('users-table').removeAttribute('aria-busy');
+    }
   }
 
   async function boot() {
@@ -96,10 +156,16 @@
       const me = await request('/api/me');
       if (!me.loggedIn) throw Object.assign(new Error('Please sign in with an administrator account.'), { status: 401 });
       if (!['admin', 'content-admin'].includes(me.role) || me.accountStatus !== 'active') throw Object.assign(new Error('This dashboard is available to active administrator accounts only.'), { status: 403 });
-      await Promise.all([loadSummary(), loadUsers()]);
+      renderSummarySkeletons();
+      renderUserSkeletons();
       document.getElementById('dashboard').hidden = false;
+      document.getElementById('dashboard-loading').hidden = true;
+      const results = await Promise.allSettled([loadSummary(), loadUsers()]);
+      const failedRequest = results.find(result => result.status === 'rejected');
+      if (failedRequest) throw failedRequest.reason;
       setNotice('');
     } catch (error) {
+      document.getElementById('dashboard-loading').hidden = true;
       setNotice(error.message || 'Unable to load dashboard.', true);
       if (error.status === 401) setTimeout(() => { location.href = '/pages/auth.html'; }, 1200);
     }

@@ -32,7 +32,7 @@ function parseCards() {
     const phone = phoneMatch ? phoneMatch[1] : '';
     const priceMatch = block.match(/fa-naira-sign[^>]*><\/i>\s*([^<]+)/i);
     const priceLabel = priceMatch ? priceMatch[1].replace(/\s+/g, ' ').trim() : '';
-    const placeholder = !phone || /8000000000/.test(phone) || Number(attribute(block, 'exp')) === 0;
+    const hasPlaceholderContact = !phone || /8000000000/.test(phone);
     const baseSlug = slugify(displayName);
     const count = (slugCounts.get(baseSlug) || 0) + 1;
     slugCounts.set(baseSlug, count);
@@ -44,25 +44,91 @@ function parseCards() {
       pricing: { label: priceLabel }, availability: attribute(block, 'open') === 'true' ? 'available' : 'busy',
       image: (block.match(/<img[^>]+src="([^"]+)"/i) || [])[1] || '',
       contact: { phone }, ratingAverage: Number(attribute(block, 'rating')) || 0, reviewCount: Number(attribute(block, 'reviews')) || 0,
-      status: 'published', legacySource: placeholder ? 'templates/servi.html (placeholder contact data)' : 'templates/servi.html'
+      verificationStatus: 'unverified',
+      status: 'draft',
+      legacySource: hasPlaceholderContact ? 'templates/servi.html (placeholder contact data)' : 'templates/servi.html'
     });
   }
   return cards;
 }
 
+function summarize(records, existingSlugs) {
+  const counts = {};
+  const occurrences = new Map();
+  records.forEach(function (record) {
+    counts[record.category] = (counts[record.category] || 0) + 1;
+    occurrences.set(record.slug, (occurrences.get(record.slug) || 0) + 1);
+  });
+  const existing = existingSlugs == null ? null : Array.from(new Set(existingSlugs));
+  const existingSet = existing == null ? null : new Set(existing);
+  const result = {
+    found: records.length,
+    draft: records.filter(function (record) { return record.status === 'draft'; }).length,
+    unverified: records.filter(function (record) { return record.verificationStatus === 'unverified'; }).length,
+    counts,
+    duplicateSlugs: Array.from(occurrences.entries()).filter(function (entry) { return entry[1] > 1; }).map(function (entry) { return entry[0]; })
+  };
+  if (existingSet) {
+    result.existing = records.filter(function (record) { return existingSet.has(record.slug); }).map(function (record) { return record.slug; });
+    result.missing = records.filter(function (record) { return !existingSet.has(record.slug); }).map(function (record) { return record.slug; });
+  }
+  return result;
+}
+
+async function findExistingSlugs(records, model) {
+  const Model = model || Professional;
+  const matches = await Model.find({ slug: { $in: records.map(function (record) { return record.slug; }) } })
+    .select('slug')
+    .lean();
+  return matches.map(function (record) { return record.slug; });
+}
+
+async function importMissing(records, existingSlugs, model) {
+  const Model = model || Professional;
+  const existing = new Set(existingSlugs || []);
+  const result = { inserted: [], alreadyPresent: [] };
+  for (const record of records) {
+    if (existing.has(record.slug)) {
+      result.alreadyPresent.push(record.slug);
+      continue;
+    }
+    const writeResult = await Model.updateOne(
+      { slug: record.slug },
+      { $setOnInsert: record },
+      { upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    );
+    if (writeResult.upsertedCount) result.inserted.push(record.slug);
+    else result.alreadyPresent.push(record.slug);
+  }
+  return result;
+}
+
 async function main() {
   const records = parseCards();
-  console.log(JSON.stringify({ mode: write ? 'write' : 'dry-run', found: records.length, draft: records.filter(record => record.status === 'draft').length }, null, 2));
-  if (!write) return;
-  if (!process.env.MONGO_URI) throw new Error('MONGO_URI is required when using --write');
-  await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
-  let imported = 0;
-  for (const record of records) {
-    await Professional.findOneAndUpdate({ slug: record.slug }, { $set: record }, { upsert: true, new: true, setDefaultsOnInsert: true });
-    imported += 1;
+  const summary = summarize(records);
+  if (summary.duplicateSlugs.length) throw new Error('Duplicate professional slugs: ' + summary.duplicateSlugs.join(', '));
+  if (write && !process.env.MONGO_URI) throw new Error('MONGO_URI is required when using --write');
+  if (!process.env.MONGO_URI) {
+    console.log(JSON.stringify({ mode: 'dry-run', databaseChecked: false, ...summary }, null, 2));
+    return;
   }
-  console.log('Imported or updated ' + imported + ' professional records.');
+  await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
+  const existingSlugs = await findExistingSlugs(records);
+  const preview = summarize(records, existingSlugs);
+  console.log(JSON.stringify({ mode: write ? 'write' : 'dry-run', databaseChecked: true, ...preview }, null, 2));
+  if (write) {
+    const result = await importMissing(records, existingSlugs);
+    console.log(JSON.stringify({ inserted: result.inserted.length, alreadyPresent: result.alreadyPresent.length }, null, 2));
+  }
   await mongoose.disconnect();
 }
 
-main().catch(error => { console.error(error.message); process.exitCode = 1; });
+if (require.main === module) {
+  main().catch(async error => {
+    console.error(error.message);
+    if (mongoose.connection.readyState) await mongoose.disconnect();
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { parseCards, summarize, findExistingSlugs, importMissing };

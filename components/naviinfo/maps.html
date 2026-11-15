@@ -100,6 +100,16 @@
                                 <ul class="suggestions" id="searchSuggestions" role="listbox" hidden></ul>
                             </div>
 
+                            <div class="field-group">
+                                <label class="field-label" for="postcodeInput">NIPOST Postcode (optional)</label>
+                                <div class="input-wrap">
+                                    <i class="fas fa-mail-bulk input-icon" aria-hidden="true"></i>
+                                    <input type="text" id="postcodeInput" class="map-input" placeholder="e.g., EK-01-A03-FK-01" autocomplete="off">
+                                    <button class="input-action" id="postcodeClear" type="button" aria-label="Clear postcode" hidden><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                                </div>
+                                <ul class="suggestions nipost-suggestions" id="postcodeSuggestions" role="listbox" hidden></ul>
+                            </div>
+
                             <div class="chip-row" id="categoryChips" aria-label="Nearby categories">
                                 <button class="map-chip" type="button" data-query="restaurant"><i class="fas fa-utensils" aria-hidden="true"></i> Restaurants</button>
                                 <button class="map-chip" type="button" data-query="hotel"><i class="fas fa-bed" aria-hidden="true"></i> Hotels</button>
@@ -326,5 +336,4 @@
     <script src="/components/naviinfo/scripts/maps.js"></script>
 </body>
 </html>
-
 

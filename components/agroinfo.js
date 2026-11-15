@@ -17,9 +17,53 @@ window.renderSection = function() {
     link.id = 'global-css';
     document.head.appendChild(link);
   }
+
+  function initExpandableCardSections() {
+    const groups = document.querySelectorAll('.section3[data-category]');
+    groups.forEach((group) => {
+      const container = group.querySelector('.section4-container');
+      if (!container) return;
+      const cards = Array.from(container.querySelectorAll('.section4'));
+      const button = group.querySelector('.see-all');
+      if (!button) return;
+      if (cards.length <= 3) {
+        button.hidden = true;
+        cards.forEach((card) => {
+          card.hidden = card.dataset.inlineFallbackHidden === 'true';
+        });
+        return;
+      }
+
+      let expanded = false;
+      const updateState = () => {
+        cards.forEach((card, index) => {
+          const visible = card.dataset.inlineFallbackHidden !== 'true' && (expanded || index < 3);
+          card.hidden = !visible;
+          card.classList.toggle('hiding', !visible);
+          card.classList.toggle('showing', visible);
+        });
+
+        button.hidden = false;
+        button.textContent = expanded ? 'Show less' : 'See all (' + cards.length + ')';
+        button.setAttribute('aria-expanded', String(expanded));
+      };
+
+      button.addEventListener('click', () => {
+        expanded = !expanded;
+        updateState();
+      });
+
+      updateState();
+    });
+  }
+
   // Load HTML template from file for separation of concerns
   return fetch('templates/agro.html').then(r => r.text()).then(html => {
     document.getElementById('main-content').innerHTML = html;
+    initExpandableCardSections();
+    if (window.setupInlineOfflineCardFallback) {
+      window.setupInlineOfflineCardFallback();
+    }
     
     
       // Scroll reveal for service cards in the servi template
@@ -53,7 +97,7 @@ window.renderSection = function() {
                 entry.target.classList.remove('showing');
               }
             });
-          }, { threshold: 0.2 });
+          }, { threshold: 0.2, rootMargin: '100px 0px' });
           revealCards.forEach(card => cardObserver.observe(card));
         }
       }
@@ -64,4 +108,3 @@ window.renderSection = function() {
     document.getElementById('main-content').innerHTML = '<p>Failed to load content.</p>';
   });  
 };
-

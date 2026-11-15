@@ -29,23 +29,42 @@ python3 -m http.server 8000     # then visit /components/admin/admin-eco.html
 ```
 
 In this mode weather is live (Open-Meteo, no key needed), reports are queued in
-`localStorage`, and the classifier uses its built-in rules engine.
+`localStorage`, and the classifier uses its built-in rules engine. The EcoInfo
+directory, waste categories, schedule, and tips remain available from the bundled
+JSON files.
 
-## With the backend (persistence + AI + admin tools)
+## Main app integration
+
+```bash
+npm start                       # from the repository root
+```
+
+When the main Express app serves the EcoInfo page, report submission, public tracking,
+community alerts, and admin triage use the same origin. Reports and alerts persist in
+`data/ecoinfo-reports.json`; admin actions require an active Yola `admin` or
+`content-admin` session. Open the console from the main administrator dashboard or at
+`/components/admin/admin-eco.html`.
+
+Queued reports are retried when the user revisits the report page, reconnects, or
+selects **Check offline queue** on the EcoInfo dashboard. The tracking code remains
+stable across retries.
+
+## Standalone EcoInfo backend
+
+The optional standalone service is still available for independent development:
 
 ```bash
 cd components/ecoinfo/server
-cp .env.example .env            # set JWT_SECRET, optionally an AI key
 npm install
-npm run seed                    # creates officer@adsepa.ng / ecoinfo123 + samples
-npm start                       # runs the EcoInfo API on :4002; Yola auth remains on :4000/:4001
+npm run seed                    # creates a local officer and sample reports
+npm start                       # runs the EcoInfo API on :4002
 ```
 
-Visit your static site URL at `/components/admin/admin-eco.html`. The console opens directly,
-without an EcoInfo login or demo mode, and uses the existing Yola administrator API session
-for protected report updates and alerts. Reports persist to SQLite (`server/ecoinfo.db`),
-and tracking codes resolve for real.
-Change the seeded password before using this anywhere real.
+In this mode, reports and EcoInfo reference data persist to SQLite (`ecoinfo.db`).
+When running the HTML pages from a separate host, configure `window.ECOINFO_API_BASE`
+or `window.API_BASE_URL` to point to the appropriate backend. The standalone service
+can also use the existing Yola administrator session for protected report and content
+updates. Change any seeded credentials before using this anywhere real.
 
 ### API
 
@@ -54,20 +73,28 @@ Change the seeded password before using this anywhere real.
 | POST | `/api/reports` | public | Submit a dumping report; returns a tracking code |
 | GET | `/api/reports/:code` | public | Public status of one report |
 | GET | `/api/reports` | public | Non-identifying rows for the map |
+| GET | `/api/centres` | public | Recycling centres and drop-off points |
+| GET | `/api/waste-categories` | public | Waste classification reference data |
+| GET | `/api/schedule` | public | Collection schedule zones |
+| GET | `/api/tips` | public | Eco tips and carbon factors |
 | POST | `/api/classify` | public | AI waste classification (needs an AI key) |
 | GET | `/api/alerts` | public | Community alerts |
 | POST | `/api/auth/login` / `logout` / GET `me` | — | Officer session (httpOnly cookie) |
 | GET | `/api/admin/reports`, PATCH `/api/admin/reports/:id`, GET `/api/admin/stats`, POST `/api/admin/alerts` | officer | Console |
+| GET | `/api/admin/content` and `/api/admin/content/:collection` | officer | List and read persisted EcoInfo datasets |
+| PUT | `/api/admin/content/:collection` | officer | Validate and replace a dataset in SQLite |
 
 ## Data sources
 
 - **Weather & air quality** — Open-Meteo forecast and air-quality APIs (free, keyless).
 - **Maps** — Google Maps Platform using the shared `MAPS_API_KEY` loader.
-- **Local content** — editable JSON in `data/`: recycling centres, waste categories,
-  collection schedule, tips and emission factors.
+- **EcoInfo reference content** — seeded from the JSON files in `data/` into SQLite
+  once; admin edits are preserved on later server starts and seed runs. JSON remains
+  the offline/static fallback.
 
 ## Notes
 
 - Never advise or perform waste burning — the classifier prompt and tips enforce this.
 - Reports store photos as compressed data URLs; for production move them to object storage.
-- The admin console has a demo mode so the UI can be reviewed without the backend.
+- Run `npm test` from `components/ecoinfo/server` to check imports, validation,
+  admin authorization, and persisted public reads.

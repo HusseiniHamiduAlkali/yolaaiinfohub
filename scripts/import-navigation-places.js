@@ -12,6 +12,7 @@ const template = fs.readFileSync(templatePath, 'utf8');
 
 const detailPageConfigurations = {
   'flight-agents-details.html': { subcategory: 'Flights', detailProfileType: 'flightAgent' },
+  'transport-agents-details.html': { subcategory: 'Flights', detailProfileType: 'flightAgent' },
   'filling-stations-details.html': { subcategory: 'Filling Stations', detailProfileType: 'fillingStation' },
   'parks-recreation-details.html': { subcategory: 'Parks and Recreation', detailProfileType: 'parksRecreation' },
   'commercial-center-details.html': { subcategory: 'Commercial Centers', detailProfileType: 'commercialCenter' },
@@ -30,7 +31,9 @@ const detailPageConfigurations = {
   'pharmacy-details.html': { subcategory: 'Pharmacies', detailProfileType: 'healthcare', profileBranch: 'pharmacy' },
   'judiciary-details.html': { subcategory: 'Judiciary', detailProfileType: 'judiciary' },
   'sports-spa-details.html': { subcategory: 'Sports and Wellness', detailProfileType: 'sportsSpa' },
-  'iconic-structures.html': { subcategory: 'Iconic Structures', detailProfileType: 'iconicStructure' }
+  'iconic-structures.html': { subcategory: 'Iconic Structures', detailProfileType: 'iconicStructure' },
+  'laboratory-details.html': { subcategory: 'Laboratories & Clinical Test Centres', detailProfileType: 'laboratory' },
+  'government-offices-details.html': { subcategory: 'Government Offices & Public Services', detailProfileType: 'governmentOffice' }
 };
 Object.keys(detailPageConfigurations).forEach(function (page) {
   const configuration = detailPageConfigurations[page];
@@ -72,7 +75,9 @@ function subcategoryForDetailPage(page, card, fallback) {
     university: 'Universities',
     technical: 'Technical Institutions',
     learning: 'Learning Hubs',
-    healthcare: 'Healthcare'
+    healthcare: 'Healthcare',
+    laboratory: 'Laboratories & Clinical Test Centres',
+    governmentOffice: 'Government Offices & Public Services'
   };
   const profileType = detailProfileType(Object.assign({}, card, { subcategory: fallback }));
   return typeSubcategories[profileType] || fallback;
@@ -118,6 +123,9 @@ function parseCard(block, section) {
   const pageConfiguration = detailPageConfigurations[detailPage];
   const detailCard = { category: section.category, displayName: title, slug };
   const subcategory = subcategoryForDetailPage(detailPage, detailCard, section.subcategory);
+  const recordType = pageConfiguration
+    ? pageConfiguration.detailProfileType
+    : detailProfileType({ category: section.category, subcategory, displayName: title, slug });
   const image = (block.match(/<img\b[^>]*src="([^"]+)"/i) || [])[1] || '';
   const description = extractText((block.match(/<p[^>]*>([\s\S]*?)<\/p>/i) || [])[1]);
   const openingHours = extractText((block.match(/fa-clock[^>]*><\/i>\s*([^<]+)/i) || [])[1]);
@@ -144,12 +152,10 @@ function parseCard(block, section) {
     verificationStatus: 'unverified',
     ratingAverage: 0,
     reviewCount: 0,
-    status: 'draft',
+    status: ['laboratory', 'governmentOffice'].includes(recordType) ? 'published' : 'draft',
     seedReviewRequired: true,
     legacySource: 'templates/navi.html',
-    detailProfileType: pageConfiguration
-      ? pageConfiguration.detailProfileType
-      : detailProfileType({ category: section.category, subcategory, displayName: title, slug })
+    detailProfileType: recordType
   };
 }
 
@@ -246,6 +252,54 @@ function summarize(records) {
   return { found: records.length, counts, duplicateIds };
 }
 
+function previewMissingRecords(records, existingRecords) {
+  const existingBySlug = new Map((existingRecords || []).map(function (record) { return [record.slug, record]; }));
+  const existingByName = new Map((existingRecords || []).map(function (record) { return [record.displayName, record]; }));
+  const preview = { existing: [], missing: [], nameConflicts: [] };
+  records.forEach(function (record) {
+    if (existingBySlug.has(record.slug)) {
+      preview.existing.push(record.slug);
+    } else if (existingByName.has(record.displayName)) {
+      preview.nameConflicts.push({
+        slug: record.slug,
+        displayName: record.displayName,
+        existingSlug: existingByName.get(record.displayName).slug
+      });
+    } else {
+      preview.missing.push(record.slug);
+    }
+  });
+  return preview;
+}
+
+async function findExistingRecords(records) {
+  return NavigationPlace.find({
+    $or: [
+      { slug: { $in: records.map(function (record) { return record.slug; }) } },
+      { displayName: { $in: records.map(function (record) { return record.displayName; }) } }
+    ]
+  }).select('slug displayName status').lean();
+}
+
+async function importMissingRecords(records, existingRecords, model) {
+  const Model = model || NavigationPlace;
+  const preview = previewMissingRecords(records, existingRecords);
+  const existingSlugs = new Set(preview.existing);
+  const conflictingSlugs = new Set(preview.nameConflicts.map(function (conflict) { return conflict.slug; }));
+  const result = { inserted: [], existing: preview.existing.slice(), nameConflicts: preview.nameConflicts.slice() };
+  for (const record of records) {
+    if (existingSlugs.has(record.slug) || conflictingSlugs.has(record.slug)) continue;
+    const writeResult = await Model.updateOne(
+      { slug: record.slug },
+      { $setOnInsert: record },
+      { upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    );
+    if (writeResult.upsertedCount) result.inserted.push(record.slug);
+    else result.existing.push(record.slug);
+  }
+  return result;
+}
+
 function comparable(value) {
   return JSON.stringify(value == null ? null : value);
 }
@@ -313,12 +367,23 @@ async function main() {
   const inventory = summarize(records);
   if (inventory.duplicateIds.length) throw new Error('Duplicate stable card IDs: ' + inventory.duplicateIds.join(', '));
   const write = process.argv.includes('--write');
-  console.log(JSON.stringify({ mode: write ? 'write' : 'dry-run', ...inventory }, null, 2));
-  if (!write) return;
-  if (!process.env.MONGO_URI) throw new Error('MONGO_URI is required when using --write');
+  if (write && !process.env.MONGO_URI) throw new Error('MONGO_URI is required when using --write');
+  if (!process.env.MONGO_URI) {
+    console.log(JSON.stringify({ mode: 'dry-run', databaseChecked: false, ...inventory }, null, 2));
+    return;
+  }
   await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
-  const results = await importRecords(records);
-  console.log(JSON.stringify(results, null, 2));
+  const existingRecords = await findExistingRecords(records);
+  const database = previewMissingRecords(records, existingRecords);
+  console.log(JSON.stringify({ mode: write ? 'write' : 'dry-run', databaseChecked: true, ...inventory, database }, null, 2));
+  if (write) {
+    const results = await importMissingRecords(records, existingRecords);
+    console.log(JSON.stringify({
+      inserted: results.inserted.length,
+      alreadyPresent: results.existing.length,
+      nameConflicts: results.nameConflicts
+    }, null, 2));
+  }
   await mongoose.disconnect();
 }
 
@@ -340,5 +405,8 @@ module.exports = {
   mergeBaseRecord,
   mergeImportedRecord,
   summarize,
-  importRecords
+  importRecords,
+  previewMissingRecords,
+  findExistingRecords,
+  importMissingRecords
 };

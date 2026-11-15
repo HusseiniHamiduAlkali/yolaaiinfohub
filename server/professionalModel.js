@@ -7,6 +7,7 @@ const professionalSchema = new mongoose.Schema({
   bio: { type: String, trim: true, default: '', maxlength: 3000 },
   category: { type: String, required: true, trim: true, index: true },
   serviceTags: { type: [String], default: [] },
+  postcode: { type: String, trim: true, maxlength: 40, default: '' },
   services: {
     type: [{ name: { type: String, trim: true, maxlength: 160 }, price: { type: String, trim: true, maxlength: 80 } }],
     default: []

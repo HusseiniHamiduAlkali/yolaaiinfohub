@@ -128,7 +128,7 @@ async function initializeApp() {
     // Then check authentication state
     // Note: index.html already does initial auth check and navbar render,
     // but we call this again to update UI if auth state changed since initial load
-  const API_BASE = window.API_BASE || (function(){ try{ const h=window.location.hostname; if(!h||h==='localhost'||h==='127.0.0.1'||h.startsWith('192.')||h.startsWith('10.')||h==='::1') return 'http://localhost:4002'; return ''; }catch(e){return 'http://localhost:4002'} })();
+  const API_BASE = window.API_BASE || (function(){ try{ const h=window.location.hostname; if(!h||h==='localhost'||h==='127.0.0.1'||h.startsWith('192.')||h.startsWith('10.')||h==='::1') return 'http://localhost:4000'; return ''; }catch(e){return 'http://localhost:4000'} })();
   try {
     const response = await fetch(`${API_BASE}/api/me`, {
       credentials: 'include'
@@ -331,7 +331,7 @@ async function resolveLegacyNaviDetailHref(href) {
 
   try {
     const apiBase = typeof window.getApiBase === 'function' ? window.getApiBase() : (window.API_BASE || '');
-    const response = await fetch(apiBase + '/api/content/navigation-places?limit=200', { credentials: 'include' });
+    const response = await fetch(apiBase + '/api/content/navigation-places?limit=200&view=cards', { credentials: 'include' });
     if (!response.ok) return href;
 
     const payload = await response.json();
@@ -349,37 +349,14 @@ async function resolveLegacyNaviDetailHref(href) {
 
     if (!match) return href;
 
-    const category = [match.category, match.subcategory]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
     const slugText = String(match.slug || match.displayName || '').toLowerCase();
     let targetTemplate = '/navi/' + encodeURIComponent(match.slug || match.id || '');
 
-    if (slugText.includes('chicken-cottage') || slugText.includes('chicken cottage')) {
-      targetTemplate = '/components/naviinfo/details/restaurant-details.html';
-    } else if (isPrimarySecondarySchoolRecord(match)) {
-      targetTemplate = '/components/naviinfo/details/primary-secondaryschool-details.html';
-    } else if (isTechnicalInstitutionRecord(match)) {
-      targetTemplate = '/components/naviinfo/details/technical-institution-details.html';
-    } else if (isLearningHubRecord(match)) {
-      targetTemplate = '/components/naviinfo/details/learning-hub-details.html';
-    } else if (isUniversityRecord(match)) {
-      targetTemplate = '/components/naviinfo/details/university-details.html';
-    } else if (category === 'educational' || category.indexOf('educational') !== -1) {
-      targetTemplate = '/components/naviinfo/details/education-institution-details.html';
-    } else if (category === 'health' || category.indexOf('health') !== -1 || category.indexOf('hospital') !== -1 || category.indexOf('pharmacy') !== -1) {
-      targetTemplate = '/components/naviinfo/details/health-facility-details.html';
-    } else if (category === 'hotels' || category === 'restaurants' || category.indexOf('hotel') !== -1 || category.indexOf('restaurant') !== -1 || category.indexOf('hospitality') !== -1 || category.indexOf('cafe') !== -1) {
-      targetTemplate = '/components/naviinfo/details/hospitality-details.html';
-    }
-
     if (slugText.includes('restaurant') || slugText.includes('cafe') || slugText.includes('bakery') || slugText.includes('suya') || slugText.includes('shawarma') || slugText.includes('grill') || slugText.includes('icecream') || slugText.includes('ice-cream')) {
-      targetTemplate = '/components/naviinfo/details/restaurant-details.html';
+      targetTemplate = '/navi/' + encodeURIComponent(match.slug || match.id || '');
     }
 
-    const hasQuestion = targetTemplate.indexOf('?') !== -1;
-    return targetTemplate + (hasQuestion ? '&' : '?') + 'id=' + encodeURIComponent(match.slug || match.id || '');
+    return targetTemplate;
   } catch (err) {
     console.warn('Unable to resolve legacy Navi detail URL:', err);
     return href;

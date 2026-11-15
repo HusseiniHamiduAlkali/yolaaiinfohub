@@ -24,6 +24,9 @@ window.renderSection = function() {
       return html;
     }).then(html => {
       document.getElementById('main-content').innerHTML = html;
+      if (window.setupInlineOfflineCardFallback) {
+        window.setupInlineOfflineCardFallback();
+      }
       
       
       // Scroll reveal for service cards in the servi template
@@ -57,7 +60,7 @@ window.renderSection = function() {
                 entry.target.classList.remove('showing');
               }
             });
-          }, { threshold: 0.2 });
+          }, { threshold: 0.2, rootMargin: '100px 0px' });
           revealCards.forEach(card => cardObserver.observe(card));
         }
       }
@@ -68,4 +71,3 @@ window.renderSection = function() {
       document.getElementById('main-content').innerHTML = '<p>Failed to load content.</p>';
   });  
 };
-

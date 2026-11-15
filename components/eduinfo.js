@@ -11,7 +11,12 @@ if (!window.commonAILoaded) {
 window.renderSection = function() {
     return fetch('templates/edu.html').then(r => r.text()).then(html => {
         document.getElementById('main-content').innerHTML = html;
+    const schoolSection = document.querySelector('[data-category="Schools"]');
+    if (schoolSection) schoolSection.dataset.databaseBacked = 'true';
     loadDatabaseSchools();
+    if (window.setupInlineOfflineCardFallback) {
+      window.setupInlineOfflineCardFallback();
+    }
         
       // Scroll reveal for service cards in the servi template
       if ('IntersectionObserver' in window) {
@@ -44,7 +49,7 @@ window.renderSection = function() {
                 entry.target.classList.remove('showing');
               }
             });
-          }, { threshold: 0.2 });
+          }, { threshold: 0.2, rootMargin: '100px 0px' });
           revealCards.forEach(card => cardObserver.observe(card));
         }
       }
@@ -71,10 +76,19 @@ async function loadDatabaseSchools() {
 
   const language = (typeof window.getAppLanguage === 'function' && window.getAppLanguage()) || 'en';
   try {
-    const response = await fetch(`${getSchoolApiBase()}/api/content/schools?language=${encodeURIComponent(language)}`, { credentials: 'include' });
-    if (!response.ok) return;
-    const data = await response.json();
-    if (!Array.isArray(data.items) || !data.items.length) return;
+    const data = window.cardDataCache
+      ? await window.cardDataCache.schools(language)
+      : await fetch(`${getSchoolApiBase()}/api/content/schools?language=${encodeURIComponent(language)}`, { credentials: 'include' })
+        .then(response => {
+          if (!response.ok) throw new Error('School directory request failed');
+          return response.json();
+        });
+    if (!Array.isArray(data.items) || !data.items.length) {
+      if (window.setupInlineOfflineCardFallback) {
+        window.setupInlineOfflineCardFallback();
+      }
+      return;
+    }
 
     const container = schoolSection.querySelector('.section4-container');
     if (!container) return;
@@ -91,11 +105,17 @@ async function loadDatabaseSchools() {
       </article>`).join('');
 
     schoolSection.dataset.databaseLoaded = 'true';
+    if (window.setupInlineOfflineCardFallback) {
+      window.setupInlineOfflineCardFallback();
+    }
     if (typeof window.i18n?.applyTranslations === 'function') {
       window.i18n.applyTranslations(schoolSection);
     }
   } catch (error) {
     console.warn('Database schools unavailable; keeping static school cards:', error);
+    if (window.setupInlineOfflineCardFallback) {
+      window.setupInlineOfflineCardFallback();
+    }
   }
 }
 
@@ -108,4 +128,3 @@ function ensureEduSectionInit() {
   }
 }
 ensureEduSectionInit();
-

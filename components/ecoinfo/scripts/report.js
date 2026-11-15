@@ -2,6 +2,7 @@
 
 import { $, $$, autoInit, compressImage, escapeHtml, fmtDate, store, timeAgo, toast } from "./ui.js";
 import { api } from "./api.js";
+import { syncQueuedReports } from "./report-sync.js";
 
 autoInit();
 
@@ -127,6 +128,7 @@ $("#report-form")?.addEventListener("submit", async (e) => {
     lon: coords?.lon ?? null,
     occurredAt: $("#occurred").value || new Date().toISOString().slice(0, 16),
   };
+  const code = makeCode();
 
   let ok = true;
   ok = setError("wasteType", payload.wasteType ? "" : "Choose the type of waste.") && ok;
@@ -141,15 +143,22 @@ $("#report-form")?.addEventListener("submit", async (e) => {
   btn.textContent = "Submitting…";
 
   const fd = new FormData();
-  Object.entries(payload).forEach(([k, v]) => fd.append(k, v ?? ""));
+  Object.entries({ ...payload, code }).forEach(([k, v]) => fd.append(k, v ?? ""));
   photos.forEach((p, i) => fd.append(`photo${i}`, p.dataUrl));
 
   let saved;
   try {
     saved = await api.createReport(fd);
   } catch (err) {
-    saved = { ...payload, code: makeCode(), status: "queued", createdAt: new Date().toISOString(), photos: photos.map((p) => p.dataUrl), offline: true };
-    const queue = store.get("report-queue", []);
+    if (!err.offline) {
+      toast(err.message || "Unable to submit the report.", "err");
+      btn.disabled = false;
+      btn.textContent = "Submit report";
+      return;
+    }
+    saved = { ...payload, code, status: "queued", createdAt: new Date().toISOString(), photos: photos.map((p) => p.dataUrl), offline: true };
+    const storedQueue = store.get("report-queue", []);
+    const queue = Array.isArray(storedQueue) ? storedQueue : [];
     queue.unshift(saved);
     store.set("report-queue", queue);
     toast(err.offline ? "Saved on this device — it will be sent when the service is reachable." : err.message, "err");
@@ -164,6 +173,23 @@ $("#report-form")?.addEventListener("submit", async (e) => {
   btn.disabled = false;
   btn.textContent = "Submit report";
 });
+
+async function syncPendingReports() {
+  const queue = store.get("report-queue", []);
+  if (!Array.isArray(queue) || !queue.length) return;
+  try {
+    const { synced } = await syncQueuedReports();
+    if (synced) {
+      renderMine();
+      toast(`${synced} queued report${synced === 1 ? "" : "s"} sent. Tracking codes are up to date.`);
+    }
+  } catch (err) {
+    toast(`Could not sync queued reports: ${err.message}`, "err");
+  }
+}
+
+window.addEventListener("online", syncPendingReports);
+syncPendingReports();
 
 function renderSuccess(saved, payload) {
   $("#form-card").classList.add("hidden");

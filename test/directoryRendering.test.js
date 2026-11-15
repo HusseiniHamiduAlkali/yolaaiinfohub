@@ -40,21 +40,35 @@ function response(ok, body) {
   return { ok, json: async () => body };
 }
 
-function runNavi(fetch) {
+function runNavi(fetch, category, staticDetail) {
   const container = new FakeContainer('STATIC NAVI CARD');
-  const group = {
-    dataset: { category: 'Banks' },
-    querySelector: () => container
+  const staticArticle = staticDetail && {
+    dataset: { placeId: staticDetail.slug },
+    querySelector(selector) {
+      if (selector !== '.place-details-actions a') return null;
+      return { getAttribute: () => staticDetail.href };
+    }
   };
+  const group = {
+    dataset: { category: category || 'Banks', databaseBacked: 'true' },
+    querySelector: () => container,
+    querySelectorAll(selector) {
+      return selector === 'article[data-place-id]' && staticArticle ? [staticArticle] : [];
+    }
+  };
+  let fallbackRefreshes = 0;
   const window = {
     API_BASE: 'https://api.example.test',
     location: { hostname: 'example.test' },
     initializeSearchHandlers() {},
-    initYolaGoogleMap() {}
+    initYolaGoogleMap() {},
+    setupInlineOfflineCardFallback() { fallbackRefreshes += 1; }
   };
   const document = {
     querySelectorAll(selector) {
-      return selector === '.section3[data-category]' ? [group] : [];
+      if (selector === '.section3[data-category]') return [group];
+      if (selector === '.section3[data-category] article[data-place-id]' && staticArticle) return [staticArticle];
+      return [];
     },
     createElement() {
       const holder = { firstElementChild: null };
@@ -77,16 +91,16 @@ function runNavi(fetch) {
     console: { error() {} },
     URLSearchParams
   });
-  return { load: window.loadNaviDirectory, container };
+  return { load: window.loadNaviDirectory, container, group, getFallbackRefreshes: () => fallbackRefreshes };
 }
 
-function runServi(fetch) {
+function runServi(fetch, cardDataCache) {
   const containers = [
     new FakeContainer('STATIC PLUMBING CARD'),
     new FakeContainer('STATIC ELECTRICAL CARD')
   ];
   const groups = ['Plumbing', 'Electrical'].map((category, index) => ({
-    dataset: { category },
+    dataset: { category, databaseBacked: 'true' },
     querySelector: () => containers[index]
   }));
   const directory = {
@@ -98,6 +112,7 @@ function runServi(fetch) {
     }
   };
   const errorState = { hidden: true, textContent: '' };
+  let fallbackRefreshes = 0;
   const document = {
     getElementById(id) {
       return id === 'directory' ? directory : id === 'directoryError' ? errorState : null;
@@ -107,6 +122,8 @@ function runServi(fetch) {
     API_BASE: 'https://api.example.test',
     API_BASE_CANDIDATES: ['https://api.example.test', 'https://backup.example.test'],
     location: { hostname: 'example.test' },
+    cardDataCache,
+    setupInlineOfflineCardFallback() { fallbackRefreshes += 1; },
     initServiFilters() {}
   };
   vm.runInNewContext(serviScript, {
@@ -115,7 +132,14 @@ function runServi(fetch) {
     fetch,
     console: { error() {} }
   });
-  return { load: window.loadServiDirectory, containers, directory, errorState };
+  return {
+    load: window.loadServiDirectory,
+    containers,
+    directory,
+    errorState,
+    groups,
+    getFallbackRefreshes: () => fallbackRefreshes
+  };
 }
 
 test('NaviInfo keeps static cards when its directory request fails', async () => {
@@ -142,10 +166,312 @@ test('NaviInfo replaces static cards with database results, including an empty r
   assert.equal(await loaded.load(), true);
   assert.doesNotMatch(loaded.container.innerHTML, /STATIC NAVI CARD/);
   assert.match(loaded.container.innerHTML, /Yola Bank/);
+  assert.equal(loaded.group.dataset.apiLoaded, 'true');
+  assert.equal(loaded.getFallbackRefreshes(), 1, 'successful directory loads should refresh the fallback control');
 
   const empty = runNavi(async () => response(true, { items: [] }));
   assert.equal(await empty.load(), true);
   assert.equal(empty.container.innerHTML, '');
+});
+
+test('NaviInfo database cards link to their matching rich detail pages by slug', async () => {
+  const cases = [
+    {
+      item: { slug: 'guarantee-trust-gt-bank-yola', displayName: 'GT Bank', category: 'Banks', detailProfileType: 'bank' },
+      href: '/components/naviinfo/details/banks-details.html?id=guarantee-trust-gt-bank-yola'
+    },
+    {
+      item: {
+        slug: 'yola-central-pharmacy',
+        displayName: 'Yola Central Pharmacy',
+        category: 'Healthcare',
+        subcategory: 'Pharmacies',
+        detailProfileType: 'healthcare',
+        healthcareProfile: { type: 'pharmacy' }
+      },
+      href: '/components/naviinfo/details/pharmacy-details.html?id=yola-central-pharmacy'
+    },
+    {
+      item: {
+        slug: 'specialist-hospital-yola',
+        displayName: 'Specialist Hospital',
+        category: 'Healthcare',
+        detailProfileType: 'healthcare',
+        healthcareProfile: { type: 'secondaryHospital' }
+      },
+      href: '/components/naviinfo/details/secondary-healthcare-details.html?id=specialist-hospital-yola'
+    },
+    {
+      item: {
+        slug: 'clinical-diagnostics-yola',
+        displayName: 'Clinical Diagnostics Centre',
+        category: 'Laboratories',
+        subcategory: 'Laboratories & Clinical Test Centres',
+        detailProfileType: 'laboratory'
+      },
+      href: '/components/naviinfo/details/laboratory-details.html?id=clinical-diagnostics-yola'
+    },
+    {
+      item: {
+        slug: 'adamawa-state-secretariat-yola',
+        displayName: 'Adamawa State Secretariat',
+        category: 'Government',
+        subcategory: 'Government Offices & Public Services',
+        detailProfileType: 'governmentOffice'
+      },
+      href: '/components/naviinfo/details/government-offices-details.html?id=adamawa-state-secretariat-yola'
+    },
+    {
+      item: {
+        slug: 'yola-intercity-bus-terminal',
+        displayName: 'Yola Intercity Bus Terminal',
+        category: 'Agents',
+        subcategory: 'Flights',
+        description: 'Intercity bus transport terminal',
+        detailProfileType: 'flightAgent'
+      },
+      href: '/components/naviinfo/details/transport-agents-details.html?id=yola-intercity-bus-terminal'
+    },
+    {
+      item: {
+        slug: 'new-airline-agent',
+        displayName: 'New Airline',
+        category: 'Agents',
+        subcategory: 'Flights',
+        description: 'Domestic flight bookings with airport transfer availability',
+        detailProfileType: 'flightAgent'
+      },
+      href: '/components/naviinfo/details/flight-agents-details.html?id=new-airline-agent'
+    },
+    {
+      item: { slug: 'misc-agent', displayName: 'Miscellaneous Agent', category: 'Agents', detailProfileType: 'generic' },
+      href: '/components/naviinfo/details/generic-details.html?id=misc-agent'
+    },
+    {
+      item: { slug: 'health-facility', displayName: 'Health Facility', category: 'Medical Facilities', detailProfileType: 'healthcare' },
+      href: '/components/naviinfo/details/primary-healthcare-details.html?id=health-facility'
+    }
+  ];
+
+  for (const { item, href } of cases) {
+    const loaded = runNavi(async () => response(true, { items: [item] }), item.category);
+
+    assert.equal(await loaded.load(), true);
+    const escapedHref = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/&/g, '&amp;');
+    assert.match(loaded.container.innerHTML, new RegExp('href="' + escapedHref + '"'));
+    assert.doesNotMatch(loaded.container.innerHTML, /href="\/navi\//);
+  }
+
+  const transportSlug = 'adamawa-sunshine-motor-park';
+  const transport = runNavi(
+    async () => response(true, {
+      items: [{
+        slug: transportSlug,
+        displayName: 'Adamawa Sunshine Motor Park',
+        category: 'Agents',
+        detailProfileType: 'generic'
+      }]
+    }),
+    'Agents'
+  );
+
+  assert.equal(await transport.load(), true);
+  assert.match(
+    transport.container.innerHTML,
+    /href="\/components\/naviinfo\/details\/transport-agents-details\.html\?id=adamawa-sunshine-motor-park"/
+  );
+  assert.doesNotMatch(transport.container.innerHTML, /flight-agents-details\.html|generic-details\.html/);
+});
+
+test('NaviInfo creates missing See all buttons for database categories and limits collapsed cards to three', () => {
+  const componentSource = fs.readFileSync(path.join(__dirname, '../components/naviinfo.js'), 'utf8');
+  const functionMatch = componentSource.match(/function initExpandableCardSections\(\) \{[\s\S]*?\r?\n  \}\r?\n\r?\n    return fetch/);
+  assert.ok(functionMatch, 'Navi expandable-card initializer should exist');
+
+  function makeCard() {
+    const classes = new Set();
+    return {
+      hidden: false,
+      dataset: {},
+      classList: {
+        toggle(name, enabled) {
+          if (enabled) classes.add(name);
+          else classes.delete(name);
+        },
+        contains(name) { return classes.has(name); }
+      }
+    };
+  }
+
+  function makeGroup(cardCount) {
+    const cards = Array.from({ length: cardCount }, makeCard);
+    const container = {
+      querySelectorAll: () => cards,
+      insertAdjacentElement(_position, button) { this.button = button; }
+    };
+    const header = { appendChild(button) { this.button = button; } };
+    const group = {
+      querySelector(selector) {
+        if (selector === '.section4-container') return container;
+        if (selector === '.section3-head') return header;
+        return null;
+      }
+    };
+    return { group, cards, header, container };
+  }
+
+  const many = makeGroup(5);
+  many.cards[0].dataset.inlineFallbackHidden = 'true';
+  const few = makeGroup(2);
+  const document = {
+    querySelectorAll: () => [many.group, few.group],
+    createElement() {
+      const listeners = {};
+      return {
+        dataset: {},
+        hidden: false,
+        className: '',
+        setAttribute(name, value) { this[name] = value; },
+        addEventListener(name, callback) { listeners[name] = callback; },
+        click() { listeners.click(); }
+      };
+    }
+  };
+  vm.runInNewContext(functionMatch[0].replace(/\r?\n\r?\n    return fetch$/, '') + '\ninitExpandableCardSections();', { document });
+
+  const button = many.header.button;
+  assert.ok(button, 'category without a static button should get one');
+  assert.equal(button.hidden, false);
+  assert.equal(button.textContent, 'See all (5)');
+  assert.deepEqual(many.cards.map(card => card.hidden), [true, false, false, true, true]);
+
+  button.click();
+  assert.equal(button.textContent, 'Show less');
+  assert.equal(button.getAttribute ? button.getAttribute('aria-expanded') : button['aria-expanded'], 'true');
+  assert.deepEqual(many.cards.map(card => card.hidden), [true, false, false, false, false]);
+
+  button.click();
+  assert.equal(button.textContent, 'See all (5)');
+  assert.deepEqual(many.cards.map(card => card.hidden), [true, false, false, true, true]);
+  assert.equal(few.header.button.hidden, true);
+  assert.deepEqual(few.cards.map(card => card.hidden), [false, false]);
+});
+
+test('Community news stays outside See all and supports click-to-reveal inline cards', () => {
+  const communitySource = fs.readFileSync(path.join(__dirname, '../components/communityinfo.js'), 'utf8');
+  const commonSource = fs.readFileSync(path.join(__dirname, '../scripts/commonAI.js'), 'utf8');
+  const template = fs.readFileSync(path.join(__dirname, '../templates/community.html'), 'utf8');
+  const newsSections = template.match(/<div class="section3" data-category="(?:community-announcements|top-stories)">[\s\S]*?(?=<div class="section3"|$)/g) || [];
+  assert.equal(newsSections.length, 2);
+  newsSections.forEach(section => assert.doesNotMatch(section, /class="see-all"/));
+  assert.match(communitySource, /group\.dataset\.category === 'News' \|\| container\.classList\.contains\('news-cards-container'\)/);
+
+  const offlineFunction = commonSource.match(/window\.setupInlineOfflineCardFallback = function \(\) \{[\s\S]*?\r?\n\};/);
+  assert.ok(offlineFunction, 'offline card fallback initializer should exist');
+
+  function makeSection(category, isNews) {
+    const card = { hidden: false, dataset: {} };
+    const container = {
+      parentNode: {
+        insertBefore(button) { section.button = button; }
+      }
+    };
+    const section = {
+      dataset: { category, databaseBacked: 'true' },
+      lastElementChild: container,
+      querySelector(selector) {
+        return isNews && selector === '.news-cards-container' ? container : null;
+      },
+      querySelectorAll() { return [card]; }
+    };
+    return { section, card };
+  }
+
+  const news = makeSection('News', true);
+  const organizations = makeSection('Organisations', false);
+  const pageSection = {
+    dataset: {},
+    groups: [news.section, organizations.section],
+    buttons: [],
+    querySelectorAll(selector) {
+      if (selector === '.section3[data-category]') return this.groups;
+      if (selector === '.offline-inline-cards-button') return this.buttons;
+      return [];
+    }
+  };
+  const parentNode = {
+    insertBefore(button) {
+      pageSection.buttons.push(button);
+      button.remove = () => {
+        pageSection.buttons = pageSection.buttons.filter(candidate => candidate !== button);
+      };
+    }
+  };
+  pageSection.groups.forEach(group => { group.parentNode = parentNode; });
+  const document = {
+    querySelectorAll(selector) {
+      if (selector === '.section3[data-category]') return pageSection.groups;
+      if (selector === '.offline-inline-cards-button') return pageSection.buttons;
+      return [];
+    },
+    getElementById(id) {
+      return id === 'main-content' ? pageSection : null;
+    },
+    createElement() {
+      const listeners = {};
+      return {
+        dataset: {},
+        style: {},
+        hidden: false,
+        setAttribute() {},
+        addEventListener(name, callback) { listeners[name] = callback; }
+      };
+    }
+  };
+  const window = {};
+  vm.runInNewContext(offlineFunction[0] + '\nwindow.setupInlineOfflineCardFallback();', {
+    window,
+    document,
+    navigator: { onLine: false },
+    Array
+  });
+
+  assert.equal(news.card.hidden, true);
+  assert.equal(organizations.card.hidden, true);
+  assert.equal(pageSection.buttons.length, 1, 'a page section should have one offline-card control');
+  assert.equal(pageSection.buttons[0].textContent, 'Show inline cards');
+});
+
+test('transport detail page is standalone, database-backed, and used by every static transport card', () => {
+  const htmlPath = path.join(__dirname, '../components/naviinfo/details/transport-agents-details.html');
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const inlineScript = html.match(/<script>([\s\S]*?)<\/script>/i);
+  const template = fs.readFileSync(path.join(__dirname, '../templates/navi.html'), 'utf8');
+  const transportSlugs = [
+    'fresh-air-mass-transit-bus-stops',
+    'keke-napep-tricycle-loading-points',
+    'adamawa-sunshine-motor-park',
+    'sauki-motor-park-jimeta-yola',
+    'jamubutu-motor-park-yola',
+    'young-shall-grow-motors',
+    'lamido-aliyu-musdafa-int-l-airport-yola'
+  ];
+
+  assert.ok(inlineScript, 'transport details template should load its own record renderer');
+  assert.doesNotThrow(() => new vm.Script(inlineScript[1]));
+  for (const section of ['services-card', 'routes-card', 'hours-card', 'contact-card', 'gallery-card', 'facts']) {
+    assert.match(html, new RegExp('id="' + section + '"'));
+  }
+  for (const slug of transportSlugs) {
+    assert.match(
+      template,
+      new RegExp('transport-agents-details\\.html\\?id=' + slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    );
+    assert.doesNotMatch(
+      template,
+      new RegExp('flight-agents-details\\.html\\?id=' + slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    );
+  }
 });
 
 test('ServiInfo keeps static cards when its directory request fails', async () => {
@@ -195,9 +521,29 @@ test('ServiInfo replaces static cards with database results, including an empty 
   assert.match(loaded.containers[0].innerHTML, /Yola Plumbing/);
   assert.equal(loaded.containers[1].innerHTML, '');
   assert.equal(loaded.directory.dataset.apiLoaded, 'true');
+  assert.ok(loaded.groups.every(group => group.dataset.apiLoaded === 'true'));
+  assert.equal(loaded.getFallbackRefreshes(), 1, 'successful directory loads should refresh the fallback control');
 
   const empty = runServi(async () => response(true, { items: [] }));
   assert.equal(await empty.load(), true);
   assert.equal(empty.containers[0].innerHTML, '');
   assert.equal(empty.containers[1].innerHTML, '');
+});
+
+test('ServiInfo renders the shared card cache result without fetching again', async () => {
+  const item = {
+    displayName: 'Cached Yola Plumbing',
+    profession: 'Plumber',
+    category: 'Plumbing',
+    slug: 'cached-yola-plumbing',
+    areas: ['Yola']
+  };
+  const loaded = runServi(
+    async () => { throw new Error('section navigation should not fetch'); },
+    { professionals: async () => ({ items: [item] }) }
+  );
+
+  assert.equal(await loaded.load(), true);
+  assert.match(loaded.containers[0].innerHTML, /Cached Yola Plumbing/);
+  assert.equal(loaded.directory.dataset.apiLoaded, 'true');
 });

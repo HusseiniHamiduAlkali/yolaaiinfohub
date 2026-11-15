@@ -403,3 +403,28 @@ body.dark-mode .exchange-amount {
 .dark-mode .filter-group label, .dark-mode .result-count strong {color: var(--cream, #f5f0e0);}
 .dark-mode .pro-meta {color: #5b7b6e;}
 .dark-mode .tag {background: #294037; color: #9ba298;}
+
+
+.dark-mode .dark {
+  --background: oklch(0.19 0.035 165);
+  --foreground: oklch(0.96 0.015 110);
+  --card: oklch(0.235 0.045 164);
+  --primary: oklch(0.72 0.13 158);
+  --primary-foreground: oklch(0.17 0.035 165);
+  --primary-glow: oklch(0.8 0.12 160);
+  --secondary: oklch(0.29 0.05 164);
+  --secondary-foreground: oklch(0.95 0.015 110);
+  --muted: oklch(0.28 0.04 164);
+  --muted-foreground: oklch(0.75 0.03 150);
+  --gold: oklch(0.85 0.13 90);
+  --gold-foreground: oklch(0.2 0.045 90);
+  --gold-soft: oklch(0.34 0.06 95);
+  --emerald-deep: oklch(0.17 0.035 165);
+  --success: oklch(0.75 0.13 158);
+  --warning: oklch(0.82 0.13 75);
+  --destructive: oklch(0.68 0.17 24);
+  --border: oklch(1 0 0 / 14%);
+  --gradient-emerald: linear-gradient(135deg, oklch(0.17 0.035 165), oklch(0.26 0.055 163) 60%, oklch(0.32 0.065 160));
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 30%), 0 14px 34px -20px oklch(0 0 0 / 55%);
+  --shadow-elevated: 0 24px 60px -28px oklch(0 0 0 / 70%);
+}

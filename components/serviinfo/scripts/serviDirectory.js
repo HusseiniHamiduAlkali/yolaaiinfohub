@@ -52,10 +52,16 @@
     var directory = document.getElementById('directory');
     if (!directory || directory.dataset.apiLoaded === 'true') return Promise.resolve(false);
     var errorState = document.getElementById('directoryError');
-    return fetch(apiBase() + '/api/content/professionals?limit=200', { credentials: 'include' })
+    var directoryRequest = window.cardDataCache
+      ? window.cardDataCache.professionals()
+      : fetch(apiBase() + '/api/content/professionals?limit=200', { credentials: 'include' });
+    return directoryRequest
       .then(function (response) {
-        if (!response.ok) throw new Error('Professional directory request failed');
-        return response.json();
+        if (response && typeof response.json === 'function') {
+          if (!response.ok) throw new Error('Professional directory request failed');
+          return response.json();
+        }
+        return response;
       })
       .then(function (data) {
         if (!data || !Array.isArray(data.items) || data.items.some(function (item) {
@@ -76,8 +82,14 @@
           var container = group.querySelector('.section4-container');
           if (container) container.insertAdjacentHTML('beforeend', cardTemplate(item));
         });
+        Array.prototype.forEach.call(directory.querySelectorAll('.section3[data-category]'), function (group) {
+          if (group.dataset.databaseBacked === 'true') group.dataset.apiLoaded = 'true';
+        });
         if (errorState) errorState.hidden = true;
         directory.dataset.apiLoaded = 'true';
+        if (window.setupInlineOfflineCardFallback) {
+          window.setupInlineOfflineCardFallback();
+        }
         if (window.initServiFilters) window.initServiFilters();
         return true;
       })

@@ -1,9 +1,13 @@
 /* Home dashboard: live snapshot, alerts, quick stats, tips of the day. */
 
-import { $, autoInit, escapeHtml, fmtDate, loadJSON, store, timeAgo, toast } from "./ui.js";
+import { $, autoInit, escapeHtml, fmtDate, store, timeAgo, toast } from "./ui.js";
+import { api, withFallback } from "./api.js";
+import { syncQueuedReports } from "./report-sync.js";
 import { aqiBand, describeCode, deriveAlerts, fetchConditions, windDirection } from "./weather.js";
 
 autoInit();
+
+const tipsContainer = $("#dashboard-tips") || $("#tips");
 
 async function loadWeather() {
   try {
@@ -47,10 +51,14 @@ async function loadWeather() {
 
 async function loadTips() {
   try {
-    const { tips } = await loadJSON(new URL("../data/tips.json", import.meta.url));
+    const { data } = await withFallback(
+      () => api.tips(),
+      new URL("../data/tips.json", import.meta.url),
+    );
+    const { tips } = data;
     const day = new Date().getDate();
     const picks = [tips[day % tips.length], tips[(day + 5) % tips.length], tips[(day + 9) % tips.length]];
-    $("#tips").innerHTML = picks
+    tipsContainer.innerHTML = picks
       .map(
         (t) => `<article class="card card-hover" style="padding:22px">
           <span class="pill">${escapeHtml(t.category)}</span>
@@ -59,7 +67,9 @@ async function loadTips() {
         </article>`,
       )
       .join("");
-  } catch { /* optional */ }
+  } catch (error) {
+    console.warn("EcoInfo daily tips were unavailable:", error);
+  }
 }
 
 function loadActivity() {
@@ -87,7 +97,22 @@ loadTips();
 loadActivity();
 setInterval(loadWeather, 10 * 60 * 1000);
 
-$("#sync-queue")?.addEventListener("click", () => {
+async function syncPendingReports() {
   const queue = store.get("report-queue", []);
-  toast(queue.length ? `${queue.length} report(s) waiting to sync.` : "Nothing queued — everything is synced.");
+  if (!Array.isArray(queue) || !queue.length) {
+    toast("Nothing queued — everything is synced.");
+    return;
+  }
+  try {
+    const { synced, remaining } = await syncQueuedReports();
+    toast(`${synced} report${synced === 1 ? "" : "s"} sent${remaining ? `; ${remaining} still queued` : ""}.`);
+    loadActivity();
+  } catch (error) {
+    toast(`Could not sync queued reports: ${error.message}`, "err");
+  }
+}
+
+$("#sync-queue")?.addEventListener("click", syncPendingReports);
+window.addEventListener("online", () => {
+  if (store.get("report-queue", []).length) syncPendingReports();
 });

@@ -13,7 +13,7 @@
 
     
     <!-- Search -->
-    <div class="controls" style="display: none;">
+    <div class="controls">
         <div class="search-bar">
             <i class="fas fa-search" aria-hidden="true"></i>
             <input id="searchInput" placeholder="Search transport services, stations, or destinations..." type="text" aria-label="Search navigation information" />
@@ -38,31 +38,35 @@
                 </svg>
             </button>
 
-            <button class="chip active" data-filter="All" role="tab" aria-selected="true">All Places</button>
-            <button class="chip" data-filter="Agents" role="tab">Taxi & flight agents</button>
-        <!--<button class="chip" data-filter="Agents" role="tab">Agents & stations</button>
-            <button class="chip" data-filter="Flights" role="tab">Flight agents</button>-->
-            <button class="chip" data-filter="Filling_Stations" role="tab">Filling stations</button>
-            <button class="chip" data-filter="Commercial_centers" role="tab">Commercial centers</button>
-            <button class="chip" data-filter="Hotels" role="tab">Hotels & restaurants</button>
-            <button class="chip" data-filter="Educational" role="tab">Educational Instituitions</button>
+            <button class="chip active" data-filter="All" role="tab" aria-selected="true"><i class="fas fa-layer-group"></i>All Places</button>
+            <button class="chip" data-filter="Agents" role="tab"><i class="fas fa-taxi"></i>Public transport</button>
+        <!--<button class="chip" data-filter="Agents" role="tab">Agents & stations</button>-->
+            <button class="chip" data-filter="Flights" role="tab"><i class="fas fa-plane" style="transform: rotate(-25deg);"></i>Flight agents</button>
+            <button class="chip" data-filter="Filling_Stations" role="tab"><i class="fa fa-gas-pump"></i>Filling stations</button>
+            <button class="chip" data-filter="Commercial_centers" role="tab"><i class="fas fa-store"></i>Commercial centers</button>
+            <button class="chip" data-filter="Hotels" role="tab"><i class="fas fa-bed"></i>Hotels</button>
+            <button class="chip" data-filter="Hotels" role="tab"><i class="fas fa-utensils"></i>Restaurants</button>
+            <button class="chip" data-filter="Educational" role="tab"><i class="fas fa-graduation-cap"></i>Educational Instituitions</button>
         <!--<button class="chip" data-filter="Universities" role="tab">Universities/HEIs</button>
             <button class="chip" data-filter="Colleges" role="tab">Colleges</button>
             <button class="chip" data-filter="Schools" role="tab">Schools</button>
             <button class="chip" data-filter="Religious" role="tab">Faith-based</button>
             <button class="chip" data-filter="Libraries" role="tab">Libraries</button>-->
-            <button class="chip" data-filter="Health" role="tab">Hospitals & Pharmacies</button>
+            <button class="chip" data-filter="Health" role="tab"><i class="fas fa-hospital"></i>Hospitals</button>
+            <button class="chip" data-filter="Health" role="tab"><i class="fas fa-prescription-bottle-medical"></i>Pharmacies</button>
+            <button class="chip" data-filter="Laboratories" role="tab"><i class="fas fa-stethoscope"></i>Medical labs</button>
         <!--<button class="chip" data-filter="PHCCs" role="tab">PHCCs</button>
             <button class="chip" data-filter="Specialists" role="tab">Specialists</button>
             <button class="chip" data-filter="Teaching hospital" role="tab">Teaching hospital</button>
             <button class="chip" data-filter="Pharmacies" role="tab">Pharmacies</button>-->
-            <button class="chip" data-filter="Parks" role="tab">Parks & recreations</button>
-            <button class="chip" data-filter="Religious centers" role="tab">Religious centers</button>
-            <button class="chip" data-filter="Event centers" role="tab">Event centers</button>
-            <button class="chip" data-filter="Banks" role="tab">Banks & ATM kiosks</button> 
-            <button class="chip" data-filter="Judiciary" role="tab">Judiciary</button>
-            <button class="chip" data-filter="Sports" role="tab">Sports & SPA</button>
-            <button class="chip" data-filter="Others" role="tab">Iconic structures</button>
+            <button class="chip" data-filter="Parks" role="tab"><i class="fas fa-swimming-pool"></i>Parks & recreations</button>
+            <button class="chip" data-filter="Religious centers" role="tab"><i class="fas fa-mosque"></i>Religious centers</button>
+            <button class="chip" data-filter="Event centers" role="tab"><i class="fas fa-building-columns"></i>Event centers</button>
+            <button class="chip" data-filter="Banks" role="tab"><i class="fas fa-bank"></i>Banks & ATM kiosks</button> 
+            <button class="chip" data-filter="Judiciary" role="tab"><i class="fas fa-scale-balanced"></i>Judiciary</button>
+            <button class="chip" data-filter="Government" role="tab"><i class="fas fa-building"></i>Public offices</button>
+            <button class="chip" data-filter="Sports" role="tab"><i class="fas fa-dumbbell"></i>Sports & SPA</button>
+            <button class="chip" data-filter="Others" role="tab"><i class="fas fa-landmark"></i>Iconic structures</button>
         </div>
     </div>
 
@@ -112,6 +116,17 @@
                                     </div>
                                     <ul class="suggestions" id="searchSuggestions" role="listbox" hidden></ul>
                                 </div>
+
+                                <div class="field-group">
+                                    <label class="field-label" for="postcodeInput">NIPOST postcode (optional)</label>
+                                    <div class="input-wrap">
+                                        <i class="fas fa-mail-bulk input-icon" aria-hidden="true"></i>
+                                        <input type="text" id="postcodeInput" class="map-input" placeholder="e.g. EK-01-A03-FK-01" autocomplete="off" aria-expanded="false" aria-controls="postcodeSuggestions">
+                                        <button class="input-action" id="postcodeClear" type="button" aria-label="Clear postcode" hidden><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                                    </div>
+                                    <ul class="suggestions nipost-suggestions" id="postcodeSuggestions" role="listbox" hidden></ul>
+                                </div>
+                                <p class="panel-hint">Or use the <a href="/pages/postcode.html">NIPOST postcode finder</a>.</p>
 
                                 <div class="chip-row" id="categoryChips" aria-label="Nearby categories">
                                     <button class="map-chip" type="button" data-query="restaurant"><i class="fas fa-utensils" aria-hidden="true"></i> Restaurants</button>
@@ -268,9 +283,11 @@
         </div>
 
         <div class="section3" data-category="Agents">
+        <div class="section3-head">
             <h3 class="section3-title" data-i18n="navi_section3_h3_1">Transport Agents and Motor Parks</h3>
-        
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
             
             <article class="section4 hiding place-article" data-place-id="fresh-air-mass-transit-bus-stops" data-lat="9.272147" data-lng="12.451908">
                 <div class="place-card-head">
@@ -292,7 +309,7 @@
                     <p>Inter-town transport service with modern buses and regular routes.</p>
                     <div class="place-details-actions">
                         <button class="action-btn map-btn" target="_blank" rel="noopener"><i class="fas fa-route"></i>View on Map</button>
-                        <a href="/navi/fresh-air-mass-transit-bus-stops">More details →</a>
+                        <a href="/components/naviinfo/details/transport-agents-details.html?id=fresh-air-mass-transit-bus-stops">More details →</a>
                     </div>
                 </div>
             </article>
@@ -318,7 +335,7 @@
                     <p data-i18n="Navi_section4_p_2">Popular local transportation option for short distances within Yola.</p>
                     <div class="place-details-actions">
                         <button class="action-btn map-btn" target="_blank" rel="noopener"><i class="fas fa-route"></i>View on Map</button>
-                        <a data-i18n="learn_more" href="/navi/keke-napep-tricycle-loading-points">Learn more →</a>
+                        <a data-i18n="learn_more" href="/components/naviinfo/details/transport-agents-details.html?id=keke-napep-tricycle-loading-points">Learn more →</a>
                     </div>
                 </div>
             </article>
@@ -344,7 +361,7 @@
                     <p data-i18n="Navi_section4_p_3">State-owned transport terminal providing inter-city/state bus services.</p>
                     <div class="place-details-actions">
                         <button class="action-btn map-btn" target="_blank" rel="noopener"><i class="fas fa-route"></i>View on Map</button>
-                        <a data-i18n="learn_more" href="/navi/adamawa-sunshine-motor-park">Learn more →</a>
+                        <a data-i18n="learn_more" href="/components/naviinfo/details/transport-agents-details.html?id=adamawa-sunshine-motor-park">Learn more →</a>
                     </div>
                 </div>
             </article>
@@ -369,7 +386,7 @@
                     <p data-i18n="Navi_section4_p_4">Major transportation hub in Jimeta area serving multiple routes.</p>
                     <div class="place-details-actions">
                         <button class="action-btn map-btn" target="_blank" rel="noopener"><i class="fas fa-route"></i>View on Map</button>
-                        <a data-i18n="learn_more" href="/navi/sauki-motor-park-jimeta-yola">Learn more →</a>
+                        <a data-i18n="learn_more" href="/components/naviinfo/details/transport-agents-details.html?id=sauki-motor-park-jimeta-yola">Learn more →</a>
                     </div>
                 </div>
             </article>
@@ -395,7 +412,7 @@
                     <p data-i18n="Navi_section4_p_5">Strategic transport terminal connecting Yola with surrounding regions.</p>
                     <div class="place-details-actions">
                         <button class="action-btn map-btn" target="_blank" rel="noopener"><i class="fas fa-route"></i>View on Map</button>
-                        <a data-i18n="learn_more" href="/navi/jamubutu-motor-park-yola">Learn more →</a>
+                        <a data-i18n="learn_more" href="/components/naviinfo/details/transport-agents-details.html?id=jamubutu-motor-park-yola">Learn more →</a>
                     </div>
                 </div>
             </article>
@@ -421,7 +438,7 @@
                     <p>Professional legal education campus preparing students for legal practice and public service.</p>
                     <div class="place-details-actions">
                         <button class="action-btn map-btn" target="_blank" rel="noopener"><i class="fas fa-route"></i>View on Map</button>
-                        <a data-i18n="learn_more" href="/navi/young-shall-grow-motors">Learn more →</a>
+                        <a data-i18n="learn_more" href="/components/naviinfo/details/transport-agents-details.html?id=young-shall-grow-motors">Learn more →</a>
                     </div>
                 </div>
             </article>-->
@@ -447,7 +464,7 @@
                     <p data-i18n="Navi_section4_p_6">An international airport with many airlines offering trips to any destinations.</p>
                     <div class="place-details-actions">
                         <button class="action-btn map-btn" target="_blank" rel="noopener"><i class="fas fa-route"></i>View on Map</button>
-                        <a data-i18n="learn_more" href="/navi/lamido-aliyu-musdafa-int-l-airport-yola">Learn more →</a>
+                        <a data-i18n="learn_more" href="/components/naviinfo/details/transport-agents-details.html?id=lamido-aliyu-musdafa-int-l-airport-yola">Learn more →</a>
                     </div>
                 </div>
             </article>
@@ -482,7 +499,7 @@
                     <p>Flight booking and travel services connecting Yola travelers with scheduled domestic routes.</p>
                     <div class="place-details-actions">
                         <button class="action-btn map-btn" target="_blank" rel="noopener"><i style="transform: rotate(-25deg);" class="fas fa-plane"></i>Book a flight</button>
-                        <a data-i18n="learn_more" href="/components/naviinfo/details/flight-agents-details.html?id=binani-airlines">Learn more →</a>
+<a data-i18n="learn_more" href="/components/naviinfo/details/flight-agents-details.html?id=binani-airlines">Learn more →</a>
                     </div>
                 </div>
             </article>
@@ -622,8 +639,11 @@
         </div>
 
         <div class="section3" data-category="Filling_Stations">
+        <div class="section3-head">
             <h3 class="section3-title" >Filling Stations</h3>
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
 
             
             <article class="section4 hiding place-article" data-place-id="nnpc-filling-station-yola" data-lat="9.226572" data-lng="12.503260">
@@ -862,8 +882,11 @@
         </div>
 
         <div class="section3" data-category="Parks">
+        <div class="section3-head">
             <h3 class="section3-title"  data-i18n="navi_section3_h3_2">Parks and Recreation</h3>
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
             
             <article class="section4 hiding place-article" data-place-id="wetlands-park-and-gardens" data-lat="9.284861" data-lng="12.420608">
                 <div class="place-card-head">
@@ -873,7 +896,7 @@
                     <div class="card-body" style="padding: 8px !important; justify-content: center;">
                         <div class="place-meta">
                             <div class="meta-item">
-                                <div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola, Adamawa State</div>
+                                <div class="meta-icon"><i class="fa fa-location-dot"></i></div>Lamido zubairu way, Yola by-pass.</div>
                             <div class="meta-item">
                                 <div class="meta-icon"><i class="fa fa-swimming-pool"></i> </div>Available from 6am - 10pm 
                             </div>
@@ -898,7 +921,7 @@
                     <div class="card-body" style="padding: 8px !important; justify-content: center;">
                         <div class="place-meta">
                             <div class="meta-item">
-                                <div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola, Adamawa State</div>
+                                <div class="meta-icon"><i class="fa fa-location-dot"></i></div>Jimeta-Yola Rd. Adjacent Jippujam toll gate.</div>
                             <div class="meta-item">
                                 <div class="meta-icon"><i class="fa fa-swimming-pool"></i></div>Always available 24/7
                             </div>
@@ -1021,8 +1044,11 @@
         </div>
 
         <div class="section3" data-category="Commercial_centers">
+        <div class="section3-head">
             <h3 class="section3-title"  data-i18n="navi_section3_h3_3">Markets and Shopping complexes</h3>
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
             <article class="section4 hiding place-article" data-place-id="jimeta-modern-market" data-lat="9.275697" data-lng="12.432522">
                 <div class="place-card-head">
                     <div class="img-placeholder place-img-placeholder">
@@ -1251,9 +1277,11 @@
         </div>
 
         <div class="section3" data-category="Hotels">
+        <div class="section3-head">
             <h3 class="section3-title"  data-i18n="navi_section3_h3_4">Hotels and Restaurants</h3>
-
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
             
 
                 <!-- Muna Hotel -->
@@ -1683,7 +1711,7 @@
                         <p data-i18n="Navi_section4_p_31">Popular restaurant in Yola known for authentic shawarma, expert grilling, marinated meats, grilled platters, and Middle Eastern cuisine specialties.</p>
                         <div class="place-details-actions">
                             <button class="action-btn map-btn" target="_blank" rel="noopener"><i class="fas fa-route"></i>View on Map</button>
-                            <a data-i18n="learn_more" href="/components/naviinfo/details/restaurant-details.html?id=marwa-shawarma-and-grills-yola">Learn more →</a>
+<a data-i18n="learn_more" href="/components/naviinfo/details/restaurant-details.html?id=marwa-shawarma-and-grills-yola">Learn more →</a>
                         </div>
                     </div>
                 </article>
@@ -1749,8 +1777,11 @@
     
 
         <div class="section3" data-category="Religious centers">
+        <div class="section3-head">
             <h3 class="section3-title" data-i18n="navi_section3_h3_5">Religious Centers</h3>
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
 
                 <!-- Modibbo Adama Central Mosque -->
                 <article class="section4 hiding place-article" data-place-id="modibbo-adama-central-mosque-yola" data-lat="9.284179" data-lng="12.494271">
@@ -2108,8 +2139,11 @@
 
             
         <div class="section3" data-category="Event centers">
+        <div class="section3-head">
             <h3 class="section3-title" data-i18n="community_section3_h3_5">Community Event Centers</h3>
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
             
 
             <article class="section4 hiding place-article" data-place-id="mahmudu-ribadu-square-yola" data-lat="9.270000" data-lng="12.480000">
@@ -2354,9 +2388,11 @@
         </div>
 
         <div class="section3" data-category="Banks">
+        <div class="section3-head">
             <h3 class="section3-title" data-i18n="navi_section3_h3_6">Banks</h3>
-
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
 
                 <!-- Guarantee Trust (GT) Bank -->
                 <article class="section4 hiding place-article" data-place-id="guarantee-trust-gt-bank-yola" data-lat="9.269671" data-lng="12.443793">
@@ -2908,7 +2944,7 @@
                         <p>Mobile payment agent supporting wallet transactions, bill payments, transfers, and cash-in or cash-out services.</p>
                         <div class="place-details-actions">
                             <button class="action-btn map-btn" target="_blank" rel="noopener"><i class="fas fa-route"></i>View on Map</button>
-                            <a data-i18n="learn_more" href="/components/naviinfo/details/banks-details.html?id=palmpay-e-banking-agent-office-yola">Learn more →</a>
+<a data-i18n="learn_more" href="/components/naviinfo/details/banks-details.html?id=palmpay-e-banking-agent-office-yola">Learn more →</a>
                         </div>
                     </div>
                 </article>
@@ -4066,7 +4102,7 @@
                     <p>High school supporting academic learning, student development, and character formation in Yola.</p>
                     <div class="place-details-actions">
                         <button class="action-btn map-btn" target="_blank" rel="noopener"><i class="fas fa-route"></i>View on Map</button>
-                        <a data-i18n="learn_more" href="/components/naviinfo/details/primary-secondaryschool-details.html?id=restoration-highschool-yola">Learn more →</a>
+<a data-i18n="learn_more" href="/components/naviinfo/details/primary-secondaryschool-details.html?id=restoration-highschool-yola">Learn more →</a>
                     </div>
                 </div>
             </article>
@@ -4362,8 +4398,11 @@
         <!--<h2 data-i18n="medi_section2_h2" >Medical Institutions in Yola</h2>-->
         
         <div class="section3" data-category="PHCCs">
+        <div class="section3-head">
             <h3 class="section3-title" data-i18n="medi_section3_h3_1">Primary Healthcare Centers</h3>
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
                 
             <article class="section4 hiding place-article" data-place-id="yola-central-dispensary" data-lat="9.206012" data-lng="12.465298">
                 <div class="place-card-head">
@@ -4596,8 +4635,11 @@
         </div>
 
         <div class="section3" data-category="Specialists">
+        <div class="section3-head">
             <h3 class="section3-title"  data-i18n="medi_section3_h3_2">Secondary Hospitals</h3>
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
 
             <article class="section4 hiding place-article" data-place-id="specialist-hospital-yola" data-lat="9.247360" data-lng="12.512606">
                 <div class="place-card-head">
@@ -4756,6 +4798,7 @@
 
         
         <div class="section3" data-category="Teaching hospital">
+        <div class="section3-head">
             <h3 class="section3-title" data-i18n="medi_section3_h3_3">The Tertiary Hospital in Yola.</h3>
             <div class="section4-container" style="display: flex;">
                 <div class="section4-mau-container">
@@ -4785,9 +4828,11 @@
         </div>    
 
         <div class="section3" data-category="Pharmacies">
+            <div class="section3-head">
             <h3 class="section3-title"  data-i18n="medi_section3_h3_4">Pharmacies</h3>
-
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
 
             
             <article class="section4 hiding place-article" data-place-id="shekinah-pharmacy" data-lat="9.273165" data-lng="12.427043">
@@ -5023,9 +5068,78 @@
         </div>
         </div>
         
-        <div class="section3" data-category="Judiciary">
-            <h3 class="section3-title">Courts and other Jucidicial Instituitions</h3>
+        <div class="section3" data-category="Laboratories">
+            <div class="section3-head">
+                <h3 class="section3-title">Laboratories &amp; Clinical Test Centres</h3>
+                <button type="button" class="see-all" hidden>See all</button>
+            </div>
             <div class="section4-container">
+                <article class="section4 hiding place-article" data-place-id="clinical-diagnostics-yola" data-lat="9.230000" data-lng="12.470000">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-flask" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-vial"></i></div>Clinical testing</div></div></div></div>
+                    <div class="card-body"><h3>Clinical Diagnostics Centre</h3><p>Diagnostic laboratory services for routine screening, blood tests, and sample collection.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+                <article class="section4 hiding place-article" data-place-id="medical-laboratory-jimeta" data-lat="9.250000" data-lng="12.480000">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-microscope" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Jimeta, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-clock"></i></div>Appointment advised</div></div></div></div>
+                    <div class="card-body"><h3>Jimeta Medical Laboratory</h3><p>Clinical testing and diagnostic support, including wellness checks and laboratory investigations.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+                <article class="section4 hiding place-article" data-place-id="maternal-child-test-centre-yola" data-lat="9.215000" data-lng="12.455000">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-heart-pulse" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola South, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-notes-medical"></i></div>Maternal &amp; child tests</div></div></div></div>
+                    <div class="card-body"><h3>Maternal &amp; Child Test Centre</h3><p>Screening and laboratory support for antenatal, paediatric, and family health services.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+                <article class="section4 hiding place-article" data-place-id="federal-medical-centre-yola-laboratory" data-lat="9.230000" data-lng="12.470000">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-microscope" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-vial"></i></div>Hospital laboratory</div></div></div></div>
+                    <div class="card-body"><h3>Federal Medical Centre Yola Laboratory</h3><p>Hospital-based laboratory and diagnostic services. Contact the facility to confirm available tests and service hours.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+                <article class="section4 hiding place-article" data-place-id="specialist-hospital-yola-laboratory" data-lat="9.247360" data-lng="12.512606">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-flask" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-vial"></i></div>Hospital laboratory</div></div></div></div>
+                    <div class="card-body"><h3>Specialist Hospital Yola Laboratory</h3><p>Clinical laboratory and diagnostic support at Specialist Hospital Yola. Confirm specific tests and availability with the facility.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+            </div>
+        </div>
+
+        <div class="section3" data-category="Government">
+            <div class="section3-head">
+                <h3 class="section3-title">Government Offices &amp; Public Services</h3>
+                <button type="button" class="see-all" hidden>See all</button>
+            </div>
+            <div class="section4-container">
+                <article class="section4 hiding place-article" data-place-id="adamawa-state-secretariat-yola" data-lat="9.255000" data-lng="12.462000">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-landmark" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-building-columns"></i></div>State public service</div></div></div></div>
+                    <div class="card-body"><h3>Adamawa State Secretariat</h3><p>Directory entry for state ministries, departments, and public-service enquiries.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+                <article class="section4 hiding place-article" data-place-id="federal-secretariat-yola" data-lat="9.245000" data-lng="12.475000">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-building" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-file-lines"></i></div>Federal services</div></div></div></div>
+                    <div class="card-body"><h3>Federal Secretariat, Yola</h3><p>Access point for federal public-service offices and government documentation enquiries.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+                <article class="section4 hiding place-article" data-place-id="nimc-yola" data-lat="9.220000" data-lng="12.490000">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-id-card" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola South, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-fingerprint"></i></div>Identity services</div></div></div></div>
+                    <div class="card-body"><h3>National Identity Management Commission</h3><p>NIN enrolment, identity record updates, and related public identity services.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+                <article class="section4 hiding place-article" data-place-id="frsc-yola" data-lat="9.235000" data-lng="12.450000">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-road" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Jimeta, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-car"></i></div>Road-safety services</div></div></div></div>
+                    <div class="card-body"><h3>Federal Road Safety Corps, Yola</h3><p>Road-safety information, vehicle-related guidance, and public service enquiries.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+                <article class="section4 hiding place-article" data-place-id="adamawa-state-internal-revenue-service-yola" data-lat="9.255000" data-lng="12.462000">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-receipt"></i></div>Taxpayer services</div></div></div></div>
+                    <div class="card-body"><h3>Adamawa State Internal Revenue Service</h3><p>Information on state tax services, taxpayer support, and related revenue enquiries.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+                <article class="section4 hiding place-article" data-place-id="nigerian-immigration-service-yola" data-lat="9.245000" data-lng="12.475000">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-passport" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-id-card"></i></div>Immigration services</div></div></div></div>
+                    <div class="card-body"><h3>Nigerian Immigration Service, Yola</h3><p>Passport and immigration-service enquiries. Check official channels for current requirements and appointment details.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+                <article class="section4 hiding place-article" data-place-id="adamawa-state-emergency-management-agency-yola" data-lat="9.235000" data-lng="12.450000">
+                    <div class="place-card-head"><div class="img-placeholder place-img-placeholder"><i class="fas fa-truck-medical" aria-hidden="true"></i></div><div class="card-body" style="padding: 8px !important; justify-content: center;"><div class="place-meta"><div class="meta-item"><div class="meta-icon"><i class="fa fa-location-dot"></i></div>Yola, Adamawa State</div><div class="meta-item"><div class="meta-icon"><i class="fas fa-life-ring"></i></div>Emergency response</div></div></div></div>
+                    <div class="card-body"><h3>Adamawa State Emergency Management Agency</h3><p>Information on state emergency preparedness, response coordination, and public safety support.</p><div class="place-details-actions"><button class="action-btn map-btn" type="button"><i class="fas fa-route"></i>View on Map</button><a href="#">Learn more →</a></div></div>
+                </article>
+            </div>
+        </div>
+
+        <div class="section3" data-category="Judiciary">
+        <div class="section3-head">
+            <h3 class="section3-title">Courts and other Jucidicial Instituitions</h3>
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
                     
                 <article class="section4 hiding place-article" data-place-id="adamawa-state-high-court-complex-yola" data-lat="9.260186" data-lng="12.465550">
                     <div class="place-card-head">
@@ -5110,8 +5224,11 @@
         </div>
 
         <div class="section3" data-category="Sports">
+        <div class="section3-head">
             <h3 class="section3-title" data-i18n="navi_section3_h3_7">Sports centers & SPA</h3>
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
 
                 <!-- MAU Yola sports center -->
                 <article class="section4 hiding place-article" data-place-id="mau-yola-sports-center" data-lat="9.218404" data-lng="12.510114">
@@ -5270,7 +5387,7 @@
                         <p data-i18n="Navi_section4_p_54">Professional polo field hosting tournaments and equestrian events.</p>
                         <div class="place-details-actions">
                             <button class="action-btn map-btn" target="_blank" rel="noopener"><i class="fas fa-route"></i>View on Map</button>
-                            <a data-i18n="learn_more" href="/components/naviinfo/details/sports-spa-details.html?id=international-polo-ground-yola">Learn more →</a>
+<a data-i18n="learn_more" href="/components/naviinfo/details/sports-spa-details.html?id=international-polo-ground-yola">Learn more →</a>
                         </div>
                     </div>
                 </article>
@@ -5279,8 +5396,11 @@
         </div>
 
         <div class="section3" data-category="Others">
+        <div class="section3-head">
             <h3 class="section3-title" data-i18n="navi_section3_h3_8">Iconic Structures in Yola</h3>
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
             
                 <article class=".pro-card card-overlay">
                     <img src="Data/Images/structures/gemini-jippujam.png" alt="Jabbama Jippu Jam Toll Gate" loading="lazy" />
@@ -5360,8 +5480,11 @@
         
         
         <div class="section3" data-category="Green_spaces">
+        <div class="section3-head">
             <h3 class="section3-title" data-i18n="eco_section3_h3_4">Green Spaces</h3>
-            <div class="section4-container">
+            <button type="button" class="see-all" hidden>See all</button>
+        </div>
+        <div class="section4-container">
             
                 
                 <article class="section4 hiding place-article">

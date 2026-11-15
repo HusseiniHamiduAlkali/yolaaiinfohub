@@ -6,9 +6,13 @@ import Database from "better-sqlite3";
 import bcrypt from "bcryptjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { initializeContentStore } from "./content-store.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const db = new Database(path.join(__dirname, "ecoinfo.db"));
+const DB_PATH = process.env.ECOINFO_DB_PATH
+  ? path.resolve(process.env.ECOINFO_DB_PATH)
+  : path.join(__dirname, "ecoinfo.db");
+const db = new Database(DB_PATH);
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
@@ -24,6 +28,7 @@ CREATE TABLE IF NOT EXISTS alerts (
   id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL,
   level TEXT NOT NULL DEFAULT 'info', at TEXT NOT NULL);
 `);
+initializeContentStore(db);
 
 const email = (process.env.ADMIN_EMAIL || "officer@adsepa.ng").toLowerCase();
 const password = process.env.ADMIN_PASSWORD || "ecoinfo123";

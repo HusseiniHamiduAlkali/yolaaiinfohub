@@ -3,8 +3,9 @@
 
   var params = new URLSearchParams(window.location.search);
   var placeId = params.get('id') || params.get('slug');
+  var transportMode = params.get('transport') === '1';
   var page = location.pathname.toLowerCase();
-  var pageType = page.indexOf('flight-agents-details') !== -1 ? 'Travel & flight services' :
+  var pageType = transportMode ? 'Transport service' : page.indexOf('flight-agents-details') !== -1 ? 'Travel & flight services' :
     page.indexOf('filling-stations-details') !== -1 ? 'Filling station' : 'Bank & ATM';
 
   function escapeText(value) {
@@ -210,13 +211,52 @@
   }
 
   function emptyProfile() {
-    if (pageType === 'Travel & flight services') {
+    if (pageType === 'Travel & flight services' || transportMode) {
       return { name: '', badge: '', location: '', verified: '', rating: '', description: '', svcStrip: [], facts: [], journey: [], destinations: [], tours: [], docs: [], whyUs: [], hours: [], contacts: [], ratingBars: [], reviews: [], faqs: [] };
     }
     if (pageType === 'Filling station') {
       return { name: '', badge: '', location: '', status: '', operating: '', prices: [], priceUpdated: '', availability: [], statusTiles: [], services: [], facilities: [], priceHistory: { days: [], values: [] }, safety: [], facts: [], mapInfo: [], nearby: [], ratingBars: [], reviews: [], contacts: { addr: '', phone: '', email: '' } };
     }
     return { name: '', badge: '', type: '', verified: '', description: '', qaTabs: [], overviewFacts: [], services: [], branch: [], atmFeatures: [], bankingHours: { days: [], customer: [], atm: [] }, branchServices: [], digital: [], security: [], mapInfo: [], contacts: [], nearby: [], faqs: [] };
+  }
+
+  function transportProfileFromRecord(item) {
+    var contact = item.contact || {};
+    var services = Array.isArray(item.services) ? item.services.filter(Boolean) : [];
+    var tags = Array.isArray(item.tags) ? item.tags.filter(Boolean) : [];
+    var highlights = services.concat(tags).filter(function (value, index, list) {
+      return list.indexOf(value) === index;
+    });
+    var name = escapeText(item.displayName || 'Transport service');
+    var initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(function (word) {
+      return word.charAt(0).toUpperCase();
+    }).join('') || 'T';
+    var facts = [
+      { label: 'Category', value: escapeText(item.category || 'Transport') },
+      { label: 'Area', value: escapeText(item.area || 'Yola') },
+      { label: 'Address', value: escapeText(item.address || 'Not listed') }
+    ];
+    if (item.openingHours) facts.push({ label: 'Opening hours', value: escapeText(item.openingHours) });
+    var contacts = [];
+    if (item.address) contacts.push({ label: 'Address', value: escapeText(item.address), icon: '📍' });
+    if (contact.phone) contacts.push({ label: 'Phone', value: escapeText(contact.phone), icon: '📞' });
+    if (contact.email) contacts.push({ label: 'Email', value: escapeText(contact.email), icon: '✉' });
+    if (contact.website) contacts.push({ label: 'Website', value: escapeText(contact.website), icon: '🌐' });
+    return {
+      name: name,
+      badge: initials,
+      location: escapeText(item.address || item.area || 'Yola'),
+      verified: item.verificationStatus === 'verified' ? 'Verified listing' : 'Directory listing',
+      rating: item.ratingAverage ? String(item.ratingAverage) : '—',
+      description: escapeText(item.description || 'Transport information is available from this directory listing.'),
+      svcStrip: highlights,
+      facts: facts,
+      journey: highlights.map(function (service) { return { icon: '🚌', title: escapeText(service), desc: 'Service listed in the directory' }; }),
+      destinations: [], tours: [], docs: [], whyUs: [],
+      hours: item.openingHours ? [{ day: 'Opening hours', time: escapeText(item.openingHours) }] : [],
+      contacts: contacts,
+      ratingBars: [], reviews: [], faqs: []
+    };
   }
 
   function escapeProfile(value) {
@@ -238,9 +278,20 @@
   }
 
   function renderFromDatabase(item) {
-    var profileKey = pageType === 'Travel & flight services' ? 'flightAgentProfile' :
+    // Some categories do not have a bespoke visual template yet. Render their
+    // verified directory fields in the standard details layout instead of
+    // falling back to an illustrative demo profile.
+    if (typeof window.render !== 'function') {
+      addStyles();
+      render(item);
+      return;
+    }
+
+    var profileKey = (pageType === 'Travel & flight services' || transportMode) ? 'flightAgentProfile' :
       pageType === 'Filling station' ? 'fillingStationProfile' : 'bankProfile';
-    var profile = Object.assign(emptyProfile(), item[profileKey] || {});
+    var profile = transportMode && !item.flightAgentProfile
+      ? transportProfileFromRecord(item)
+      : Object.assign(emptyProfile(), item[profileKey] || {});
     var name = escapeText(profile.name || item.displayName || 'Navigation place');
     var locationText = escapeText(profile.location || item.address || item.area || '');
     profile.name = name;
@@ -261,7 +312,7 @@
     window.render(safeProfile);
     document.title = name + ' — NaviInfo · Yola AI Info Hub';
 
-    if (pageType === 'Travel & flight services') {
+    if (pageType === 'Travel & flight services' || transportMode) {
       restoreText('mbName', name);
       restoreText('agentName', name);
       restoreText('agentLoc', locationText);
@@ -271,6 +322,7 @@
       restoreText('footName', name);
       restoreText('footCopy', '\u00A9 ' + name);
       restoreText('mapLabel', locationText);
+      if (transportMode) document.title = name + ' — Transport Details · Yola AI Info Hub';
     } else if (pageType === 'Filling station') {
       restoreText('mbName', name);
       restoreText('stName', name);

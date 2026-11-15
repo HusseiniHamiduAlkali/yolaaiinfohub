@@ -1,6 +1,7 @@
 /* Collection schedule + personal waste log. */
 
-import { $, $$, autoInit, escapeHtml, loadJSON, store, toast } from "./ui.js";
+import { $, $$, autoInit, escapeHtml, store, toast } from "./ui.js";
+import { api, withFallback } from "./api.js";
 
 autoInit();
 
@@ -169,8 +170,11 @@ $("#clear-log")?.addEventListener("click", () => {
   renderLog();
 });
 
-loadJSON(new URL("../data/schedule.json", import.meta.url))
-  .then((data) => {
+withFallback(
+  () => api.schedule(),
+  new URL("../data/schedule.json", import.meta.url),
+)
+  .then(({ data }) => {
     schedule = data;
     $("#provider").textContent = data.provider;
     $("#note").textContent = data.note;
@@ -178,7 +182,10 @@ loadJSON(new URL("../data/schedule.json", import.meta.url))
     renderZone();
     renderTable();
   })
-  .catch(() => toast("Could not load the collection schedule.", "err"));
+  .catch((error) => {
+    console.error("Could not load the collection schedule:", error);
+    toast("Could not load the collection schedule.", "err");
+  });
 
 $("#zone")?.addEventListener("change", (e) => {
   zoneId = e.target.value;

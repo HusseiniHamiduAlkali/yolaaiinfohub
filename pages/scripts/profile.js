@@ -71,6 +71,9 @@
         case 'home address':
           value = user.address;
           break;
+        case 'nipost postcode':
+          value = user.postcode;
+          break;
         case 'city / state':
           value = [user.lga, user.state].filter(Boolean).join(', ');
           break;
@@ -109,6 +112,7 @@
           state: data.state,
           lga: data.lga,
           address: data.address,
+          postcode: data.postcode,
           profilePicture: data.profilePicture,
           avatar: data.avatar,
           dateOfBirth: data.dateOfBirth,
@@ -130,6 +134,7 @@
       case 'email': return 'email';
       case 'phone': return 'phone';
       case 'home address': return 'address';
+      case 'nipost postcode': return 'postcode';
       case 'city / state': return 'cityState';
       case 'date of birth': return 'dateOfBirth';
       case 'bio': return 'bio';
@@ -348,6 +353,40 @@
     if (signoutBtn) {
       signoutBtn.addEventListener('click', function () {
         logoutUser();
+      });
+    }
+
+    var postcodeInput = document.getElementById('profile-postcode-input');
+    var postcodeSuggestions = document.getElementById('profile-postcode-suggestions');
+    if (postcodeInput && postcodeSuggestions && window.NipostPostcode) {
+      window.NipostPostcode.attach(postcodeInput, postcodeSuggestions, {
+        onStatus: function (message) {
+          var status = document.getElementById('profile-postcode-status');
+          if (status) status.textContent = message;
+        },
+        onApply: async function (location) {
+          var current = getStoredUser() || {};
+          var payload = { postcode: location.postcode };
+          if (!current.state || current.state === 'N/A') payload.state = location.state;
+          if (!current.lga || current.lga === 'N/A') payload.lga = location.lga;
+          try {
+            var response = await fetch(resolveApiBase() + '/api/update-profile', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            var data = await response.json().catch(function () { return {}; });
+            if (!response.ok || !data.success) {
+              throw new Error(data.error || 'Unable to save postcode.');
+            }
+            updateLocalUser(data);
+            postcodeInput.value = data.postcode || location.postcode;
+            showStatus('Postcode saved. Existing street/landmark address was preserved.');
+          } catch (error) {
+            showStatus('Postcode could not be saved: ' + (error.message || 'Please try again.'), true);
+          }
+        }
       });
     }
   }

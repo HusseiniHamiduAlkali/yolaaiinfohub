@@ -6,11 +6,6 @@
 
 
 
-currently, when the app is verifying to check for a present signed in user, the auth button placeholders hows a spinning animation, i don't want that.
-let it just be invisible during the check.
-
-
-
 
 
 

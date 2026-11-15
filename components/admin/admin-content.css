@@ -38,6 +38,7 @@ h1, h2, h3, h4, p { margin-top: 0; }
 .admin-header .eyebrow { margin: 0 0 .25rem; color: var(--gold-300); font-size: .7rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 .admin-header h1 { margin: 0; font: 600 1.55rem/1.2 Fraunces, Georgia, serif; }
 .admin-header .muted { max-width: 600px; margin: .25rem 0 0; color: rgba(255,255,255,.74); font-size: .84rem; }
+.admin-header-actions { display: flex; flex: 0 0 auto; gap: .65rem; }
 .back-link { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: .5rem; min-height: 40px; padding: .55rem 1.15rem; border: 1px solid rgba(255,255,255,.24); border-radius: 999px; color: #fff; background: rgba(255,255,255,.12); font-size: .83rem; font-weight: 700; text-decoration: none; transition: var(--transition); }
 .back-link:hover { background: rgba(255,255,255,.2); transform: translateY(-1px); }
 
@@ -118,7 +119,8 @@ h1, h2, h3, h4, p { margin-top: 0; }
 @media (max-width: 600px) {
   .admin-header { align-items: stretch; flex-direction: column; gap: .85rem; padding: 1rem 1.15rem; }
   .admin-header h1 { font-size: 1.32rem; }
-  .back-link { width: 100%; }
+  .admin-header-actions { width: 100%; flex-direction: column; }
+  .admin-header-actions .back-link { width: 100%; }
   .admin-shell { padding: 1rem .75rem 2rem; }
   .admin-grid { gap: 1rem; }
   .panel-heading { align-items: stretch; flex-direction: column; padding: 1rem; }

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Community content admin | Yola AI Info Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/components/admin/admin-content.css" />
+  <style>
+    body { margin: 0; background: #f4f0e8; font-family: "Plus Jakarta Sans", sans-serif; color: #122a27; }
+    .admin-shell { max-width: 1380px; margin: 0 auto; padding: 24px 18px 40px; }
+    .admin-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; }
+    .panel { background: #fff; border-radius: 16px; border: 1px solid rgba(18,42,39,.08); box-shadow: 0 16px 36px rgba(13,35,31,.05); }
+    .records-panel, .editor-panel { padding: 18px; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .records-list { display: grid; gap: 10px; max-height: 62vh; overflow: auto; padding-right: 6px; }
+    .record { width: 100%; text-align: left; padding: 12px 14px; border: 1px solid rgba(18,42,39,.08); border-radius: 12px; background: linear-gradient(180deg, #fff, #f8f3ea); cursor: pointer; }
+    .record.active { border-color: #0d7a5f; box-shadow: inset 0 0 0 1px rgba(13,122,95,.25); }
+    .record strong { display: block; margin-bottom: 4px; font-size: 14px; }
+    .record span { color: #5e6d6a; font-size: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: #214743; }
+    label.wide { grid-column: 1 / -1; }
+    input, select, textarea { width: 100%; min-height: 42px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(18,42,39,.13); background: #fff; font: inherit; color: inherit; }
+    textarea { min-height: 110px; resize: vertical; }
+    .form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+    .button { border: 1px solid rgba(18,42,39,.12); border-radius: 10px; background: #fff; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+    .button-primary { background: linear-gradient(135deg, #d2a949, #f0d78c); border-color: rgba(210,169,73,.7); }
+    .button-danger { background: #fff2f0; border-color: rgba(191,58,58,.2); color: #8a2d2d; }
+    .status { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; font-size: 13px; display: none; }
+    .status.success { display: block; background: #ebf9f1; color: #0d5d41; }
+    .status.error { display: block; background: #fff0ef; color: #9a2d2d; }
+    .status.info { display: block; background: #eef6ff; color: #214a75; }
+    @media (max-width: 980px) { .admin-grid { grid-template-columns: 1fr; } .form-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="admin-header">
+    <div>
+      <p class="eyebrow">Content administration</p>
+      <h1>Community content</h1>
+      <p class="muted">Manage all eight community content categories in MongoDB.</p>
+    </div>
+    <nav class="admin-header-actions" aria-label="Admin navigation">
+      <a class="back-link" href="/components/admin/admin-dashboard.html">Admin dashboard</a>
+      <a class="back-link" href="/">Back to app</a>
+    </nav>
+  </header>
+
+  <main class="admin-shell">
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <section class="admin-grid">
+      <aside class="panel records-panel">
+        <div class="panel-heading">
+          <h2>Records</h2>
+          <div class="panel-actions">
+            <select id="category-filter" aria-label="Filter records by category">
+              <option value="all">All categories</option>
+              <option value="community-announcements">Community announcements</option>
+              <option value="top-stories">Top stories &amp; bulletins</option>
+              <option value="community-organisations">Community organisations</option>
+              <option value="activities-programs">Activities and programs</option>
+              <option value="health-services">Health services</option>
+              <option value="radio-tv-stations">Radio and TV stations</option>
+              <option value="events">Events</option>
+              <option value="sustainable-initiatives">Sustainable initiatives</option>
+            </select>
+            <button id="new-record" class="button button-primary" type="button">New record</button>
+          </div>
+        </div>
+        <div id="records" class="records-list"><p class="muted">Loading records…</p></div>
+      </aside>
+
+      <section class="panel editor-panel">
+        <div class="panel-heading">
+          <div><h2 id="editor-title">New record</h2><p class="muted">Required fields are marked by the browser.</p></div>
+          <button id="delete-record" class="button button-danger" type="button" hidden>Delete</button>
+        </div>
+
+        <form id="community-form">
+          <input id="record-id" type="hidden" />
+          <div class="form-grid">
+            <label>Community category<select id="category" required>
+              <option value="community-announcements">Community announcements</option>
+              <option value="top-stories">Top stories &amp; bulletins</option>
+              <option value="community-organisations">Community organisations</option>
+              <option value="activities-programs">Activities and programs</option>
+              <option value="health-services">Health services</option>
+              <option value="radio-tv-stations">Radio and TV stations</option>
+              <option value="events">Events</option>
+              <option value="sustainable-initiatives">Sustainable initiatives</option>
+            </select></label>
+            <label>Slug<input id="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="community-call-for-volunteers" /></label>
+            <label class="wide">Title (English)<input id="title" required /></label>
+            <label class="wide">Excerpt (English)<textarea id="excerpt"></textarea></label>
+            <label class="wide">Body (English)<textarea id="body"></textarea></label>
+            <label>Source<input id="source" placeholder="Yola Town Hall" /></label>
+            <label>Author<input id="author" placeholder="Yola AI Info Hub" /></label>
+            <label>Image URL<input id="image-url" placeholder="Data/Images/bulletins/example.jpg" /></label>
+            <label>Image alt text<input id="image-alt" placeholder="Community meeting in Yola" /></label>
+            <label>Image caption<input id="image-caption" placeholder="Local community meeting" /></label>
+            <label>Image credit<input id="image-credit" placeholder="Adamawa State Govt" /></label>
+            <label>Status<select id="record-status">
+              <option value="published" selected>Published</option>
+              <option value="draft">Draft</option>
+              <option value="scheduled">Scheduled</option>
+              <option value="archived">Archived</option>
+            </select></label>
+            <label>Published date<input id="published-at" type="datetime-local" /></label>
+            <label>Event date<input id="event-date" type="datetime-local" /></label>
+            <label>Featured<input id="featured" type="checkbox" style="min-height: 18px; width: 18px; margin-top: 8px;" /></label>
+            <label>Headline<input id="headline" type="checkbox" style="min-height: 18px; width: 18px; margin-top: 8px;" /></label>
+            <label>Tags<input id="tags" placeholder="community, flood, yola" /></label>
+            <label>Audience<input id="audience" placeholder="Residents, schools, farmers" /></label>
+            <label>Location name<input id="location-name" placeholder="Yola South Town Hall" /></label>
+            <label>Location address<input id="location-address" placeholder="No. 5, Yola South" /></label>
+            <label>State<input id="location-state" value="Adamawa" /></label>
+            <label>LGA<input id="location-lga" value="Yola" /></label>
+            <label>Latitude<input id="location-latitude" type="number" step="0.000001" /></label>
+            <label>Longitude<input id="location-longitude" type="number" step="0.000001" /></label>
+            <label>Phone<input id="contact-phone" /></label>
+            <label>Email<input id="contact-email" type="email" /></label>
+            <label class="wide">Website<input id="contact-website" /></label>
+            <label class="wide">Related links (JSON)<textarea id="links" placeholder='[{"label": "Read more", "url": "https://example.com"}]'></textarea></label>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="button" id="reset-form">Reset</button>
+            <button class="button button-primary" type="submit">Save record</button>
+          </div>
+        </form>
+      </section>
+    </section>
+  </main>
+
+  <script src="/scripts/apiConfig.js"></script>
+  <script src="/components/admin/admin-community.js"></script>
+</body>
+</html>

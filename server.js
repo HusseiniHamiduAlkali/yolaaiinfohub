@@ -43,8 +43,15 @@ const {
 const { buildPasswordResetFallbackResponse } = require('./server/passwordResetUtils');
 const { sendEmailWithGmailSmtp } = require('./services/gmailMailer');
 const ContentItem = require('./server/contentItemModel');
+const CommunityContent = require('./server/communityContentModel');
+const {
+  COMMUNITY_CATEGORY_IDS,
+  getCommunityCategory,
+  resolveLegacyCommunityCategory
+} = require('./server/communityCategories');
 const Professional = require('./server/professionalModel');
 const NavigationPlace = require('./server/navigationPlaceModel');
+const nipostRouter = require('./server/nipostProxy');
 const { PROFILE_FIELDS, detailProfileType } = require('./server/navigationProfileTypes');
 const { categories: professionalCategories, areas: professionalAreas, normalizeArea, slugify } = require('./server/professionalTaxonomy');
 
@@ -211,6 +218,104 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '50mb', extended: true }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(fileUpload({ limits: { fileSize: 50 * 1024 * 1024 } }));
+
+const ECOINFO_REPORTS_PATH = path.join(__dirname, 'data', 'ecoinfo-reports.json');
+
+function ensureEcoInfoReportStore() {
+  const dir = path.dirname(ECOINFO_REPORTS_PATH);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(ECOINFO_REPORTS_PATH)) {
+    fs.writeFileSync(ECOINFO_REPORTS_PATH, JSON.stringify({ reports: [], alerts: [] }, null, 2));
+  }
+  const raw = fs.readFileSync(ECOINFO_REPORTS_PATH, 'utf8');
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed?.reports) || !Array.isArray(parsed?.alerts)) {
+    throw new Error('EcoInfo report store has an invalid format');
+  }
+  return { reports: parsed.reports, alerts: parsed.alerts };
+}
+
+function persistEcoInfoReportStore(store) {
+  const temporaryPath = `${ECOINFO_REPORTS_PATH}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  fs.writeFileSync(temporaryPath, JSON.stringify(store, null, 2));
+  fs.renameSync(temporaryPath, ECOINFO_REPORTS_PATH);
+}
+
+function safeEcoInfoReport(report) {
+  return {
+    id: report.id,
+    code: report.code,
+    status: report.status,
+    wasteType: report.wasteType,
+    landmark: report.landmark,
+    ward: report.ward,
+    description: report.description,
+    severity: report.severity,
+    assignee: report.assignee || '',
+    officerNote: report.officerNote || '',
+    createdAt: report.createdAt,
+    resolvedAt: report.resolvedAt || null,
+    reporterName: report.reporterName || '',
+    reporterPhone: report.reporterPhone || '',
+    anonymous: Boolean(report.anonymous),
+    lat: report.lat ?? null,
+    lon: report.lon ?? null,
+    photos: Array.isArray(report.photos) ? report.photos : []
+  };
+}
+
+function safeEcoInfoPublicReport(report) {
+  return {
+    code: report.code,
+    status: report.status,
+    wasteType: report.wasteType,
+    landmark: report.landmark,
+    ward: report.ward,
+    createdAt: report.createdAt,
+    resolvedAt: report.resolvedAt || null,
+    officerNote: report.officerNote || ''
+  };
+}
+
+function buildEcoInfoReportCode() {
+  return `YEC-${new Date().getFullYear()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+}
+
+function buildEcoInfoReportFromBody(body) {
+  const wasteType = String(body?.wasteType || '').trim();
+  const landmark = String(body?.landmark || '').trim();
+  const description = String(body?.description || '').trim();
+  const reporterPhone = String(body?.reporterPhone || '').trim();
+  const report = {
+    id: Date.now() + Math.floor(Math.random() * 100000),
+    code: buildEcoInfoReportCode(),
+    wasteType: wasteType.slice(0, 120),
+    severity: ['low', 'medium', 'high'].includes(body?.severity) ? body.severity : 'medium',
+    landmark: landmark.slice(0, 240),
+    ward: String(body?.ward || '').slice(0, 120),
+    description: description.slice(0, 4000),
+    reporterName: body?.anonymous === true || body?.anonymous === 'true' ? '' : String(body?.reporterName || '').slice(0, 120),
+    reporterPhone: reporterPhone.slice(0, 32),
+    anonymous: body?.anonymous === true || body?.anonymous === 'true',
+    lat: body?.lat != null && body?.lat !== '' ? Number(body.lat) : null,
+    lon: body?.lon != null && body?.lon !== '' ? Number(body.lon) : null,
+    occurredAt: String(body?.occurredAt || '').slice(0, 40),
+    createdAt: new Date().toISOString(),
+    resolvedAt: null,
+    status: 'submitted',
+    assignee: '',
+    officerNote: '',
+    photos: []
+  };
+
+  const reportPhotos = Object.keys(body || {})
+    .filter((key) => key.startsWith('photo'))
+    .map((key) => body[key])
+    .filter((value) => typeof value === 'string' && value.startsWith('data:image'));
+  report.photos = reportPhotos.slice(0, 4);
+
+  return report;
+}
 
 function buildSilentWavBuffer(durationMs = 600) {
   const sampleRate = 22050;
@@ -636,7 +741,17 @@ app.post('/api/translate', async (req, res) => {
 // Security middleware with appropriate settings for CORS
 app.use(helmet({
   crossOriginResourcePolicy: { policy: "cross-origin" },
-  crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" }
+  crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
+  // The current public pages contain inline bootstrap scripts and inline event
+  // handlers.  Allow those first-party scripts to execute while the pages are
+  // progressively moved to external scripts; do not permit arbitrary remote
+  // scripts. TensorFlow is the one intentional third-party script dependency.
+  contentSecurityPolicy: {
+    directives: {
+      scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
+      scriptSrcAttr: ["'unsafe-inline'"]
+    }
+  }
 }));
 
 app.use((req, res, next) => {
@@ -1464,6 +1579,12 @@ const validateSignup = [
     .trim()
     .notEmpty()
     .withMessage('Address is required'),
+  body('postcode')
+    .optional({ checkFalsy: true })
+    .trim()
+    .isLength({ max: 40 })
+    .matches(/^[A-Za-z0-9 -]+$/)
+    .withMessage('Postcode may contain letters, numbers, spaces, and hyphens only'),
   body('termsAccepted')
     .custom((value) => value === true || value === 'true')
     .withMessage('You must accept the terms of use')
@@ -1695,6 +1816,7 @@ const userSchema = new mongoose.Schema({
   nin: { type: String, required: true, unique: true },
   phone: { type: String, required: true },
   address: { type: String, required: true },
+  postcode: { type: String, trim: true, maxlength: 40, default: '' },
   state: { type: String, required: true },
   lga: { type: String, required: true },
   password: { type: String, required: true },
@@ -1776,6 +1898,199 @@ function serializeContentItem(item, language = 'en') {
   };
 }
 
+function normalizeLocalizedObject(value, fallback = '') {
+  const languages = ['en', 'ha', 'ff', 'yo', 'ig', 'pcm', 'ar', 'fr'];
+  if (typeof value === 'string') {
+    const text = value.trim();
+    return text ? { en: text } : {};
+  }
+  if (!value || typeof value !== 'object') {
+    return fallback ? { en: String(fallback).trim() } : {};
+  }
+
+  const normalized = {};
+  for (const lang of languages) {
+    const candidate = value[lang] ?? value[lang.toUpperCase()] ?? value[lang.toLowerCase()];
+    if (typeof candidate === 'string' && candidate.trim()) {
+      normalized[lang] = candidate.trim();
+    }
+  }
+
+  if (!Object.keys(normalized).length && fallback) {
+    normalized.en = String(fallback).trim();
+  }
+
+  return normalized;
+}
+
+function getCommunityLocalizedValue(value, language = 'en') {
+  if (!value || typeof value !== 'object') return '';
+  const preferred = value[language] || value.en || Object.values(value).find(Boolean) || '';
+  return String(preferred || '').trim();
+}
+
+function normalizeCommunityImage(value = {}) {
+  if (!value || typeof value !== 'object') {
+    return { url: '', alt: '', caption: {}, credit: '', width: null, height: null };
+  }
+
+  return {
+    url: String(value.url || value.src || '').trim(),
+    alt: String(value.alt || '').trim(),
+    caption: normalizeLocalizedObject(value.caption || value.description || ''),
+    credit: String(value.credit || '').trim(),
+    width: value.width !== undefined && value.width !== null && value.width !== '' ? Number(value.width) : null,
+    height: value.height !== undefined && value.height !== null && value.height !== '' ? Number(value.height) : null
+  };
+}
+
+function serializeCommunityContent(item, language = 'en') {
+  const raw = item && item.toObject ? item.toObject() : (item || {});
+  const image = raw.image || {};
+  const category = resolveLegacyCommunityCategory(raw.category, raw) || raw.category || 'community-announcements';
+  const gallery = Array.isArray(raw.gallery) ? raw.gallery.map(entry => ({
+    url: entry?.url || '',
+    alt: entry?.alt || '',
+    caption: getCommunityLocalizedValue(entry?.caption, language),
+    credit: entry?.credit || '',
+    width: entry?.width || null,
+    height: entry?.height || null
+  })) : [];
+
+  return {
+    id: raw._id,
+    contentType: raw.contentType,
+    slug: raw.slug,
+    title: getCommunityLocalizedValue(raw.title, language),
+    excerpt: getCommunityLocalizedValue(raw.excerpt || raw.summary, language),
+    summary: getCommunityLocalizedValue(raw.summary || raw.excerpt, language),
+    body: getCommunityLocalizedValue(raw.body, language),
+    image: {
+      url: image.url || '',
+      alt: image.alt || '',
+      caption: getCommunityLocalizedValue(image.caption, language),
+      credit: image.credit || '',
+      width: image.width || null,
+      height: image.height || null
+    },
+    gallery,
+    category,
+    tags: raw.tags || [],
+    source: raw.source || '',
+    author: raw.author || '',
+    audience: raw.audience || [],
+    featured: Boolean(raw.featured),
+    headline: Boolean(raw.headline),
+    publishedAt: raw.publishedAt ? new Date(raw.publishedAt).toISOString() : null,
+    eventDate: raw.eventDate ? new Date(raw.eventDate).toISOString() : null,
+    expiresAt: raw.expiresAt ? new Date(raw.expiresAt).toISOString() : null,
+    location: raw.location || {},
+    contact: raw.contact || {},
+    links: raw.links || [],
+    published: Boolean(raw.published),
+    status: raw.status || (raw.published ? 'published' : 'draft'),
+    sortOrder: raw.sortOrder || 0
+  };
+}
+
+function normalizeCommunityPayload(body = {}) {
+  const payload = { ...(body || {}) };
+  const requestedCategory = String(payload.category || 'community-announcements').trim().toLowerCase();
+  const contentTypeHint = String(payload.contentType || payload.type || '').trim().toLowerCase();
+  const category = resolveLegacyCommunityCategory(requestedCategory, {
+    ...payload,
+    contentType: contentTypeHint
+  });
+  if (!category || !COMMUNITY_CATEGORY_IDS.includes(category)) {
+    throw new Error('Choose one of the supported community categories');
+  }
+
+  const categoryDefinition = getCommunityCategory(category);
+  const contentType = contentTypeHint || categoryDefinition.contentType;
+  if (!['announcement', 'news', 'bulletin'].includes(contentType)) {
+    throw new Error('Community content type must be announcement, news, or bulletin');
+  }
+  payload.contentType = contentType;
+
+  const rawTitle = payload.title || payload.headline || '';
+  if (!rawTitle || typeof rawTitle !== 'object' || !String(rawTitle.en || '').trim()) {
+    throw new Error('English title is required');
+  }
+  payload.title = normalizeLocalizedObject(rawTitle, String(rawTitle.en || '').trim());
+
+  payload.excerpt = normalizeLocalizedObject(payload.excerpt || payload.summary || {}, '');
+  payload.summary = normalizeLocalizedObject(payload.summary || payload.excerpt || {}, '');
+  payload.body = normalizeLocalizedObject(payload.body || {}, '');
+
+  const requestedSlug = String(payload.slug || '').trim().toLowerCase();
+  const fallbackSlugSource = String(payload.title?.en || payload.title?.EN || '').trim();
+  let slug = requestedSlug || fallbackSlugSource
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    throw new Error('Slug must contain lowercase letters, numbers, and hyphens only');
+  }
+  payload.slug = slug;
+
+  payload.image = normalizeCommunityImage(payload.image || {});
+  payload.gallery = Array.isArray(payload.gallery) ? payload.gallery.map(entry => normalizeCommunityImage(entry)).filter(item => item.url || item.alt || item.credit) : [];
+  payload.tags = Array.isArray(payload.tags) ? payload.tags.map(tag => String(tag).trim()).filter(Boolean) : [];
+  payload.audience = Array.isArray(payload.audience) ? payload.audience.map(item => String(item).trim()).filter(Boolean) : [];
+  payload.links = Array.isArray(payload.links) ? payload.links.map(link => ({
+    label: String(link?.label || '').trim(),
+    url: String(link?.url || '').trim()
+  })).filter(link => link.label || link.url) : [];
+
+  payload.location = {
+    name: String(payload.location?.name || '').trim(),
+    address: String(payload.location?.address || '').trim(),
+    state: String(payload.location?.state || 'Adamawa').trim() || 'Adamawa',
+    lga: String(payload.location?.lga || 'Yola').trim() || 'Yola',
+    latitude: payload.location?.latitude !== undefined && payload.location?.latitude !== '' ? Number(payload.location.latitude) : null,
+    longitude: payload.location?.longitude !== undefined && payload.location?.longitude !== '' ? Number(payload.location.longitude) : null
+  };
+
+  payload.contact = {
+    phone: String(payload.contact?.phone || '').trim(),
+    email: String(payload.contact?.email || '').trim(),
+    website: String(payload.contact?.website || payload.website || '').trim()
+  };
+
+  payload.source = String(payload.source || '').trim();
+  payload.author = String(payload.author || '').trim();
+  payload.category = category;
+  payload.featured = Boolean(payload.featured);
+  payload.headline = Boolean(payload.headline);
+  payload.sortOrder = Number.isFinite(Number(payload.sortOrder)) ? Number(payload.sortOrder) : 0;
+
+  if (payload.publishedAt) {
+    const dateValue = new Date(payload.publishedAt);
+    payload.publishedAt = Number.isNaN(dateValue.getTime()) ? new Date() : dateValue;
+  } else {
+    payload.publishedAt = new Date();
+  }
+
+  if (payload.eventDate) {
+    const eventDate = new Date(payload.eventDate);
+    payload.eventDate = Number.isNaN(eventDate.getTime()) ? undefined : eventDate;
+  }
+
+  if (payload.expiresAt) {
+    const expiresAt = new Date(payload.expiresAt);
+    payload.expiresAt = Number.isNaN(expiresAt.getTime()) ? undefined : expiresAt;
+  }
+
+  payload.status = String(payload.status || (payload.published ? 'published' : 'draft')).trim();
+  payload.published = payload.published === true || payload.status === 'published';
+  if (!['draft', 'scheduled', 'published', 'archived'].includes(payload.status)) {
+    throw new Error('Status must be draft, scheduled, published, or archived');
+  }
+
+  return payload;
+}
+
 function requireContentAdmin(req, res, next) {
   if (!req.session.userId) {
     return res.status(401).json({ error: 'Authentication required' });
@@ -1815,6 +2130,203 @@ function requireAdmin(req, res, next) {
     res.status(500).json({ error: 'Unable to verify administrator access' });
   });
 }
+
+function handleEcoInfoStoreError(res, error, action) {
+  console.error(`EcoInfo ${action} error:`, error);
+  return res.status(500).json({ error: `Unable to ${action} EcoInfo data` });
+}
+
+app.post('/api/reports', (req, res) => {
+  const body = req.body || {};
+  const requestedCode = typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
+  const wasteType = typeof body.wasteType === 'string' ? body.wasteType.trim() : '';
+  const landmark = typeof body.landmark === 'string' ? body.landmark.trim() : '';
+  const description = typeof body.description === 'string' ? body.description.trim() : '';
+  const reporterPhone = typeof body.reporterPhone === 'string' ? body.reporterPhone.trim() : '';
+
+  if (!wasteType || !landmark || !description) {
+    return res.status(400).json({ error: 'Waste type, landmark and description are required.' });
+  }
+  if (requestedCode && !/^YEC-\d{4}-[A-Z0-9]{5}$/.test(requestedCode)) {
+    return res.status(400).json({ error: 'Invalid report tracking code.' });
+  }
+  if (description.length < 15 || wasteType.length > 120 || landmark.length > 240 || description.length > 4000) {
+    return res.status(400).json({ error: 'Report details are invalid or too long.' });
+  }
+  if (reporterPhone && !/^[0-9+\s-]{7,15}$/.test(reporterPhone)) {
+    return res.status(400).json({ error: 'Enter a valid phone number.' });
+  }
+
+  const rawLat = body.lat == null || body.lat === '' ? null : Number(body.lat);
+  const rawLon = body.lon == null || body.lon === '' ? null : Number(body.lon);
+  if ((rawLat === null) !== (rawLon === null) ||
+      (rawLat !== null && (!Number.isFinite(rawLat) || rawLat < -90 || rawLat > 90)) ||
+      (rawLon !== null && (!Number.isFinite(rawLon) || rawLon < -180 || rawLon > 180))) {
+    return res.status(400).json({ error: 'Location coordinates are invalid.' });
+  }
+
+  const photoFields = Object.keys(body).filter((key) => key.startsWith('photo')).map((key) => body[key]);
+  const photos = photoFields.filter((value) => value !== undefined && value !== '');
+  if (photos.length > 4 || photos.some((photo) => typeof photo !== 'string' ||
+      !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/i.test(photo)) ||
+      photos.reduce((total, photo) => total + photo.length, 0) > 25_000_000) {
+    return res.status(400).json({ error: 'Attach up to four valid images under the upload size limit.' });
+  }
+
+  try {
+    const store = ensureEcoInfoReportStore();
+    const existingReport = requestedCode && store.reports.find((report) => report.code === requestedCode);
+    if (existingReport) {
+      return res.status(200).json({
+        code: existingReport.code,
+        status: existingReport.status,
+        createdAt: existingReport.createdAt
+      });
+    }
+    const report = buildEcoInfoReportFromBody({ ...body, lat: rawLat, lon: rawLon });
+    if (requestedCode) report.code = requestedCode;
+    report.photos = photos;
+    while (store.reports.some((existing) => existing.code === report.code)) {
+      report.code = buildEcoInfoReportCode();
+    }
+    store.reports.unshift(report);
+    persistEcoInfoReportStore(store);
+    return res.status(201).json({ code: report.code, status: report.status, createdAt: report.createdAt });
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'save');
+  }
+});
+
+app.get('/api/reports', (req, res) => {
+  try {
+    const { reports } = ensureEcoInfoReportStore();
+    const rows = reports.slice(0, 200).map((report) => ({
+      code: report.code,
+      wasteType: report.wasteType,
+      severity: report.severity,
+      ward: report.ward,
+      status: report.status,
+      lat: report.lat,
+      lon: report.lon,
+      createdAt: report.createdAt
+    }));
+    return res.json(rows);
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'load');
+  }
+});
+
+app.get('/api/reports/:code', (req, res) => {
+  try {
+    const { reports } = ensureEcoInfoReportStore();
+    const report = reports.find((item) => item.code === String(req.params.code || '').trim().toUpperCase());
+    if (!report) return res.status(404).json({ error: 'No report with that code.' });
+    return res.json(safeEcoInfoPublicReport(report));
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'load');
+  }
+});
+
+app.get('/api/admin/reports', requireAdmin, (req, res) => {
+  try {
+    const { reports } = ensureEcoInfoReportStore();
+    return res.json(reports.map(safeEcoInfoReport));
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'load');
+  }
+});
+
+app.patch('/api/admin/reports/:id', requireAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id)) return res.status(400).json({ error: 'Invalid report ID.' });
+
+  const body = req.body || {};
+  const patch = {};
+  if (body.status !== undefined) {
+    if (!['submitted', 'reviewing', 'assigned', 'resolved', 'rejected'].includes(body.status)) {
+      return res.status(400).json({ error: 'Invalid report status.' });
+    }
+    patch.status = body.status;
+  }
+  if (body.severity !== undefined) {
+    if (!['low', 'medium', 'high'].includes(body.severity)) {
+      return res.status(400).json({ error: 'Invalid report severity.' });
+    }
+    patch.severity = body.severity;
+  }
+  for (const [field, maxLength] of [['assignee', 120], ['officerNote', 2000]]) {
+    if (body[field] !== undefined) {
+      if (typeof body[field] !== 'string' || body[field].length > maxLength) {
+        return res.status(400).json({ error: `Invalid ${field}.` });
+      }
+      patch[field] = body[field].trim();
+    }
+  }
+  if (!Object.keys(patch).length) return res.status(400).json({ error: 'Nothing to update.' });
+
+  try {
+    const store = ensureEcoInfoReportStore();
+    const report = store.reports.find((item) => item.id === id);
+    if (!report) return res.status(404).json({ error: 'Report not found.' });
+    Object.assign(report, patch);
+    if (patch.status === 'resolved' && !report.resolvedAt) report.resolvedAt = new Date().toISOString();
+    persistEcoInfoReportStore(store);
+    return res.json(safeEcoInfoReport(report));
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'update');
+  }
+});
+
+app.get('/api/admin/stats', requireAdmin, (req, res) => {
+  try {
+    const { reports } = ensureEcoInfoReportStore();
+    const statusCounts = reports.reduce((counts, report) => {
+      counts[report.status] = (counts[report.status] || 0) + 1;
+      return counts;
+    }, {});
+    const wardCounts = reports.reduce((counts, report) => {
+      const ward = report.ward || 'Unspecified';
+      counts[ward] = (counts[ward] || 0) + 1;
+      return counts;
+    }, {});
+    return res.json({
+      total: reports.length,
+      byStatus: Object.entries(statusCounts).map(([status, c]) => ({ status, c })),
+      byWard: Object.entries(wardCounts).map(([ward, count]) => ({ ward, count }))
+    });
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'load');
+  }
+});
+
+app.post('/api/admin/alerts', requireAdmin, (req, res) => {
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+  const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+  const level = req.body?.level || 'info';
+  if (!title || !body || title.length > 160 || body.length > 2000 ||
+      !['info', 'warn', 'danger'].includes(level)) {
+    return res.status(400).json({ error: 'Provide a valid title, message and alert level.' });
+  }
+
+  try {
+    const store = ensureEcoInfoReportStore();
+    const alert = { title, body, level, at: new Date().toISOString() };
+    store.alerts.unshift(alert);
+    persistEcoInfoReportStore(store);
+    return res.status(201).json({ ok: true, alert });
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'publish');
+  }
+});
+
+app.get('/api/alerts', (req, res) => {
+  try {
+    const { alerts } = ensureEcoInfoReportStore();
+    return res.json(alerts.slice(0, 20));
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'load');
+  }
+});
 
 function serializeAdminUser(user) {
   return {
@@ -1949,6 +2461,120 @@ function normalizeContentPayload(body = {}) {
   }
   return payload;
 }
+
+app.get('/api/content/community', async (req, res) => {
+  try {
+    const language = String(req.query.language || 'en').toLowerCase();
+    const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 12, 1), 50);
+    const search = String(req.query.search || '').trim();
+    const contentType = String(req.query.type || req.query.contentType || '').trim().toLowerCase();
+    const filter = { status: 'published', published: true };
+    const requestedCategory = String(req.query.category || '').trim().toLowerCase();
+    const category = requestedCategory
+      ? resolveLegacyCommunityCategory(requestedCategory)
+      : '';
+    if (requestedCategory && (!category || !COMMUNITY_CATEGORY_IDS.includes(category))) {
+      return res.status(400).json({ error: 'Unsupported community category' });
+    }
+    if (category) filter.category = category;
+    if (['announcement', 'news', 'bulletin'].includes(contentType)) {
+      filter.contentType = contentType;
+    }
+    if (search) {
+      filter.$text = { $search: search };
+    }
+
+    const [items, total] = await Promise.all([
+      CommunityContent.find(filter).sort({ featured: -1, publishedAt: -1, sortOrder: 1, 'title.en': 1 }).skip((page - 1) * limit).limit(limit),
+      CommunityContent.countDocuments(filter)
+    ]);
+
+    res.json({ items: items.map(item => serializeCommunityContent(item, language)), page, limit, total });
+  } catch (error) {
+    console.error('Community content list error:', error);
+    res.status(500).json({ error: 'Unable to load community content' });
+  }
+});
+
+app.get('/api/content/community/:slug', async (req, res) => {
+  try {
+    const language = String(req.query.language || 'en').toLowerCase();
+    const item = await CommunityContent.findOne({ slug: req.params.slug, status: 'published', published: true });
+    if (!item) return res.status(404).json({ error: 'Community content not found' });
+    res.json({ item: serializeCommunityContent(item, language) });
+  } catch (error) {
+    console.error('Community content detail error:', error);
+    res.status(500).json({ error: 'Unable to load community content' });
+  }
+});
+
+app.get('/api/admin/content/community', requireContentAdmin, async (req, res) => {
+  try {
+    const items = await CommunityContent.find({}).sort({ featured: -1, publishedAt: -1, sortOrder: 1 });
+    res.json({ items: items.map(item => serializeCommunityContent(item, 'en')) });
+  } catch (error) {
+    console.error('Admin community list error:', error);
+    res.status(500).json({ error: 'Unable to load community records' });
+  }
+});
+
+app.post('/api/admin/content/community', requireContentAdmin, async (req, res) => {
+  try {
+    const requestBody = req.body || {};
+    const payload = normalizeCommunityPayload({
+      ...requestBody,
+      status: requestBody.status || 'published',
+      published: requestBody.status ? requestBody.published : true
+    });
+    const item = await CommunityContent.create({ ...payload, createdBy: req.session.userId, updatedBy: req.session.userId });
+    res.status(201).json({ item: serializeCommunityContent(item, 'en') });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ error: 'A community record with this slug already exists' });
+    res.status(400).json({ error: error.message || 'Unable to create community record' });
+  }
+});
+
+app.put('/api/admin/content/community/:id', requireContentAdmin, async (req, res) => {
+  try {
+    const payload = normalizeCommunityPayload(req.body);
+    const item = await CommunityContent.findByIdAndUpdate(req.params.id, { ...payload, updatedBy: req.session.userId }, { new: true, runValidators: true });
+    if (!item) return res.status(404).json({ error: 'Community record not found' });
+    res.json({ item: serializeCommunityContent(item, 'en') });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ error: 'A community record with this slug already exists' });
+    res.status(400).json({ error: error.message || 'Unable to update community record' });
+  }
+});
+
+app.patch('/api/admin/content/community/:id/moderation', requireContentAdmin, async (req, res) => {
+  try {
+    const status = String(req.body?.status || '').trim();
+    if (!['draft', 'scheduled', 'published', 'archived'].includes(status)) {
+      return res.status(400).json({ error: 'Status must be draft, scheduled, published, or archived' });
+    }
+    const item = await CommunityContent.findByIdAndUpdate(req.params.id, {
+      status,
+      published: status === 'published',
+      updatedBy: req.session.userId
+    }, { new: true, runValidators: true });
+    if (!item) return res.status(404).json({ error: 'Community record not found' });
+    res.json({ item: serializeCommunityContent(item, 'en') });
+  } catch (error) {
+    res.status(400).json({ error: error.message || 'Unable to update community record status' });
+  }
+});
+
+app.delete('/api/admin/content/community/:id', requireContentAdmin, async (req, res) => {
+  try {
+    const result = await CommunityContent.deleteOne({ _id: req.params.id });
+    if (!result.deletedCount) return res.status(404).json({ error: 'Community record not found' });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Community delete error:', error);
+    res.status(500).json({ error: 'Unable to delete community record' });
+  }
+});
 
 app.post('/api/admin/bootstrap-content-admin', async (req, res) => {
   try {
@@ -2135,6 +2761,7 @@ function serializeProfessional(professional) {
     bio: raw.bio || '',
     category: raw.category,
     serviceTags: raw.serviceTags || [],
+    postcode: raw.postcode || '',
     services: raw.services || [],
     areas: raw.areas || [],
     languages: raw.languages || [],
@@ -2184,6 +2811,7 @@ function normalizeProfessionalPayload(body = {}, { admin = false } = {}) {
     bio: String(body.bio || '').trim(),
     category,
     serviceTags,
+    postcode: normalizeNipostPostcode(body.postcode),
     services,
     areas,
     languages,
@@ -2280,6 +2908,14 @@ function toStringList(value) {
   return String(value || '').split(/[\n,]+/).map((item) => item.trim()).filter(Boolean);
 }
 
+function normalizeNipostPostcode(value) {
+  const postcode = String(value || '').trim();
+  if (postcode.length > 40 || (postcode && !/^[A-Za-z0-9 -]+$/.test(postcode))) {
+    throw new Error('Postcode may contain letters, numbers, spaces, and hyphens only.');
+  }
+  return postcode;
+}
+
 function toMenuItems(value) {
   if (!Array.isArray(value)) return [];
   return value.map((item) => {
@@ -2298,10 +2934,12 @@ function toMenuItems(value) {
   }).filter(Boolean);
 }
 
-function serializeNavigationPlace(place) {
+function serializeNavigationPlace(place, includeProfiles = true) {
   const raw = place.toObject ? place.toObject() : place;
   const demoReleased = raw.demoContent === true && raw.demoPublished === true;
-  const profileType = raw.detailProfileType || detailProfileType(raw);
+  const profileType = raw.detailProfileType && raw.detailProfileType !== 'generic'
+    ? raw.detailProfileType
+    : detailProfileType(raw);
   const selectedProfileField = PROFILE_FIELDS[profileType];
   const visibleProfile = (key) => {
     const isGenericProfile = selectedProfileField === null && key === 'demoProfile';
@@ -2319,6 +2957,7 @@ function serializeNavigationPlace(place) {
     subcategory: raw.subcategory || raw.category,
     description: raw.description || '',
     address: raw.address || '',
+    postcode: raw.postcode || '',
     area: raw.area || 'Yola',
     coordinates: raw.coordinates || { lat: null, lng: null },
     tags: raw.tags || [],
@@ -2331,25 +2970,29 @@ function serializeNavigationPlace(place) {
     galleryCaptions: raw.galleryCaptions || [],
     menuItems: raw.menuItems || [],
     contact: raw.contact || {},
-    schoolProfile: profileType === 'school' ? toSchoolProfile(raw.schoolProfile) : undefined,
-    universityProfile: profileType === 'university' ? toUniversityProfile(raw.universityProfile) : undefined,
-    technicalProfile: profileType === 'technical' ? toTechnicalProfile(raw.technicalProfile) : undefined,
-    learningProfile: profileType === 'learning' ? toLearningProfile(raw.learningProfile) : undefined,
-    healthcareProfile: profileType === 'healthcare' ? toHealthcareProfile(raw.healthcareProfile) : undefined,
-    flightAgentProfile: visibleProfile('flightAgentProfile'),
-    fillingStationProfile: visibleProfile('fillingStationProfile'),
-    bankProfile: visibleProfile('bankProfile'),
-    commercialCenterProfile: visibleProfile('commercialCenterProfile'),
-    churchProfile: visibleProfile('churchProfile'),
-    mosqueProfile: visibleProfile('mosqueProfile'),
-    judiciaryProfile: visibleProfile('judiciaryProfile'),
-    parksRecreationProfile: visibleProfile('parksRecreationProfile'),
-    eventCenterProfile: visibleProfile('eventCenterProfile'),
-    hospitalityProfile: visibleProfile('hospitalityProfile'),
-    iconicStructureProfile: visibleProfile('iconicStructureProfile'),
-    sportsSpaProfile: visibleProfile('sportsSpaProfile'),
+    schoolProfile: includeProfiles && profileType === 'school' ? toSchoolProfile(raw.schoolProfile) : undefined,
+    universityProfile: includeProfiles && profileType === 'university' ? toUniversityProfile(raw.universityProfile) : undefined,
+    technicalProfile: includeProfiles && profileType === 'technical' ? toTechnicalProfile(raw.technicalProfile) : undefined,
+    learningProfile: includeProfiles && profileType === 'learning' ? toLearningProfile(raw.learningProfile) : undefined,
+    healthcareProfile: includeProfiles && profileType === 'healthcare'
+      ? toHealthcareProfile(raw.healthcareProfile)
+      : !includeProfiles && profileType === 'healthcare' && raw.healthcareProfile && raw.healthcareProfile.type
+        ? { type: raw.healthcareProfile.type }
+        : undefined,
+    flightAgentProfile: includeProfiles ? visibleProfile('flightAgentProfile') : undefined,
+    fillingStationProfile: includeProfiles ? visibleProfile('fillingStationProfile') : undefined,
+    bankProfile: includeProfiles ? visibleProfile('bankProfile') : undefined,
+    commercialCenterProfile: includeProfiles ? visibleProfile('commercialCenterProfile') : undefined,
+    churchProfile: includeProfiles ? visibleProfile('churchProfile') : undefined,
+    mosqueProfile: includeProfiles ? visibleProfile('mosqueProfile') : undefined,
+    judiciaryProfile: includeProfiles ? visibleProfile('judiciaryProfile') : undefined,
+    parksRecreationProfile: includeProfiles ? visibleProfile('parksRecreationProfile') : undefined,
+    eventCenterProfile: includeProfiles ? visibleProfile('eventCenterProfile') : undefined,
+    hospitalityProfile: includeProfiles ? visibleProfile('hospitalityProfile') : undefined,
+    iconicStructureProfile: includeProfiles ? visibleProfile('iconicStructureProfile') : undefined,
+    sportsSpaProfile: includeProfiles ? visibleProfile('sportsSpaProfile') : undefined,
     detailProfileType: profileType,
-    demoProfile: visibleProfile('demoProfile'),
+    demoProfile: includeProfiles ? visibleProfile('demoProfile') : undefined,
     demoPublished: demoReleased,
     demoContent: demoReleased,
     demoNotice: demoReleased ? String(raw.demoNotice || 'Illustrative demo content. Not verified real-world details.') : '',
@@ -2589,11 +3232,26 @@ app.get('/api/content/navigation-places', async (req, res) => {
     const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 100, 1), 200);
     const filter = buildNavigationFilter(req.query);
+    const cardView = req.query.view === 'cards';
+    const cardProjection = [
+      '_id', 'slug', 'displayName', 'category', 'subcategory', 'description', 'area', 'coordinates',
+      'openingHours', 'image', 'heroImage', 'detailProfileType', 'healthcareProfile.type',
+      'ratingAverage', 'reviewCount', 'status', 'demoContent', 'demoPublished', 'demoNotice'
+    ].join(' ');
+    const query = NavigationPlace.find(filter);
+    if (cardView) query.select(cardProjection);
+    const listQuery = query.sort({ displayName: 1 }).skip((page - 1) * limit).limit(limit);
+    if (cardView) listQuery.lean();
     const [items, total] = await Promise.all([
-      NavigationPlace.find(filter).sort({ displayName: 1 }).skip((page - 1) * limit).limit(limit),
+      listQuery,
       NavigationPlace.countDocuments(filter)
     ]);
-    res.json({ items: items.map(serializeNavigationPlace), page, limit, total });
+    res.json({
+      items: items.map(item => serializeNavigationPlace(item, !cardView)),
+      page,
+      limit,
+      total
+    });
   } catch (error) {
     console.error('Navigation place list error:', error);
     res.status(500).json({ error: 'Unable to load navigation places' });
@@ -2620,6 +3278,7 @@ app.post('/api/content/navigation-places/submissions', async (req, res) => {
       subcategory: String(req.body.subcategory || req.body.category || 'Others').trim(),
       description: String(req.body.description || '').trim(),
       address: String(req.body.address || '').trim(),
+      postcode: normalizeNipostPostcode(req.body.postcode),
       area: String(req.body.area || 'Yola').trim(),
       coordinates: {
         lat: req.body.coordinates && req.body.coordinates.lat != null ? Number(req.body.coordinates.lat) : null,
@@ -2721,6 +3380,7 @@ app.post('/api/admin/content/navigation-places', requireContentAdmin, async (req
       subcategory: String(req.body.subcategory || req.body.category || 'Others').trim(),
       description: String(req.body.description || '').trim(),
       address: String(req.body.address || '').trim(),
+      postcode: normalizeNipostPostcode(req.body.postcode),
       area: String(req.body.area || 'Yola').trim(),
       coordinates: {
         lat: req.body.coordinates && req.body.coordinates.lat != null ? Number(req.body.coordinates.lat) : null,
@@ -2790,6 +3450,7 @@ app.put('/api/admin/content/navigation-places/:id', requireContentAdmin, async (
       subcategory: String(req.body.subcategory || req.body.category || 'Others').trim(),
       description: String(req.body.description || '').trim(),
       address: String(req.body.address || '').trim(),
+      postcode: normalizeNipostPostcode(req.body.postcode),
       area: String(req.body.area || 'Yola').trim(),
       coordinates: {
         lat: req.body.coordinates && req.body.coordinates.lat != null ? Number(req.body.coordinates.lat) : null,
@@ -2991,7 +3652,7 @@ app.post('/api/signup', signupLimiter, validateSignup, async (req, res) => {
 
   const {
     username, email, name, nin, password,
-    phone, address, state, lga, termsAccepted
+    phone, address, postcode, state, lga, termsAccepted
   } = req.body;
   const normalizedEmail = normalizeEmailIdentifier(email);
 
@@ -3024,6 +3685,7 @@ app.post('/api/signup', signupLimiter, validateSignup, async (req, res) => {
       nin,
       phone,
       address,
+      postcode: String(postcode || '').trim(),
       state,
       lga,
       password: hash,
@@ -3461,7 +4123,7 @@ app.post('/api/login', loginLimiter, async (req, res) => {
         return res.status(500).json({ error: 'Failed to establish session' });
       }
       console.log('✅ Session saved successfully. Setting Set-Cookie header');
-      res.json({ success: true, username: user.username, name: user.name, email: user.email, phone: user.phone, state: user.state, lga: user.lga, address: user.address, profilePicture: user.profilePicture, avatar, role: user.role, accountStatus: user.accountStatus });
+      res.json({ success: true, username: user.username, name: user.name, email: user.email, phone: user.phone, state: user.state, lga: user.lga, address: user.address, postcode: user.postcode || '', profilePicture: user.profilePicture, avatar, role: user.role, accountStatus: user.accountStatus });
     });
   } catch (error) {
     console.error('❌ Login error:', error);
@@ -3507,7 +4169,7 @@ app.get('/api/me', async (req, res) => {
   const user = await User.findById(req.session.userId);
   if (!user) return res.json({ loggedIn: false });
   const avatar = user.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || user.username)}&background=3182ce&color=fff`;
-  res.json({ loggedIn: true, username: user.username, name: user.name, email: user.email, phone: user.phone, state: user.state, lga: user.lga, address: user.address, profilePicture: user.profilePicture, avatar, role: user.role, accountStatus: user.accountStatus });
+  res.json({ loggedIn: true, username: user.username, name: user.name, email: user.email, phone: user.phone, state: user.state, lga: user.lga, address: user.address, postcode: user.postcode || '', profilePicture: user.profilePicture, avatar, role: user.role, accountStatus: user.accountStatus });
 });
 
 // Get public profile by username (limited fields)
@@ -3547,7 +4209,7 @@ app.post('/api/update-profile', async (req, res) => {
       return res.status(401).json({ error: 'Not authenticated' });
     }
 
-    const { username, name, email, phone, state, lga, address, dateOfBirth, bio } = req.body;
+    const { username, name, email, phone, state, lga, address, postcode, dateOfBirth, bio } = req.body;
     const user = await User.findById(req.session.userId);
     
     if (!user) {
@@ -3579,6 +4241,13 @@ app.post('/api/update-profile', async (req, res) => {
     if (state !== undefined) updateData.state = state;
     if (lga !== undefined) updateData.lga = lga;
     if (address !== undefined) updateData.address = address;
+    if (postcode !== undefined) {
+      const normalizedPostcode = String(postcode || '').trim();
+      if (normalizedPostcode.length > 40 || (normalizedPostcode && !/^[A-Za-z0-9 -]+$/.test(normalizedPostcode))) {
+        return res.status(400).json({ error: 'Postcode may contain letters, numbers, spaces, and hyphens only.' });
+      }
+      updateData.postcode = normalizedPostcode;
+    }
     if (dateOfBirth !== undefined) updateData.dateOfBirth = dateOfBirth;
     if (bio !== undefined) updateData.bio = bio;
 
@@ -3606,6 +4275,7 @@ app.post('/api/update-profile', async (req, res) => {
       state: updatedUser.state, 
       lga: updatedUser.lga, 
       address: updatedUser.address,
+      postcode: updatedUser.postcode || '',
       dateOfBirth: updatedUser.dateOfBirth,
       bio: updatedUser.bio,
       profilePicture: updatedUser.profilePicture,
@@ -3856,8 +4526,78 @@ app.post('/api/send-feedback', async (req, res) => {
 app.get('/servi/:slug', (req, res) => {
   res.sendFile(path.join(__dirname, 'components', 'serviinfo', 'servi-profile.html'));
 });
-app.get('/navi/:slug', (req, res) => {
-  res.sendFile(path.join(__dirname, 'components', 'naviinfo', 'navi-profile.html'));
+const NAVI_DETAIL_TEMPLATES = {
+  flightAgent: 'flight-agents-details.html',
+  fillingStation: 'filling-stations-details.html',
+  bank: 'banks-details.html',
+  commercialCenter: 'commercial-center-details.html',
+  church: 'church-details.html',
+  mosque: 'mosque-details.html',
+  judiciary: 'judiciary-details.html',
+  parksRecreation: 'parks-recreation-details.html',
+  eventCenter: 'event-centers.html',
+  iconicStructure: 'iconic-structures.html',
+  sportsSpa: 'sports-spa-details.html',
+  school: 'primary-secondaryschool-details.html',
+  university: 'university-details.html',
+  technical: 'technical-institution-details.html',
+  learning: 'learning-hub-details.html',
+  laboratory: 'laboratory-details.html',
+  governmentOffice: 'government-offices-details.html'
+};
+
+function isNaviTransportPlace(place) {
+  const slug = String(place.slug || '').toLowerCase();
+  const transportSlugs = new Set([
+    'fresh-air-mass-transit-bus-stops',
+    'keke-napep-tricycle-loading-points',
+    'adamawa-sunshine-motor-park',
+    'sauki-motor-park-jimeta-yola',
+    'jamubutu-motor-park-yola',
+    'young-shall-grow-motors',
+    'lamido-aliyu-musdafa-int-l-airport-yola'
+  ]);
+  const searchable = [place.category, place.subcategory, place.displayName, place.description, slug]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .replace(/[&_/-]+/g, ' ');
+  return transportSlugs.has(slug) ||
+    /\b(transport|motor parks?|mass transit|bus stops?|bus terminals?|tricycles?|keke|airport)\b/.test(searchable);
+}
+
+function naviDetailTemplateFor(place) {
+  if (isNaviTransportPlace(place)) return 'transport-agents-details.html';
+  const type = place.detailProfileType && place.detailProfileType !== 'generic'
+    ? place.detailProfileType
+    : detailProfileType(place);
+  if (type === 'healthcare') {
+    const branch = place.healthcareProfile && place.healthcareProfile.type;
+    return branch === 'pharmacy'
+      ? 'pharmacy-details.html'
+      : branch === 'secondaryHospital'
+        ? 'secondary-healthcare-details.html'
+        : 'primary-healthcare-details.html';
+  }
+  return NAVI_DETAIL_TEMPLATES[type] || '';
+}
+
+app.get('/navi/:slug', async (req, res, next) => {
+  try {
+    // A directory link is a stable, friendly URL. Resolve it to the matching
+    // rich detail template, which then loads the selected published record from
+    // the NavigationPlace API using its slug.
+    const place = await NavigationPlace.findOne({ slug: req.params.slug, status: 'published' }).lean();
+    // Listings without a category-specific design still use a full
+    // database-backed details page rather than the legacy demo profile.
+    const template = place && (naviDetailTemplateFor(place) || 'generic-details.html');
+    if (template) {
+      return res.redirect(302, `/components/naviinfo/details/${template}?id=${encodeURIComponent(place.slug)}`);
+    }
+    return res.sendFile(path.join(__dirname, 'components', 'naviinfo', 'navi-profile.html'));
+  } catch (error) {
+    return next(error);
+  }
 });
 app.get('/api/config', (req, res) => {
   const protocol = req.get('x-forwarded-proto') || req.protocol;
@@ -3886,6 +4626,9 @@ app.use('/api/dealz', (req, res, next) => {
 
   dealzRouterPromise.then(router => router(req, res, next)).catch(next);
 });
+
+// Mount NIPOST API proxy
+app.use('/api/nipost', nipostRouter);
 
 const dealzPublicDir = path.join(__dirname, 'components', 'dealzinfo', 'public');
 app.use('/dealzinfo', express.static(dealzPublicDir, { extensions: ['html'] }));

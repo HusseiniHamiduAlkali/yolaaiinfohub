@@ -15,12 +15,14 @@
   }
 
   function fetchDirectory() {
+    if (window.cardDataCache) return window.cardDataCache.navigationPlaces();
+
     var candidates = apiBases();
     var index = 0;
     function tryNext(lastError) {
       if (index >= candidates.length) return Promise.reject(lastError || new Error('Navigation API unavailable'));
       var base = candidates[index++];
-      return fetch(base + '/api/content/navigation-places?limit=200', { credentials: 'include' }).then(function (response) {
+      return fetch(base + '/api/content/navigation-places?limit=200&view=cards', { credentials: 'include' }).then(function (response) {
         if (!response.ok) throw new Error('Navigation place directory request failed');
         if (base) window.API_BASE = base;
         return response.json();
@@ -43,6 +45,28 @@
     return categoryLabel(value).trim().toLowerCase().replace(/\s+/g, ' ');
   }
 
+  var detailTemplates = {
+    flightAgent: 'flight-agents-details.html',
+    fillingStation: 'filling-stations-details.html',
+    bank: 'banks-details.html',
+    commercialCenter: 'commercial-center-details.html',
+    church: 'church-details.html',
+    mosque: 'mosque-details.html',
+    judiciary: 'judiciary-details.html',
+    parksRecreation: 'parks-recreation-details.html',
+    eventCenter: 'event-centers.html',
+    hospitality: 'hospitality-details.html',
+    iconicStructure: 'iconic-structures.html',
+    sportsSpa: 'sports-spa-details.html',
+    school: 'primary-secondaryschool-details.html',
+    university: 'university-details.html',
+    technical: 'technical-institution-details.html',
+    learning: 'learning-hub-details.html',
+    laboratory: 'laboratory-details.html',
+    governmentOffice: 'government-offices-details.html'
+  };
+  var staticDetailLinks = {};
+
   function normalizedCategory(item) {
     var values = [item && item.category, item && item.subcategory, item && item.displayName, item && item.slug]
       .filter(Boolean)
@@ -50,35 +74,11 @@
     return values.join(' ');
   }
 
-  function bindStaticDetailLinks() {
+  function rememberStaticDetailLinks() {
     document.querySelectorAll('.section3[data-category] article[data-place-id]').forEach(function (article) {
-      var group = article.closest('.section3[data-category]');
-      var title = article.querySelector('h3');
-      var category = group && (group.dataset.detailCategory || group.dataset.category) || '';
-      var page = detailPageForCategory({ category: category, subcategory: category, displayName: title && title.textContent, slug: article.dataset.placeId });
-      var links = article.querySelectorAll('.place-details-actions a');
-      if (!links.length) return;
-      var href;
-      if (!page) {
-        href = '/navi/' + encodeURIComponent(article.dataset.placeId);
-      } else {
-        var meta = article.querySelectorAll('.place-meta .meta-item');
-        var image = article.querySelector('.place-img-placeholder img');
-        var description = article.querySelector('.card-body p');
-        var params = new URLSearchParams();
-        params.set('id', article.dataset.placeId);
-        params.set('name', title ? title.textContent.trim() : '');
-        params.set('category', category);
-        params.set('description', description ? description.textContent.trim() : '');
-        params.set('address', meta[0] ? meta[0].textContent.trim() : 'Yola, Adamawa State');
-        params.set('area', meta[0] ? meta[0].textContent.trim() : 'Yola');
-        params.set('openingHours', meta[1] ? meta[1].textContent.trim() : '');
-        params.set('image', image ? image.getAttribute('src') || '' : '');
-        if (article.dataset.lat) params.set('lat', article.dataset.lat);
-        if (article.dataset.lng) params.set('lng', article.dataset.lng);
-        href = page + '?' + params.toString();
-      }
-      links.forEach(function (link) { link.href = href; });
+      var link = article.querySelector('.place-details-actions a');
+      var href = link && (link.getAttribute('href') || link.href);
+      if (href) staticDetailLinks[article.dataset.placeId] = href;
     });
   }
 
@@ -115,6 +115,27 @@
       /restaurant|cafe|bakery|shawarma|grill|suya|ice[ -]?cream|chicken cottage/.test(searchable);
   }
 
+  function isTransportRecord(item) {
+    var slug = String(item && item.slug || '').toLowerCase();
+    var transportSlugs = [
+      'fresh-air-mass-transit-bus-stops',
+      'keke-napep-tricycle-loading-points',
+      'adamawa-sunshine-motor-park',
+      'sauki-motor-park-jimeta-yola',
+      'jamubutu-motor-park-yola',
+      'young-shall-grow-motors',
+      'lamido-aliyu-musdafa-int-l-airport-yola'
+    ];
+    var searchable = [item && item.category, item && item.subcategory, item && item.displayName, item && item.slug]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .replace(/[&_/-]+/g, ' ');
+
+    return transportSlugs.indexOf(slug) !== -1 ||
+      /\b(transport|motor parks?|mass transit|bus stops?|bus terminals?|tricycles?|keke|airport)\b/.test(searchable);
+  }
+
   function isPrimarySecondarySchool(item) {
     var searchable = [item && item.category, item && item.subcategory, item && item.displayName]
       .filter(Boolean).join(' ').toLowerCase().replace(/[&_/-]+/g, ' ');
@@ -147,25 +168,50 @@
     var name = String(item && item.displayName || '').toLowerCase();
     var slug = String(item && item.slug || '').toLowerCase();
     var searchable = category + ' ' + name;
+    var profileBranch = item && item.healthcareProfile && item.healthcareProfile.type;
     if (/\b(university|universities|college|polytechnic|school|library|learning hub)\b/.test(searchable)) return null;
-    if (/\b(pharmacy|pharmacies|chemist)\b/.test(searchable)) return '/components/naviinfo/details/pharmacy-details.html';
-    if (/^(specialist-hospital-yola|adamawa-german-hospital-yola|meddy-specialists-clinic-yola|fortland-orthopaedic-hospital-yola|new-boshang-clinic-yola|galbose-specialists-clinic-yola|modibbo-adama-teaching-hospital-mauth-yola)$/.test(slug)) return '/components/naviinfo/details/secondary-healthcare-details.html';
-    if (/^(yola-central-dispensary|valli-clinic-jimeta-yola|malamre-phcc-yola|bako-phcc-yola|yolde-pate-phcc-yola|bakari-mbamoi-phcc-yola|adarawo-phcc-yola|nana-asma-u-maternity-yola|karewa-phcc-yola)$/.test(slug)) return '/components/naviinfo/details/primary-healthcare-details.html';
-    if (/\b(specialists?|hospital|teaching hospital)\b/.test(searchable)) return '/components/naviinfo/details/secondary-healthcare-details.html';
-    if (/\b(phcc|primary healthcare|primary health|dispensary|maternity|clinic)\b/.test(searchable)) return '/components/naviinfo/details/primary-healthcare-details.html';
-    if (/\bhealth\b/.test(category)) return '/components/naviinfo/details/primary-healthcare-details.html';
+    if (profileBranch === 'pharmacy' || /\b(pharmacy|pharmacies|chemist)\b/.test(searchable)) {
+      return '/components/naviinfo/details/pharmacy-details.html';
+    }
+    if (profileBranch === 'secondaryHospital' ||
+        /^(specialist-hospital-yola|adamawa-german-hospital-yola|meddy-specialists-clinic-yola|fortland-orthopaedic-hospital-yola|new-boshang-clinic-yola|galbose-specialists-clinic-yola|modibbo-adama-teaching-hospital-mauth-yola)$/.test(slug) ||
+        /\b(specialists?|hospital|teaching hospital)\b/.test(searchable)) {
+      return '/components/naviinfo/details/secondary-healthcare-details.html';
+    }
+    if (profileBranch === 'primaryCare' ||
+        /^(yola-central-dispensary|valli-clinic-jimeta-yola|malamre-phcc-yola|bako-phcc-yola|yolde-pate-phcc-yola|bakari-mbamoi-phcc-yola|adarawo-phcc-yola|nana-asma-u-maternity-yola|karewa-phcc-yola)$/.test(slug) ||
+        /\b(phcc|primary healthcare|primary health|dispensary|maternity|clinic)\b/.test(searchable) ||
+        /\bhealth\b/.test(category)) {
+      return '/components/naviinfo/details/primary-healthcare-details.html';
+    }
     return null;
   }
 
   function detailPageForCategory(item) {
     var normalized = normalizedCategory(item);
     var category = groupKey(item && item.category);
+    var profileType = String(item && item.detailProfileType || '').trim();
+    var template = detailTemplates[profileType];
 
-    if (!normalized) return null;
+    if (isTransportRecord(item)) return '/components/naviinfo/details/transport-agents-details.html';
+    if (profileType === 'generic') {
+      if (/\b(laboratories|laboratory|clinical test|diagnostic centers?|diagnostic centres?)\b/.test(normalized)) {
+        template = detailTemplates.laboratory;
+      } else if (/\b(government|public services?|secretariats?|government agencies?)\b/.test(normalized)) {
+        template = detailTemplates.governmentOffice;
+      }
+    }
+    if (template) return '/components/naviinfo/details/' + template;
+    if (!normalized) return '/components/naviinfo/details/generic-details.html';
+    if (/\b(laboratories|laboratory|clinical test|diagnostic centers?|diagnostic centres?)\b/.test(normalized)) {
+      return '/components/naviinfo/details/laboratory-details.html';
+    }
+    if (/\b(government|public services?|secretariats?|government agencies?)\b/.test(normalized)) {
+      return '/components/naviinfo/details/government-offices-details.html';
+    }
     if (/\b(flights?|airlines?|travel agents?|travel and tours)\b/.test(normalized)) {
       return '/components/naviinfo/details/flight-agents-details.html';
     }
-    if (category === 'agents') return null;
     if (/\b(filling stations?|fuel stations?|petrol stations?)\b/.test(normalized)) {
       return '/components/naviinfo/details/filling-stations-details.html';
     }
@@ -201,6 +247,9 @@
     }
     var healthcarePage = healthcareDetailPage(item);
     if (healthcarePage) return healthcarePage;
+    if (profileType === 'healthcare') {
+      return '/components/naviinfo/details/primary-healthcare-details.html';
+    }
     if (isPrimarySecondarySchool(item)) {
       return '/components/naviinfo/details/primary-secondaryschool-details.html';
     }
@@ -213,31 +262,25 @@
     if (isUniversityRecord(item)) {
       return '/components/naviinfo/details/university-details.html';
     }
-    if (normalized === 'educational' || normalized === 'education' || normalized.indexOf('educational') !== -1 || normalized.indexOf('university') !== -1 || normalized.indexOf('college') !== -1 || normalized.indexOf('school') !== -1 || normalized.indexOf('library') !== -1) {
-      return '/components/naviinfo/details/education-institution-details.html';
-    }
-    if (normalized === 'health' || normalized.indexOf('health') !== -1 || normalized.indexOf('hospital') !== -1 || normalized.indexOf('pharmacy') !== -1 || normalized.indexOf('phcc') !== -1 || normalized.indexOf('clinic') !== -1 || normalized.indexOf('specialist') !== -1) {
-      return '/components/naviinfo/details/health-facility-details.html';
-    }
     if (normalized === 'hotels' || normalized.indexOf('hotel') !== -1 || normalized.indexOf('hospitality') !== -1) {
       return '/components/naviinfo/details/hospitality-details.html';
     }
-    return null;
+    return '/components/naviinfo/details/generic-details.html';
   }
 
-  function detailHref(page, item) {
-    var params = new URLSearchParams();
-    params.set('id', item.slug || '');
-    params.set('name', item.displayName || '');
-    params.set('category', item.subcategory || item.category || 'NaviInfo listing');
-    params.set('description', item.description || '');
-    params.set('address', item.address || item.area || 'Yola, Adamawa State');
-    params.set('area', item.area || 'Yola');
-    params.set('openingHours', item.openingHours || '');
-    params.set('image', item.image || item.heroImage || '');
-    if (item.coordinates && item.coordinates.lat != null) params.set('lat', item.coordinates.lat);
-    if (item.coordinates && item.coordinates.lng != null) params.set('lng', item.coordinates.lng);
-    return page + '?' + params.toString();
+  function detailHref(page, item, params) {
+    var query = params || new URLSearchParams();
+    query.set('id', item.slug || item.id || '');
+    return page + '?' + query.toString();
+  }
+
+  function staticDetailHref(item) {
+    var href = staticDetailLinks[item.slug];
+    if (!href) return '';
+    var queryIndex = href.indexOf('?');
+    var page = queryIndex === -1 ? href : href.slice(0, queryIndex);
+    var params = new URLSearchParams(queryIndex === -1 ? '' : href.slice(queryIndex + 1));
+    return detailHref(page, item, params);
   }
 
   function cardTemplate(item) {
@@ -245,8 +288,11 @@
       ? '<div class="img-placeholder place-img-placeholder"><img src="/' + escapeHtml(item.image).replace(/^\/+/, '') + '" alt="' + escapeHtml(item.displayName) + '" loading="lazy" onerror="this.style.display=\'none\'; this.parentElement.classList.add(\'empty\');" /></div>'
       : '<div class="img-placeholder place-img-placeholder empty"><span>' + escapeHtml((item.displayName || 'Y').slice(0, 2).toUpperCase()) + '</span></div>';
 
-    var detailPage = detailPageForCategory(item);
-    var learnMoreHref = detailPage ? detailHref(detailPage, item) : '/navi/' + encodeURIComponent(item.slug);
+    var learnMoreHref = staticDetailHref(item);
+    if (!learnMoreHref) {
+      var detailPage = detailPageForCategory(item);
+      learnMoreHref = detailHref(detailPage, item);
+    }
 
     return '<article class="section4 hiding place-article" data-place-id="' + escapeHtml(item.slug) + '" data-lat="' + (item.coordinates && item.coordinates.lat != null ? item.coordinates.lat : '') + '" data-lng="' + (item.coordinates && item.coordinates.lng != null ? item.coordinates.lng : '') + '">' +
       '<div class="place-card-head">' + imageHtml +
@@ -256,7 +302,7 @@
       '<div class="card-body"><h3>' + escapeHtml(item.displayName) + '</h3>' +
       '<p>' + escapeHtml(item.description || 'Location information for ' + item.displayName + '.') + '</p>' +
       '<div class="place-details-actions"><button class="action-btn map-btn" type="button" data-lat="' + (item.coordinates && item.coordinates.lat != null ? item.coordinates.lat : '') + '" data-lng="' + (item.coordinates && item.coordinates.lng != null ? item.coordinates.lng : '') + '" data-name="' + escapeHtml(item.displayName) + '"><i class="fas fa-route"></i>View on Map</button>' +
-      '<a data-i18n="learn_more" href="' + learnMoreHref + '">Learn more →</a></div></div></article>';
+      '<a data-i18n="learn_more" href="' + escapeHtml(learnMoreHref) + '">Learn more →</a></div></div></article>';
   }
 
   function renderSections(items) {
@@ -293,6 +339,12 @@
       else container.appendChild(nextCard);
     });
 
+    Array.prototype.forEach.call(document.querySelectorAll('.section3[data-category]'), function (group) {
+      if (group.dataset.databaseBacked === 'true') group.dataset.apiLoaded = 'true';
+    });
+    if (window.setupInlineOfflineCardFallback) {
+      window.setupInlineOfflineCardFallback();
+    }
     if (window.initializeSearchHandlers) window.initializeSearchHandlers();
     if (window.initYolaGoogleMap) window.initYolaGoogleMap();
     bindDetailPositionSaving();
@@ -300,7 +352,7 @@
 
   function load() {
     bindDetailPositionSaving();
-    bindStaticDetailLinks();
+    rememberStaticDetailLinks();
     return fetchDirectory()
       .then(function (data) {
         if (!data || !Array.isArray(data.items) || data.items.some(function (item) {

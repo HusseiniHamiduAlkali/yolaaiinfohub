@@ -16,7 +16,10 @@
       <h1>NaviInfo places</h1>
       <p class="muted">Manage navigation entries, moderation state, and map metadata from MongoDB.</p>
     </div>
-    <a class="back-link" href="/">Back to app</a>
+    <nav class="admin-header-actions" aria-label="Admin navigation">
+      <a class="back-link" href="/components/admin/admin-dashboard.html">Admin dashboard</a>
+      <a class="back-link" href="/">Back to app</a>
+    </nav>
   </header>
 
   <main class="admin-shell">
@@ -75,6 +78,8 @@
             <label>Slug<input id="slug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="auto-generated"></label>
             <label>Area<input id="area" value="Yola"></label>
             <label>Address<input id="address" placeholder="Yola, Adamawa State"></label>
+            <label>NIPOST postcode<input id="postcode" placeholder="Optional verified postcode" autocomplete="off" aria-expanded="false" aria-controls="postcode-suggestions"></label>
+            <ul id="postcode-suggestions" class="wide suggestions" role="listbox" hidden></ul>
             <label>Opening hours<input id="opening-hours" placeholder="Mon-Sat, 8am-6pm"></label>
             <label>Phone<input id="phone" type="tel"></label>
             <label>Email<input id="email" type="email"></label>
@@ -155,6 +160,7 @@
   </main>
 
   <script src="/scripts/apiConfig.js"></script>
+  <script src="/scripts/nipostPostcode.js"></script>
   <script src="/components/admin/admin-navi.js"></script>
 </body>
 </html>

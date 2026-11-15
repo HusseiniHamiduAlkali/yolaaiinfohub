@@ -45,11 +45,71 @@ window.renderSection = function() {
     link.id = 'global-css';
     document.head.appendChild(link);
   }
+
+  function initExpandableCardSections() {
+    const groups = document.querySelectorAll('.section3[data-category]');
+    groups.forEach((group) => {
+      const container = group.querySelector('.section4-container');
+      if (!container) return;
+      const cards = Array.from(container.querySelectorAll('.section4'));
+      let button = group.querySelector('.see-all');
+      if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'see-all';
+        button.hidden = true;
+        const header = group.querySelector('.section3-head');
+        if (header) header.appendChild(button);
+        else container.insertAdjacentElement('beforebegin', button);
+      }
+
+      button._naviCards = cards;
+      button._naviExpanded = false;
+      const updateState = () => {
+        const expanded = button._naviExpanded;
+        const currentCards = button._naviCards;
+        currentCards.forEach((card, index) => {
+          const visible = card.dataset.inlineFallbackHidden !== 'true' && (expanded || index < 3);
+          card.hidden = !visible;
+          card.classList.toggle('hiding', !visible);
+          card.classList.toggle('showing', visible);
+        });
+
+        button.hidden = currentCards.length <= 3;
+        button.textContent = expanded ? 'Show less' : 'See all (' + currentCards.length + ')';
+        button.setAttribute('aria-expanded', String(expanded));
+      };
+
+      if (cards.length <= 3) {
+        updateState();
+        return;
+      }
+
+      if (button.dataset.naviExpandableBound !== 'true') {
+        button.dataset.naviExpandableBound = 'true';
+        button.addEventListener('click', () => {
+          button._naviExpanded = !button._naviExpanded;
+          updateState();
+        });
+      }
+      updateState();
+    });
+  }
+
     return fetch('templates/navi.html').then(r => r.text()).then(html => {
     document.getElementById('main-content').innerHTML = html;
+    document.querySelectorAll('.section3[data-category]').forEach((group) => {
+      if (group.querySelector('.section4-container')) {
+        group.dataset.databaseBacked = 'true';
+      }
+    });
+    if (window.setupInlineOfflineCardFallback) {
+      window.setupInlineOfflineCardFallback();
+    }
 
-    const naviDirectoryLoad = window.loadNaviDirectory ? window.loadNaviDirectory() : Promise.resolve(false);
-    return naviDirectoryLoad.then(function () {
+      const naviDirectoryLoad = window.loadNaviDirectory ? window.loadNaviDirectory() : Promise.resolve(false);
+      return naviDirectoryLoad.then(function () {
+        initExpandableCardSections();
       if (typeof window.initializeSearchHandlers === 'function') window.initializeSearchHandlers();
       if (typeof window.initYolaGoogleMap === 'function') window.initYolaGoogleMap();
 
@@ -83,7 +143,7 @@ window.renderSection = function() {
                 entry.target.classList.remove('showing');
               }
             });
-          }, { threshold: 0.2 });
+          }, { threshold: 0.2, rootMargin: '100px 0px' });
           revealCards.forEach(card => cardObserver.observe(card));
         }
       }
@@ -178,6 +238,10 @@ window.renderSection = function() {
         show(el);
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function () { hide(el); }, 3600);
+    }
+
+    function showToast(message) {
+      toast(message);
     }
 
     function debounce(fn, wait) {
@@ -311,7 +375,7 @@ window.renderSection = function() {
         callback([]);
     }
 
-    function renderSuggestions(listEl, inputEl, items, onPick) {
+    function renderSuggestions(listEl, inputEl, items, onPick, isNipost) {
         listEl.innerHTML = '';
         if (!items.length) {
             hide(listEl);
@@ -326,7 +390,7 @@ window.renderSection = function() {
             li.innerHTML = '<i class="fas fa-location-dot" aria-hidden="true"></i>' +
                 '<span><span class="suggestion-main"></span>' +
                 (item.sub ? '<span class="suggestion-sub"></span>' : '') + '</span>';
-            li.querySelector('.suggestion-main').textContent = item.main;
+            li.querySelector('.suggestion-main').textContent = isNipost ? item.label : item.main;
             if (item.sub) li.querySelector('.suggestion-sub').textContent = item.sub;
             li.addEventListener('click', function () {
                 hide(listEl);
@@ -340,10 +404,11 @@ window.renderSection = function() {
         inputEl.setAttribute('aria-expanded', 'true');
     }
 
-    function attachAutocomplete(inputEl, listEl, onPick) {
+    function attachAutocomplete(inputEl, listEl, onPick, isNipost = false) {
         if (!inputEl || !listEl) return;
 
         var handler = debounce(function () {
+            if (isNipost) return; // NIPOST autocomplete is handled separately
             fetchSuggestions(inputEl.value.trim(), function (items) {
                 renderSuggestions(listEl, inputEl, items, onPick);
             });
@@ -743,22 +808,68 @@ window.renderSection = function() {
         infoWindow.setPosition(latLng);
         infoWindow.open(map);
 
-        if (geocoder) {
-            geocoder.geocode({ location: latLng }, function (results, status) {
-                if (status === 'OK' && results && results.length) {
-                    var fallbackPlace = geocoderResultToPlace(results[0], latLng);
-                    if (results[0].place_id) {
-                        fetchPlaceDetails(results[0].place_id, fallbackPlace);
+        // Attempt NIPOST reverse geocoding first, then Google Geocoding
+        reverseGeocodeNipost(latLng).then(resolvedPostcode => {
+          if (resolvedPostcode) {
+            var postcodeInput = $('postcodeInput');
+            if (postcodeInput) postcodeInput.value = resolvedPostcode;
+            showToast(`Location resolved to postcode: ${resolvedPostcode}`);
+          }
+          // Proceed with Google Geocoding for detailed address
+          if (geocoder) {
+              geocoder.geocode({ location: latLng }, function (results, status) {
+                  if (status === 'OK' && results && results.length) {
+                      var fallbackPlace = geocoderResultToPlace(results[0], latLng);
+                      if (results[0].place_id) {
+                          fetchPlaceDetails(results[0].place_id, fallbackPlace);
+                      } else {
+                          focusPlace(fallbackPlace);
+                      }
+                  } else {
+                      infoWindow.setContent('<div class="map-infowindow map-place-details"><strong>' + escapeHtml(label) + '</strong><span class="map-place-address">' +
+                          escapeHtml(label) + '</span></div>');
+                  }
+              });
+          }
+        }).catch(error => {
+            console.error('NIPOST reverse geocoding failed:', error);
+            showToast('NIPOST reverse geocoding failed.');
+            // Fallback to existing Google Geocoding if NIPOST fails
+            if (geocoder) {
+                geocoder.geocode({ location: latLng }, function (results, status) {
+                    if (status === 'OK' && results && results.length) {
+                        var fallbackPlace = geocoderResultToPlace(results[0], latLng);
+                        if (results[0].place_id) {
+                            fetchPlaceDetails(results[0].place_id, fallbackPlace);
+                        } else {
+                            focusPlace(fallbackPlace);
+                        }
                     } else {
-                        focusPlace(fallbackPlace);
+                        infoWindow.setContent('<div class="map-infowindow map-place-details"><strong>' + escapeHtml(label) + '</strong><span class="map-place-address">' +
+                            escapeHtml(label) + '</span></div>');
                     }
-                } else {
-                    infoWindow.setContent('<div class="map-infowindow map-place-details"><strong>' + escapeHtml(label) + '</strong><span class="map-place-address">' +
-                        escapeHtml(label) + '</span></div>');
-                }
-            });
+                });
+            }
+        });
+
+        showToast('Destination set. Distance and time will be estimated locally.');
+    }
+
+    async function reverseGeocodeNipost(latLng) {
+        try {
+            const response = await fetch(`${window.API_BASE}/api/nipost/search/reverse?lat=${latLng.lat()}&lng=${latLng.lng()}&max_distance_m=100`);
+            if (!response.ok) {
+                throw new Error(`NIPOST API error: ${response.statusText}`);
+            }
+            const result = await response.json();
+            if (result.data && result.data.found && result.data.unit && result.data.unit.postcode) {
+                return result.data.unit.postcode;
+            }
+            return null;
+        } catch (error) {
+            console.error('Error during NIPOST reverse geocoding:', error);
+            return null;
         }
-        toast('Destination set. Distance and time will be estimated locally.');
     }
 
     /* --------------------------------------------------------
@@ -981,8 +1092,15 @@ window.renderSection = function() {
         // Search field
         var searchInput = $('searchInput');
         var clearBtn = $('searchClear');
+        var postcodeInput = $('postcodeInput');
+        var postcodeClearBtn = $('postcodeClear');
+        var postcodeSuggestions = $('postcodeSuggestions');
+
         on(searchInput, 'input', function () {
             if (searchInput.value) show(clearBtn); else hide(clearBtn);
+            if (searchInput.value && postcodeSuggestions.hasAttribute('data-populating')) {
+                hide(postcodeSuggestions);
+            }
         });
         on(clearBtn, 'click', function () {
             searchInput.value = '';
@@ -990,6 +1108,61 @@ window.renderSection = function() {
             hide($('searchSuggestions'));
             searchInput.focus();
         });
+
+        on(postcodeInput, 'input', function () {
+            if (postcodeInput.value) show(postcodeClearBtn); else hide(postcodeClearBtn);
+        });
+        on(postcodeClearBtn, 'click', function () {
+            postcodeInput.value = '';
+            hide(postcodeClearBtn);
+            hide(postcodeSuggestions);
+            postcodeInput.focus();
+        });
+
+        function attachPostcodeLookup() {
+            if (!postcodeInput || !postcodeSuggestions || !window.NipostPostcode) return;
+            window.NipostPostcode.attach(postcodeInput, postcodeSuggestions, {
+                onStatus: toast,
+                onApply: function (location) {
+                    var query = [location.address, location.locality, location.lga, location.state]
+                        .filter(Boolean).join(', ');
+                    if (!query) {
+                        toast('Postcode confirmed, but NIPOST returned no address details to locate.');
+                        return;
+                    }
+                    $('searchInput').value = query;
+                    textSearch(query);
+                    if (!geocoder) return;
+                    geocoder.geocode({ address: query }, function (results, status) {
+                        if (status !== 'OK' || !results || !results.length || !results[0].geometry) {
+                            toast('Postcode confirmed. Google Maps could not place the suggested address; use it as text instead.');
+                            return;
+                        }
+                        var result = results[0];
+                        var point = result.geometry.location;
+                        destination = {
+                            lat: locationLat(point),
+                            lng: locationLng(point),
+                            label: query
+                        };
+                        $('destInput').value = query;
+                        map.panTo(point);
+                        map.setZoom(Math.max(map.getZoom(), 15));
+                        toast('Postcode location confirmed. Choose Directions to use it as a destination.');
+                    });
+                }
+            });
+        }
+
+        if (window.NipostPostcode) {
+            attachPostcodeLookup();
+        } else if (postcodeInput && postcodeSuggestions) {
+            var postcodeScript = document.createElement('script');
+            postcodeScript.src = '/scripts/nipostPostcode.js';
+            postcodeScript.onload = attachPostcodeLookup;
+            postcodeScript.onerror = function () { toast('Postcode search could not be loaded.'); };
+            document.head.appendChild(postcodeScript);
+        }
 
         attachAutocomplete(searchInput, $('searchSuggestions'), function (item) {
             searchInput.value = item.main + (item.sub ? ', ' + item.sub : '');
@@ -1155,5 +1328,3 @@ window.renderSection = function() {
         loadMapsApi();
     };
 })();
-
-

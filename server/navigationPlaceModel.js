@@ -298,6 +298,7 @@ const navigationPlaceSchema = new mongoose.Schema({
   subcategory: { type: String, trim: true, default: '' },
   description: { type: String, trim: true, default: '', maxlength: 4000 },
   address: { type: String, trim: true, default: '' },
+  postcode: { type: String, trim: true, maxlength: 40, default: '' },
   area: { type: String, trim: true, default: 'Yola' },
   coordinates: {
     lat: { type: Number, default: null },
@@ -350,7 +351,7 @@ const navigationPlaceSchema = new mongoose.Schema({
     type: String,
     enum: ['generic', 'flightAgent', 'fillingStation', 'bank', 'commercialCenter', 'church', 'mosque', 'judiciary',
       'parksRecreation', 'eventCenter', 'hospitality', 'iconicStructure', 'sportsSpa', 'school', 'university',
-      'technical', 'learning', 'healthcare'],
+      'technical', 'learning', 'healthcare', 'laboratory', 'governmentOffice'],
     default: 'generic',
     index: true
   },
@@ -368,6 +369,7 @@ const navigationPlaceSchema = new mongoose.Schema({
 }, { timestamps: true, strict: true });
 
 navigationPlaceSchema.index({ status: 1, category: 1, area: 1, ratingAverage: -1 });
+navigationPlaceSchema.index({ status: 1, displayName: 1 });
 navigationPlaceSchema.index({ displayName: 'text', description: 'text', tags: 'text', area: 'text' });
 
 module.exports = mongoose.models.NavigationPlace || mongoose.model('NavigationPlace', navigationPlaceSchema);

@@ -348,6 +348,7 @@
     $('subcategory').value = record.subcategory || '';
     $('area').value = record.area || 'Yola';
     $('address').value = record.address || '';
+    $('postcode').value = record.postcode || '';
     $('opening-hours').value = record.openingHours || '';
     $('phone').value = record.contact && record.contact.phone ? record.contact.phone : '';
     $('email').value = record.contact && record.contact.email ? record.contact.email : '';
@@ -533,6 +534,7 @@
       subcategory: $('subcategory').value.trim(),
       area: $('area').value.trim() || 'Yola',
       address: $('address').value.trim(),
+      postcode: $('postcode').value.trim(),
       description: $('description').value.trim(),
       coordinates: {
         lat: $('lat').value === '' ? null : Number($('lat').value),
@@ -756,6 +758,18 @@
         button.disabled = false;
       });
   });
+
+  if (window.NipostPostcode) {
+    window.NipostPostcode.attach($('postcode'), $('postcode-suggestions'), {
+      onStatus: function (message) { status(message, 'info'); },
+      onApply: function (location) {
+        $('postcode').value = location.postcode;
+        if (!$('address').value.trim() && location.address) $('address').value = location.address;
+        if (location.locality) $('area').value = location.locality;
+        status('Postcode selected. Review address and area before saving.', 'success');
+      }
+    });
+  }
 
   loadRecords().catch(function (error) {
     $('records-count').textContent = 'Listings unavailable';
