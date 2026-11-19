@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Events in Yola | Yola AI Info Hub</title>
+<meta name="description" content="Festivals, summits and cultural events happening in Yola, with schedules, venues and RSVP.">
+<meta property="og:title" content="Events in Yola | Yola AI Info Hub"><meta property="og:description" content="Festivals, summits and cultural events happening in Yola, with schedules, venues and RSVP."><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#064e3b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<script>try{if(localStorage.getItem('yola-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
+<style>
+:root{--em9:#064e3b;--em7:#0a5e48;--em6:#0d7a5f;--gold:#c9a84c;--gold2:#e8cf7d;--cream:#f5f0e0;--bg:#f5f0e0;--surface:#fffdf6;--surface2:#efe8d2;--text:#10241c;--muted:#5b6b62;--line:#e2d9bd;--red:#b42318;--shadow:0 10px 30px -14px rgba(6,78,59,.35);--shadow-lg:0 30px 60px -25px rgba(6,78,59,.5);--r:20px}
+.dark{--bg:#07120e;--surface:#0f1f19;--surface2:#132a21;--text:#eef3ee;--muted:#9fb5aa;--line:#1f3a2f;--red:#f87171;--shadow:0 10px 30px -14px rgba(0,0,0,.7);--shadow-lg:0 30px 60px -25px rgba(0,0,0,.8)}
+*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth}
+body{font-family:Manrope,system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;transition:background .3s,color .3s;-webkit-font-smoothing:antialiased}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;background-image:radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--gold) 22%,transparent) 1px,transparent 0);background-size:26px 26px}
+#app,nav,footer,.hubbar{position:relative;z-index:1}
+a{color:inherit}img{max-width:100%}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+.serif{font-family:'Playfair Display',serif}
+nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(12px) saturate(1.4);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:8px;height:62px}
+.icon-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);display:grid;place-items:center;cursor:pointer;transition:.2s;flex-shrink:0;font-weight:800;font-family:inherit}
+.icon-btn:hover{border-color:var(--gold);color:var(--gold);transform:translateY(-1px)}
+.brand{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none}
+.brand .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--em9),var(--em6));color:var(--gold);display:grid;place-items:center;font-size:13px;flex-shrink:0;box-shadow:inset 0 0 0 1px rgba(201,168,76,.4)}
+.brand span{color:var(--muted);font-weight:600}@media(max-width:520px){.brand span{display:none}}
+.hubbar{border-bottom:1px solid var(--line);background:var(--surface)}
+.hubbar .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:8px;padding-bottom:8px;scrollbar-width:none}
+.hubbar a{flex-shrink:0;text-decoration:none;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--muted);transition:.2s;display:inline-flex;gap:6px;align-items:center}
+.hubbar a:hover{color:var(--gold);border-color:var(--gold)}.hubbar a.on{background:var(--em9);color:var(--cream);border-color:var(--em9)}.hubbar a.on i{color:var(--gold)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.03em}
+.chip.gold{background:var(--gold);color:var(--em9)}.chip.glass{background:rgba(245,240,224,.14);border:1px solid rgba(245,240,224,.3);color:var(--cream);backdrop-filter:blur(6px)}
+.chip.soft{background:var(--surface2);border:1px solid var(--line);color:var(--text)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px;box-shadow:var(--shadow)}
+.h2{font-family:'Playfair Display',serif;font-size:22px;margin-bottom:14px;display:flex;align-items:center;gap:10px;line-height:1.25}.h2 i{color:var(--gold);font-size:16px}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 20px;border-radius:14px;font-weight:800;font-family:inherit;font-size:14px;border:0;cursor:pointer;text-decoration:none;transition:.2s}
+.btn.pri{background:linear-gradient(135deg,var(--gold),var(--gold2));color:var(--em9);box-shadow:0 10px 24px -10px rgba(201,168,76,.8)}
+.btn.pri:hover{transform:translateY(-2px);box-shadow:0 16px 30px -12px rgba(201,168,76,.9)}
+.btn.ghost{background:var(--surface);border:1px solid var(--line);color:var(--text)}.btn.ghost:hover{border-color:var(--gold);color:var(--gold)}
+.btn.em{background:var(--em9);color:var(--cream)}.btn.em:hover{background:var(--em6)}
+.photo{position:relative;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+.photo img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .8s}.photo:hover img{transform:scale(1.04)}
+.photo figcaption{position:absolute;left:0;right:0;bottom:0;padding:28px 14px 10px;font-size:12px;color:#f5f0e0;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s}.reveal.in{opacity:1;transform:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,160px);background:var(--em9);color:#f5f0e0;padding:12px 18px;border-radius:12px;font-weight:700;box-shadow:var(--shadow);transition:.35s;z-index:99;border:1px solid var(--gold)}.toast.show{transform:translate(-50%,0)}
+.share{display:flex;flex-wrap:wrap;gap:8px}.share a,.share button{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer;text-decoration:none;transition:.2s}.share a:hover,.share button:hover{color:var(--gold);border-color:var(--gold);transform:translateY(-2px)}
+.more{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.more a{text-decoration:none;border-radius:var(--r);overflow:hidden;background:var(--surface);border:1px solid var(--line);transition:.25s;display:block}
+.more a:hover{transform:translateY(-5px);box-shadow:var(--shadow-lg);border-color:var(--gold)}
+.more img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}.more div{padding:14px 16px 18px}.more h3{font-family:'Playfair Display',serif;font-size:18px;line-height:1.3;margin-top:4px}
+.sect{font-family:'Playfair Display',serif;font-size:clamp(24px,4vw,32px);margin:56px 0 18px;display:flex;align-items:center;gap:12px}.sect:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:40px 0;margin-top:48px;border-top:1px solid var(--line)}footer b{color:var(--gold)}
+.notfound{text-align:center;padding:90px 16px}
+@media print{nav,.hubbar,.toast,.share,.more,.sect,.no-print{display:none!important}body{background:#fff;color:#000}body:before{display:none}.reveal{opacity:1;transform:none}}
+
+.poster{display:grid;gap:24px;padding:32px 0}@media(min-width:900px){.poster{grid-template-columns:380px 1fr;align-items:center}}
+.datecard{position:relative;border-radius:28px;overflow:hidden;aspect-ratio:4/5;box-shadow:var(--shadow-lg)}
+.datecard img{width:100%;height:100%;object-fit:cover}
+.datecard .d{position:absolute;top:16px;left:16px;background:var(--surface);color:var(--text);border-radius:18px;padding:10px 16px;text-align:center;box-shadow:var(--shadow)}
+.datecard .d b{font-family:'Playfair Display',serif;font-size:40px;line-height:1;display:block;color:var(--em6)}.datecard .d small{font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--gold)}
+.poster h1{font-family:'Playfair Display',serif;font-size:clamp(32px,6vw,64px);line-height:1;margin:12px 0}
+.count{display:flex;gap:10px;margin:20px 0}.count div{flex:1;max-width:90px;text-align:center;padding:12px 4px;border-radius:16px;background:linear-gradient(160deg,var(--em9),var(--em6));color:var(--cream)}
+.count b{font-family:'Playfair Display',serif;font-size:30px;color:var(--gold);display:block;line-height:1}.count small{font-size:11px;font-weight:700;opacity:.8;text-transform:uppercase}
+.ticket{display:grid;grid-template-columns:1fr auto;border-radius:22px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden;margin-top:8px}
+.ticket .main{padding:20px}.ticket .stub{padding:20px;border-left:2px dashed var(--line);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;background:var(--surface2);position:relative;min-width:130px}
+.ticket .stub:before,.ticket .stub:after{content:"";position:absolute;left:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg)}.ticket .stub:before{top:-11px}.ticket .stub:after{bottom:-11px}
+.ticket .stub b{font-family:'Playfair Display',serif;font-size:24px;color:var(--em6)}.dark .ticket .stub b{color:var(--gold)}
+.days{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.days button{font:inherit;font-weight:800;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text);cursor:pointer}.days button.on{background:var(--em9);color:var(--cream);border-color:var(--em9)}
+.agenda{display:grid;gap:10px}.slot{display:grid;grid-template-columns:90px 1fr;gap:16px;padding:16px;border-radius:16px;background:var(--surface);border:1px solid var(--line);transition:.2s}.slot:hover{border-color:var(--gold);transform:translateX(4px)}
+.slot time{font-weight:800;color:var(--gold);font-size:14px}.slot b{display:block}.slot .tag{font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;background:var(--surface2);margin-top:6px;display:inline-block}
+.lay{display:grid;gap:24px;margin-top:16px}@media(min-width:900px){.lay{grid-template-columns:1.5fr 1fr}}
+.speakers{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}.sp{text-align:center}.sp .photo{aspect-ratio:1;border-radius:50%;margin-bottom:8px;border:3px solid var(--gold)}.sp b{display:block;font-size:14px}.sp small{color:var(--muted);font-size:12px}
+.map{border-radius:18px;overflow:hidden;border:1px solid var(--line);aspect-ratio:16/10}.map iframe{width:100%;height:100%;border:0}
+.faq details{border-bottom:1px solid var(--line);padding:12px 0}.faq summary{font-weight:800;cursor:pointer}.faq p{color:var(--muted);margin-top:6px}
+
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+ <button class="icon-btn" id="back" aria-label="Go back"><i class="fa-solid fa-arrow-left"></i></button>
+ <a class="brand" href="/"><span class="logo"><i class="fa-solid fa-calendar-days"></i></span>Yola AI Info Hub <span>• Events</span></a>
+ <button class="icon-btn" id="fsDown" aria-label="Smaller text">A-</button>
+ <button class="icon-btn" id="fsUp" aria-label="Larger text">A+</button>
+ <button class="icon-btn" id="theme" aria-label="Toggle dark mode"></button>
+</div></nav>
+<div class="hubbar"><div class="wrap"><a href="community-announcement-details.html" class=""><i class="fa-solid fa-bullhorn"></i>Announcements</a><a href="news-bulletin-details.html" class=""><i class="fa-solid fa-newspaper"></i>News</a><a href="community-organizations.html" class=""><i class="fa-solid fa-people-group"></i>Organizations</a><a href="community-programs.html" class=""><i class="fa-solid fa-chalkboard-user"></i>Programs</a><a href="sustainable-initiatives.html" class=""><i class="fa-solid fa-seedling"></i>Sustainability</a><a href="events-in-yola.html" class="on"><i class="fa-solid fa-calendar-days"></i>Events</a><a href="radio-tv-stations.html" class=""><i class="fa-solid fa-tower-broadcast"></i>Radio & TV</a></div></div>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<footer><div class="wrap">© 2026 <b>Yola AI Info Hub</b> · Events · Sample data for demonstration — replace with live records.</div></footer>
+<script>
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const U=(id,w=1600)=>/^(https?:\/\/|\/|Data\/)/i.test(String(id||''))?String(id):`https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=75`;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200)}
+const setIcon=()=>$('#theme').innerHTML=`<i class="fa-solid ${document.documentElement.classList.contains('dark')?'fa-sun':'fa-moon'}"></i>`;setIcon();
+$('#theme').onclick=()=>{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('yola-theme',d?'dark':'light')}catch(e){}setIcon()};
+let fs=+(localStorage.getItem('yola-scale')||100);const applyFs=()=>{document.documentElement.style.fontSize=fs+'%';localStorage.setItem('yola-scale',fs)};applyFs();
+$('#fsUp').onclick=()=>{fs=Math.min(130,fs+10);applyFs()};$('#fsDown').onclick=()=>{fs=Math.max(80,fs-10);applyFs()};
+$('#back').onclick=()=>history.length>1?history.back():location.href='/';
+function shareBar(title){const u=encodeURIComponent(location.href),t=encodeURIComponent(title);return `<div class="share no-print"><a target="_blank" rel="noopener" href="https://wa.me/?text=${t}%20${u}" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a><a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${u}" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a><a target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=${t}&url=${u}" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a><button onclick="navigator.clipboard.writeText(location.href).then(()=>toast('Link copied'))" aria-label="Copy link"><i class="fa-solid fa-link"></i></button><button onclick="print()" aria-label="Print"><i class="fa-solid fa-print"></i></button></div>`}
+function moreCards(page,cur,img,label,title){return Object.entries(RECORDS).filter(([k])=>k!==cur).map(([k,r])=>`<a href="${page}?id=${k}"><img loading="lazy" src="${U(img(r),700)}" alt=""><div><span class="eyebrow">${label(r)}</span><h3>${title(r)}</h3></div></a>`).join('')}
+function observe(){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});$$('.reveal').forEach(el=>io.observe(el))}
+
+
+const RECORDS={};
+let timer;
+function render(r,id){
+ const s=new Date(r.start),M=s.toLocaleString('en-NG',{month:'short'});
+ $('#app').innerHTML=`<div class="wrap">
+ <section class="poster"><div class="datecard reveal"><img src="${U(r.img,900)}" alt=""><div class="d"><small>${M}</small><b>${s.getDate()}</b><small>${s.getFullYear()}</small></div></div>
+  <div><span class="chip gold"><i class="fa-solid fa-calendar-days"></i> ${r.cat}</span><h1>${r.title}</h1><p class="muted" style="font-size:17px;max-width:620px">${r.about}</p>
+  <div class="count" id="count"></div>
+  <div class="ticket"><div class="main"><span class="eyebrow">Admit all</span><p style="font-weight:800;margin-top:6px"><i class="fa-solid fa-location-dot" style="color:var(--gold)"></i> ${r.venue}</p><p class="muted" style="font-size:14px"><i class="fa-regular fa-clock"></i> ${s.toLocaleString('en-NG',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} · ${r.days} day${r.days>1?'s':''}</p><p class="muted" style="font-size:13px">Hosted by ${r.org}</p></div>
+  <div class="stub"><small class="muted">Entry</small><b>${r.price}</b><button class="btn pri no-print" style="height:38px" onclick="toast('RSVP saved — see you there!')">RSVP</button></div></div>
+  <div style="margin-top:16px">${shareBar(r.title)}</div></div></section>
+ <div class="lay">
+  <section class="card reveal"><h2 class="h2"><i class="fa-solid fa-list-ol"></i> Programme</h2><div class="days">${r.agenda.map((_,i)=>`<button class="${i?'':'on'}" data-d="${i}">Day ${i+1}</button>`).join('')}</div><div class="agenda" id="ag"></div></section>
+  <div style="display:grid;gap:24px;align-content:start">
+   <section class="card reveal"><h2 class="h2"><i class="fa-solid fa-microphone-lines"></i> Featured guests</h2><div class="speakers">${r.speakers.map(([n,ro,i])=>`<div class="sp"><figure class="photo"><img loading="lazy" src="${U(i,300)}" alt=""></figure><b>${n}</b><small>${ro}</small></div>`).join('')}</div></section>
+   <section class="card reveal"><h2 class="h2"><i class="fa-solid fa-map-location-dot"></i> Getting there</h2><div class="map"><iframe loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(r.q)}&z=15&output=embed"></iframe></div></section>
+   <section class="card reveal faq"><h2 class="h2"><i class="fa-solid fa-circle-question"></i> Good to know</h2>${r.faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>
+  </div></div>
+ <h2 class="sect">More events in Yola</h2><div class="more">${moreCards('events-in-yola.html',id,x=>x.img,x=>new Date(x.start).toDateString(),x=>x.title)}</div></div>`;
+ const showDay=d=>{$('#ag').innerHTML=r.agenda[d].map(([t,n,g])=>`<div class="slot"><time>${t}</time><div><b>${n}</b><span class="tag">${g}</span></div></div>`).join('');$$('.days button').forEach(b=>b.classList.toggle('on',b.dataset.d==d))};
+ $$('.days button').forEach(b=>b.onclick=()=>showDay(b.dataset.d));showDay(0);
+ const tick=()=>{let ms=Math.max(0,s-new Date());const u=[[864e5,'Days'],[36e5,'Hrs'],[6e4,'Min'],[1e3,'Sec']].map(([v,l])=>{const n=Math.floor(ms/v);ms-=n*v;return `<div><b>${String(n).padStart(2,'0')}</b><small>${l}</small></div>`});$('#count').innerHTML=u.join('')};
+ clearInterval(timer);tick();timer=setInterval(tick,1000);
+}
+
+function loadCommunityRecordsFromDatabase(category,requestedId,adapt,afterLoad,notFound){
+ const apiBase=String((typeof window.getApiBase==='function'?window.getApiBase():window.API_BASE)||'').replace(/\/$/,'');
+ fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50',{credentials:'include'})
+  .then(response=>{if(!response.ok)throw new Error('Unable to load community records ('+response.status+').');return response.json()})
+  .then(payload=>{
+   if(!Array.isArray(payload.items))throw new Error('The community records response is invalid.');
+   Object.keys(RECORDS).forEach(key=>delete RECORDS[key]);
+   payload.items.forEach(item=>{RECORDS[item.slug]=adapt(item)});
+   const id=requestedId||payload.items[0]?.slug;
+   if(!id||!RECORDS[id]){notFound();return}
+   afterLoad(RECORDS[id],id);
+  })
+  .catch(error=>{
+   console.error('Community detail database load error:',error);
+   const app=$('#app');app.replaceChildren();
+   const message=document.createElement('p');message.className='notfound';message.textContent=error.message||'Unable to load this community record.';
+   app.appendChild(message);
+  });
+}
+function adaptCommunityRecord(item){
+ const details=item.details&&item.details.event||{};
+ const groupedAgenda=[];
+ (details.agenda||[]).forEach(entry=>{
+  const day=Number(entry.day)||1;
+  if(!groupedAgenda[day-1])groupedAgenda[day-1]=[];
+  groupedAgenda[day-1].push([entry.time,entry.title,entry.type]);
+ });
+ return{
+  title:item.title||'',cat:details.type||'',start:details.startDate||item.eventDate||item.publishedAt,
+  days:Number(details.durationDays)||Math.max(groupedAgenda.length,1),
+  venue:details.venue||(item.location&&item.location.name)||'',q:(item.location&&item.location.address)||details.venue||'Yola',
+  img:(item.image&&item.image.url)||'',price:details.price||'',org:details.host||'',
+  about:item.excerpt||item.summary||'',agenda:groupedAgenda.length?groupedAgenda:[[]],
+  speakers:(details.speakers||[]).map(entry=>[entry.name,entry.role,entry.image]),
+  faq:(details.faq||[]).map(entry=>[entry.question,entry.answer])
+ };
+}
+function notFound(){const app=$('#app');app.replaceChildren();const message=document.createElement('p');message.className='notfound';message.textContent='This event may have been moved or unpublished.';app.appendChild(message)}
+function boot(fallback){
+ const requestedId=new URLSearchParams(location.search).get('id')||fallback;
+ loadCommunityRecordsFromDatabase('events',requestedId,adaptCommunityRecord,(record,id)=>{
+  document.title=(record.name||record.title)+' | Yola AI Info Hub';render(record,id);observe();
+ },notFound);
+}
+
+boot("adamawa-agro-fair");
+</script>
+</body>
+</html>

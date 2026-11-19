@@ -5,7 +5,12 @@ const DEFAULT_API_BASE = (() => {
   const host = (hostname || "localhost").replace(/^\[|\]$/g, "");
   const isLocalDevelopmentHost = host === "localhost" || host === "::1" || host === "0.0.0.0" ||
     /^127\./.test(host) || /^192\.168\./.test(host) || /^10\./.test(host);
-  if (!isLocalDevelopmentHost) return origin || "http://localhost:4000";
+  if (!isLocalDevelopmentHost) {
+    if (/netlify\.app|yolaaiinfohub/i.test(host)) {
+      return "https://yolaaiinfohub-authentication.onrender.com";
+    }
+    return origin || "http://localhost:4000";
+  }
 
   const formattedHost = host.includes(":") && host !== "localhost" ? `[${host}]` : host;
   return `${protocol}//${formattedHost}:4000`;
@@ -60,6 +65,14 @@ function safeJson(text) {
 
 export const api = {
   health: () => request("/api/health"),
+
+  accountData: () => request("/api/user-data"),
+  saveAccountData: (key, value) => request(`/api/user-data/${encodeURIComponent(key)}`, {
+    method: "PUT",
+    body: { value },
+    timeout: 30000,
+  }),
+  deleteAccountData: (key) => request(`/api/user-data/${encodeURIComponent(key)}`, { method: "DELETE" }),
 
   classify: (payload) => request("/api/classify", { method: "POST", body: payload, timeout: 60000 }),
 

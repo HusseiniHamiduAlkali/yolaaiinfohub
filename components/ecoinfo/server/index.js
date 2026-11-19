@@ -380,7 +380,7 @@ async function classifyGemini({ gemini, description, context, images }) {
     const [meta, data] = img.split(",");
     parts.push({ inline_data: { mime_type: meta.slice(5).split(";")[0], data } });
   }
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_CLASSIFY_MODEL || "gemini-3.6-flash";
   const r = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${gemini}`,
     {

@@ -6730,6 +6730,7 @@
   window.setAppLanguage = function(lang){
     if (translations[lang]){
       localStorage.setItem(STORAGE_KEY, lang);
+      window.saveYolaAccountPreference?.('app_language', lang);
       window.t = function(key){ return translations[lang][key] || key; };
       applyTranslations(document);
       const event = new CustomEvent('languageChanged', { detail: { language: lang } });

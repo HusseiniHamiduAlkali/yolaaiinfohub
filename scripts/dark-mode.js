@@ -14,6 +14,7 @@
         const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
         localStorage.setItem('yola-theme', current);
         applyTheme(current);
+        window.saveYolaAccountPreference?.('app_theme', current);
       });
     });
   }

@@ -219,22 +219,23 @@ async function load() {
   }
 }
 
-load();
-setInterval(load, 10 * 60 * 1000);
-$("#refresh")?.addEventListener("click", () => {
-  toast("Refreshing conditions…");
+if ($("#now") && $("#status")) {
   load();
-});
+  setInterval(load, 10 * 60 * 1000);
+  $("#refresh")?.addEventListener("click", () => {
+    toast("Refreshing conditions…");
+    load();
+  });
 
-// Recompute clarity when the user tweaks assumptions (dust storm toggle).
-$("#dust-sim")?.addEventListener("change", (e) => {
-  if (!state.data) return;
-  const d = state.data;
-  const clarity = e.target.checked
-    ? drivingClarity({ visibilityM: 1500, precipitation: 0, dust: 320, pm10: 320 })
-    : d.clarity;
-  const backup = d.clarity;
-  d.clarity = clarity;
-  renderClarity(d);
-  d.clarity = e.target.checked ? clarity : backup;
-});
+  $("#dust-sim")?.addEventListener("change", (e) => {
+    if (!state.data) return;
+    const d = state.data;
+    const clarity = e.target.checked
+      ? drivingClarity({ visibilityM: 1500, precipitation: 0, dust: 320, pm10: 320 })
+      : d.clarity;
+    const backup = d.clarity;
+    d.clarity = clarity;
+    renderClarity(d);
+    d.clarity = e.target.checked ? clarity : backup;
+  });
+}

@@ -26,6 +26,44 @@ window.renderSection = function() {
     }).then(async html => {
       document.getElementById('main-content').innerHTML = html;
 
+      const filterChips = document.querySelector('.filter-chips');
+      const chips = Array.from(filterChips?.querySelectorAll('.chip[data-filter]') || []);
+      const categorySections = Array.from(document.querySelectorAll('.section3[data-category]'));
+
+      if (filterChips && chips.length && categorySections.length) {
+        const activateCategory = (category) => {
+          if (!categorySections.some(section => section.dataset.category === category)) return false;
+
+          chips.forEach(chip => {
+            const active = chip.dataset.filter === category;
+            chip.classList.toggle('active', active);
+            chip.setAttribute('aria-selected', String(active));
+          });
+          categorySections.forEach(section => {
+            const visible = section.dataset.category === category;
+            section.hidden = !visible;
+            section.style.display = visible ? 'block' : 'none';
+          });
+          return true;
+        };
+
+        filterChips.addEventListener('click', event => {
+          const chip = event.target.closest('.chip[data-filter]');
+          if (chip && chips.includes(chip)) activateCategory(chip.dataset.filter);
+        });
+
+        document.querySelectorAll('a[data-filter-target]').forEach(link => {
+          link.addEventListener('click', event => {
+            if (!activateCategory(link.dataset.filterTarget)) return;
+            event.preventDefault();
+            filterChips.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+        });
+
+        const initialCategory = chips.find(chip => chip.classList.contains('active'))?.dataset.filter || 'Dashboard';
+        activateCategory(initialCategory);
+      }
+
       const ecoModules = ['atmosphere', 'classify', 'community', 'dashboard', 'learn', 'recycling', 'report', 'schedule'];
       await Promise.all(ecoModules.map(moduleName =>
         import(`./ecoinfo/scripts/${moduleName}.js`).catch(error => {

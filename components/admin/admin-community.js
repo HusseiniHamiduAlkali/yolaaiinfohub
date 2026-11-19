@@ -3,6 +3,37 @@
 
   const state = { records: [], selected: null, filterCategory: 'all' };
 
+  const categoryDetailTemplates = {
+    'community-announcements': { announcement: { priority: '', issuingDepartment: '', reference: '', validFrom: '', validTo: '', affectedAreas: [], verified: false, keyPoints: [], actions: [], attachments: [], contactPoints: [] } },
+    'top-stories': { news: { section: '', kicker: '', updatedAt: '', takeaways: [], readMinutes: null, views: null, likes: null, authorDesk: '', authorAvatar: '', authorBio: '', authorBeat: '', authorEmail: '', authorSocial: '' } },
+    'community-organisations': { organization: { acronym: '', type: '', foundedYear: null, registration: '', mission: '', about: [], focus: [], leaders: [], impact: [], hours: '' } },
+    'activities-programs': { program: { type: '', host: '', lead: '', startDate: '', duration: '', schedule: '', venue: '', fee: '', ageRange: '', seats: null, filled: null, curriculum: [], eligibility: [], mentors: [] } },
+    'health-services': { health: { providerType: '', services: [], hours: '', emergencyPhone: '', eligibility: '', facilities: [] } },
+    'radio-tv-stations': { station: { stationType: '', establishedYear: null, tagline: '', frequencies: [], schedule: [], presenters: [], coverage: [], contactLines: [] } },
+    events: { event: { type: '', startDate: '', endDate: '', durationDays: null, venue: '', price: '', host: '', agenda: [], speakers: [], faq: [] } },
+    'sustainable-initiatives': { initiative: { type: '', lead: '', sdgs: [], progress: null, kpis: [], targets: [], phases: [], partners: [], beforeImage: '', afterImage: '' } }
+  };
+
+  function updateCategoryDetailsHint(clearMismatchedDetails = false) {
+    const category = document.getElementById('category').value;
+    const template = categoryDetailTemplates[category];
+    const detailsInput = document.getElementById('category-details');
+    if (clearMismatchedDetails && detailsInput.value.trim()) {
+      try {
+        const current = JSON.parse(detailsInput.value);
+        const expectedGroup = template && Object.keys(template)[0];
+        if (!expectedGroup || Object.keys(current).some(key => key !== expectedGroup)) {
+          detailsInput.value = '';
+        }
+      } catch (error) {
+        // Keep invalid text so the save handler can report the JSON error.
+      }
+    }
+    detailsInput.placeholder = template
+      ? JSON.stringify(template, null, 2)
+      : 'Choose a category to see its database field names.';
+  }
+
   function contentTypeForCategory(category) {
     if (category === 'community-announcements') return 'announcement';
     if (category === 'top-stories') return 'news';
@@ -81,6 +112,20 @@
         throw new Error('Related links must be valid JSON.');
       }
     })();
+    const details = (() => {
+      const value = document.getElementById('category-details').value.trim();
+      if (!value) return {};
+      let parsed;
+      try {
+        parsed = JSON.parse(value);
+      } catch (error) {
+        throw new Error('Category-specific details must be valid JSON.');
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Category-specific details must be a JSON object.');
+      }
+      return parsed;
+    })();
 
     const title = document.getElementById('title').value.trim();
     const excerpt = document.getElementById('excerpt').value.trim();
@@ -126,6 +171,7 @@
         email: document.getElementById('contact-email').value.trim(),
         website: document.getElementById('contact-website').value.trim()
       },
+      details,
       links: Array.isArray(rawLinks) ? rawLinks.map(item => ({ label: String(item.label || ''), url: String(item.url || '') })).filter(link => link.label || link.url) : []
     };
   }
@@ -168,6 +214,8 @@
     document.getElementById('category').value = 'community-announcements';
     document.getElementById('location-state').value = 'Adamawa';
     document.getElementById('location-lga').value = 'Yola';
+    document.getElementById('category-details').value = '';
+    updateCategoryDetailsHint();
   }
 
   function fillForm(record) {
@@ -204,6 +252,10 @@
     setValue('contact-email', item.contact && item.contact.email ? item.contact.email : '');
     setValue('contact-website', item.contact && item.contact.website ? item.contact.website : '');
     document.getElementById('links').value = item.links && item.links.length ? JSON.stringify(item.links, null, 2) : '';
+    document.getElementById('category-details').value = item.details && Object.keys(item.details).length
+      ? JSON.stringify(item.details, null, 2)
+      : '';
+    updateCategoryDetailsHint();
   }
 
   function loadRecords(selectedId) {
@@ -229,6 +281,8 @@
     state.filterCategory = event.target.value;
     renderRecords();
   });
+
+  document.getElementById('category').addEventListener('change', () => updateCategoryDetailsHint(true));
 
   document.getElementById('reset-form').addEventListener('click', () => {
     if (state.selected) {

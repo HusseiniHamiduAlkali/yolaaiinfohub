@@ -10,12 +10,15 @@ autoInit();
 const tipsContainer = $("#dashboard-tips") || $("#tips");
 
 async function loadWeather() {
+  const snapshot = $("#snapshot");
+  if (!snapshot) return;
+
   try {
     const { data, stale } = await fetchConditions();
     const c = data.current;
     const [desc, icon] = describeCode(c.code);
     const band = aqiBand(data.airQuality.aqi);
-    $("#snapshot").innerHTML = `
+    snapshot.innerHTML = `
       <div style="display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:flex-start">
         <div>
           <div class="eyebrow" style="color:var(--gold-300)">Yola right now</div>
@@ -45,7 +48,7 @@ async function loadWeather() {
       )
       .join("");
   } catch {
-    $("#snapshot").innerHTML = '<p style="color:rgba(245,240,224,0.85)">Live conditions are unavailable right now.</p>';
+    snapshot.innerHTML = '<p style="color:rgba(245,240,224,0.85)">Live conditions are unavailable right now.</p>';
   }
 }
 
@@ -91,11 +94,12 @@ function loadActivity() {
         .join("")
     : '<p class="muted small">Nothing yet. Classify an item or file a report to get started.</p>';
 }
+window.addEventListener("yola-account-data-restored", loadActivity);
 
-loadWeather();
+if ($("#snapshot")) loadWeather();
 loadTips();
 loadActivity();
-setInterval(loadWeather, 10 * 60 * 1000);
+if ($("#snapshot")) setInterval(loadWeather, 10 * 60 * 1000);
 
 async function syncPendingReports() {
   const queue = store.get("report-queue", []);

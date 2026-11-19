@@ -20,9 +20,9 @@
 <body>
   <header class="admin-header">
     <div>
-      <div class="eyebrow">Administration</div>
-      <h1>Waste management console</h1>
-      <p class="muted">Triage incoming dumping reports, assign crews, record the action taken and keep residents informed.</p>
+      <p class="eyebrow">Content administration</p>
+      <h1>EcoInfo records</h1>
+      <p class="muted">Browse, add, and edit every recycling centre, waste category, collection zone, and eco tip.</p>
     </div>
     <nav class="admin-header-actions" aria-label="Admin navigation">
       <a class="back-link" href="/components/admin/admin-dashboard.html">Admin dashboard</a>
@@ -31,73 +31,152 @@
   </header>
 
   <main class="admin-shell">
-    <section id="console" class="panel" style="padding:20px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-        <div>
-          <div class="eyebrow">Administration</div>
-          <strong id="who">EcoInfo admin console</strong>
+    <div id="content-status" class="status" role="status" aria-live="polite"></div>
+    <section class="admin-grid" aria-label="EcoInfo content editor">
+      <aside class="panel records-panel">
+        <div class="panel-heading">
+          <div>
+            <h2 id="collection-title">Recycling centres</h2>
+            <p class="muted">Choose a record to edit.</p>
+          </div>
+          <button id="new-content-record" class="button button-primary" type="button">New record</button>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" id="refresh">Refresh</button>
-          <button class="btn btn-ghost btn-sm" id="export">Export CSV</button>
+        <label for="content-collection">
+          Dataset
+          <select id="content-collection">
+            <option value="centres">Recycling centres</option>
+            <option value="waste-categories">Waste categories</option>
+            <option value="schedule">Collection schedule</option>
+            <option value="tips">Eco tips</option>
+          </select>
+        </label>
+        <div class="records-toolbar">
+          <label class="records-search" for="content-search">Search records
+            <input id="content-search" type="search" placeholder="Search by name, type, or material" autocomplete="off">
+          </label>
+          <p id="content-records-count" class="records-count" aria-live="polite">Loading records…</p>
         </div>
-      </div>
-
-      <div class="grid grid-4" id="stats" style="margin:22px 0"></div>
-
-      <div class="card" style="padding:20px">
-        <div class="grid grid-3" style="gap:14px">
-          <div class="field" style="margin:0">
-            <label class="label" for="f-status">Status</label>
-            <select class="select" id="f-status">
-              <option value="">All</option>
-              <option>submitted</option><option>reviewing</option><option>assigned</option>
-              <option>resolved</option><option>rejected</option>
-            </select>
-          </div>
-          <div class="field" style="margin:0">
-            <label class="label" for="f-severity">Severity</label>
-            <select class="select" id="f-severity">
-              <option value="">All</option><option>high</option><option>medium</option><option>low</option>
-            </select>
-          </div>
-          <div class="field" style="margin:0">
-            <label class="label" for="f-q">Search</label>
-            <input class="input" id="f-q" placeholder="Code, ward or landmark">
-          </div>
+        <div id="content-records-list" class="records-list" aria-live="polite">
+          <p class="muted">Loading EcoInfo records…</p>
         </div>
-        <p class="small muted" id="count" style="margin:12px 0 0"></p>
-      </div>
+      </aside>
 
-      <div class="table-wrap" style="margin-top:18px">
-        <table>
-          <thead><tr><th>Code</th><th>Type</th><th>Severity</th><th>Location</th><th>Status</th><th>Crew</th><th></th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
-      </div>
-
-      <div id="detail" class="hidden" style="margin-top:20px"></div>
-
-      <div class="card" style="padding:26px;margin-top:26px;max-width:620px">
-        <div class="eyebrow">Broadcast</div>
-        <h3 style="margin:.4rem 0 1rem">Publish a community alert</h3>
-        <form id="alert-form">
-          <div class="field">
-            <label class="label" for="a-title">Title</label>
-            <input class="input" id="a-title" placeholder="Drain clearing — Jimeta North">
+      <section class="panel editor-panel">
+        <div class="panel-heading">
+          <div>
+            <h2 id="record-editor-title">Select a record</h2>
+            <p class="muted">Edit the record fields, then save your changes.</p>
           </div>
-          <div class="field">
-            <label class="label" for="a-body">Message</label>
-            <textarea class="textarea" id="a-body" placeholder="What is happening, where, and what residents should do."></textarea>
+          <button id="delete-content-record" class="button button-danger" type="button" hidden>Delete record</button>
+        </div>
+        <form id="eco-record-form">
+          <div id="content-record-fields" class="form-grid">
+            <p class="muted wide">Select a record from the list to edit its details.</p>
           </div>
-          <div class="field">
-            <label class="label" for="a-level">Level</label>
-            <select class="select" id="a-level"><option value="info">Information</option><option value="warn">Advisory</option><option value="danger">Urgent</option></select>
+          <div id="content-dataset-settings" class="dataset-settings" hidden></div>
+          <div class="form-actions">
+            <button id="save-content-record" class="button button-primary" type="submit" disabled>Save record</button>
+            <button id="refresh-content-records" class="button" type="button">Refresh records</button>
           </div>
-          <button class="btn btn-gold" type="submit">Publish alert</button>
         </form>
-      </div>
+      </section>
     </section>
+
+    <details class="panel report-admin">
+      <summary class="panel-heading report-admin-heading">
+        <div>
+          <h2>Dumping reports and community alerts</h2>
+          <p class="muted">Review incoming reports, manage response teams, and publish community alerts.</p>
+        </div>
+      </summary>
+      <div id="console" class="report-console">
+        <div class="report-toolbar">
+          <div>
+            <h3 id="who">EcoInfo admin console</h3>
+            <p class="muted">Report activity and response performance.</p>
+          </div>
+          <div class="panel-actions">
+            <button class="button" id="refresh" type="button">Refresh reports</button>
+            <button class="button button-primary" id="export" type="button">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="grid grid-4 report-stats" id="stats" aria-label="Report statistics"></div>
+
+        <section class="panel report-filter-panel" aria-labelledby="report-filters-title">
+          <div class="panel-heading">
+            <div>
+              <h3 id="report-filters-title">Filter reports</h3>
+              <p class="muted">Narrow the report list by status, severity, or location details.</p>
+            </div>
+          </div>
+          <div class="report-filter-grid">
+            <div class="field">
+              <label class="label" for="f-status">Status</label>
+              <select class="select" id="f-status">
+                <option value="">All</option>
+                <option>submitted</option><option>reviewing</option><option>assigned</option>
+                <option>resolved</option><option>rejected</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="label" for="f-severity">Severity</label>
+              <select class="select" id="f-severity">
+                <option value="">All</option><option>high</option><option>medium</option><option>low</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="label" for="f-q">Search reports</label>
+              <input class="input" id="f-q" placeholder="Code, ward or landmark">
+            </div>
+          </div>
+        </section>
+
+        <section class="panel report-table-panel" aria-labelledby="reports-title">
+          <div class="panel-heading">
+            <div>
+              <h3 id="reports-title">Reports</h3>
+              <p class="muted" id="count" aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th>Code</th><th>Type</th><th>Severity</th><th>Location</th><th>Status</th><th>Crew</th><th></th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div id="detail" class="hidden report-detail"></div>
+
+        <section class="panel report-alert-panel" aria-labelledby="alert-title">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Broadcast</p>
+              <h3 id="alert-title">Publish a community alert</h3>
+              <p class="muted">Share timely information and guidance with EcoInfo users.</p>
+            </div>
+          </div>
+          <form id="alert-form" class="report-alert-form">
+            <div class="field">
+              <label class="label" for="a-title">Title</label>
+              <input class="input" id="a-title" placeholder="Drain clearing — Jimeta North">
+            </div>
+            <div class="field report-alert-message">
+              <label class="label" for="a-body">Message</label>
+              <textarea class="textarea" id="a-body" placeholder="What is happening, where, and what residents should do."></textarea>
+            </div>
+            <div class="field">
+              <label class="label" for="a-level">Level</label>
+              <select class="select" id="a-level"><option value="info">Information</option><option value="warn">Advisory</option><option value="danger">Urgent</option></select>
+            </div>
+            <div class="form-actions">
+              <button class="button button-primary" type="submit">Publish alert</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </details>
   </main>
 
     <footer class="site-footer">

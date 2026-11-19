@@ -78,8 +78,24 @@ $("#carbon-form")?.addEventListener("submit", (e) => {
     ? Math.round(((total - FACTORS.nigeriaAverageMonthlyKg) / FACTORS.nigeriaAverageMonthlyKg) * 100)
     : 0;
   const max = Math.max(...items.map(([, kg]) => kg), 1);
+  const at = Date.now();
+  const carbonRecord = {
+    id: `carbon-${at}`,
+    at,
+    total,
+    trees,
+    vsAvg,
+    items: items.map(([label, kg]) => ({ label, kg })),
+  };
 
-  store.set("carbon-last", { total, at: Date.now() });
+  store.set("carbon-last", carbonRecord);
+  const history = store.get("carbon-history", []);
+  if (!history.length) {
+    const last = store.get("carbon-last");
+    if (last) history.push(last);
+  }
+  history.unshift(carbonRecord);
+  store.set("carbon-history", history.slice(0, 1000));
 
   $("#carbon-result").innerHTML = `
     <div class="card" style="padding:26px">
@@ -104,7 +120,30 @@ $("#carbon-form")?.addEventListener("submit", (e) => {
       </ul>
     </div>`;
   $("#carbon-result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  renderCarbonHistory();
 });
+
+function renderCarbonHistory() {
+  const result = $("#carbon-result");
+  if (!result) return;
+  let historyWrap = $("#carbon-history");
+  if (!historyWrap) {
+    historyWrap = document.createElement("div");
+    historyWrap.id = "carbon-history";
+    result.insertAdjacentElement("afterend", historyWrap);
+  }
+  const history = store.get("carbon-history", []);
+  historyWrap.innerHTML = history.length
+    ? `<div class="card" style="padding:18px;margin-top:14px">
+        <h3 style="margin-top:0">Your previous carbon estimates</h3>
+        <div class="grid" style="gap:8px">${history.slice(0, 20).map((entry) => `
+          <div style="display:flex;justify-content:space-between;gap:12px">
+            <span>${new Date(entry.at).toLocaleDateString("en-NG")}</span>
+            <strong>${Number(entry.total).toFixed(1)} kg CO₂e</strong>
+          </div>`).join("")}</div>
+      </div>`
+    : "";
+}
 
 function suggestions(items, total) {
   const sorted = [...items].sort((a, b) => b[1] - a[1]);
@@ -134,18 +173,26 @@ const QUIZ = [
 
 let qIndex = 0;
 let qScore = 0;
+let quizRunSaved = false;
 
 function renderQuiz() {
   const wrap = $("#quiz");
   if (!wrap) return;
   if (qIndex >= QUIZ.length) {
+    if (!quizRunSaved) {
+      const history = store.get("quiz-history", []);
+      history.unshift({ id: `quiz-${Date.now()}`, at: Date.now(), score: qScore, total: QUIZ.length });
+      store.set("quiz-history", history.slice(0, 1000));
+      quizRunSaved = true;
+      renderQuizHistory();
+    }
     wrap.innerHTML = `<div class="card" style="padding:26px;text-align:center">
       <div class="eyebrow" style="justify-content:center">Result</div>
       <p class="stat-value">${qScore}/${QUIZ.length}</p>
       <p class="muted">${qScore === QUIZ.length ? "Perfect — you are an EcoInfo champion." : "Good effort. Review the tips above and try again."}</p>
       <button class="btn btn-gold" id="quiz-restart">Play again</button>
     </div>`;
-    $("#quiz-restart").addEventListener("click", () => { qIndex = 0; qScore = 0; renderQuiz(); });
+    $("#quiz-restart").addEventListener("click", () => { qIndex = 0; qScore = 0; quizRunSaved = false; renderQuiz(); });
     return;
   }
   const item = QUIZ[qIndex];
@@ -167,4 +214,33 @@ function renderQuiz() {
     }),
   );
 }
+
+function renderQuizHistory() {
+  const quiz = $("#quiz");
+  if (!quiz) return;
+  let historyWrap = $("#quiz-history");
+  if (!historyWrap) {
+    historyWrap = document.createElement("div");
+    historyWrap.id = "quiz-history";
+    quiz.insertAdjacentElement("afterend", historyWrap);
+  }
+  const history = store.get("quiz-history", []);
+  historyWrap.innerHTML = history.length
+    ? `<div class="card" style="padding:18px;margin-top:14px">
+        <h3 style="margin-top:0">Your quiz history</h3>
+        <div class="grid" style="gap:8px">${history.slice(0, 20).map((attempt) => `
+          <div style="display:flex;justify-content:space-between;gap:12px">
+            <span>${new Date(attempt.at).toLocaleDateString("en-NG")}</span>
+            <strong>${Number(attempt.score)}/${Number(attempt.total)}</strong>
+          </div>`).join("")}</div>
+      </div>`
+    : "";
+}
+
 renderQuiz();
+renderCarbonHistory();
+renderQuizHistory();
+window.addEventListener("yola-account-data-restored", () => {
+  renderCarbonHistory();
+  renderQuizHistory();
+});

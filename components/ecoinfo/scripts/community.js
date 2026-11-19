@@ -147,3 +147,8 @@ renderEvents();
 renderLeaderboard();
 renderPledges();
 renderPoints();
+window.addEventListener("yola-account-data-restored", () => {
+  renderEvents();
+  renderPledges();
+  renderPoints();
+});

@@ -1,4 +1,26 @@
 {
-  "reports": [],
+  "reports": [
+    {
+      "id": 1794932546164,
+      "code": "YEC-2026-W4VYA",
+      "wasteType": "Household mixed",
+      "severity": "medium",
+      "landmark": "lamido palace",
+      "ward": "Yola Town",
+      "description": "domestic wastehh",
+      "reporterName": "",
+      "reporterPhone": "",
+      "anonymous": true,
+      "lat": 9.207652,
+      "lon": 12.485615,
+      "occurredAt": "2026-11-17T17:20",
+      "createdAt": "2026-11-17T16:21:45.297Z",
+      "resolvedAt": null,
+      "status": "submitted",
+      "assignee": "",
+      "officerNote": "",
+      "photos": []
+    }
+  ],
   "alerts": []
 }

@@ -136,6 +136,16 @@ window.SettingsPage = {
   }
 };
 
+function saveAccountPreference(key, value) {
+  if (typeof window.saveYolaAccountPreference === 'function') {
+    window.saveYolaAccountPreference(key, value);
+    return;
+  }
+  import('/components/ecoinfo/scripts/accountDataStore.js')
+    .then(() => window.saveYolaAccountPreference?.(key, value))
+    .catch(error => console.error('Could not save account preference:', error));
+}
+
 function bindFooterSettingsControls() {
   const langSelect = document.getElementById('language-select');
   if (langSelect && !langSelect.dataset.settingsBound) {
@@ -145,6 +155,7 @@ function bindFooterSettingsControls() {
       const value = this.value;
       if (window.setAppLanguage) window.setAppLanguage(value);
       localStorage.setItem('appLanguage', value);
+      saveAccountPreference('app_language', value);
       if (window.__settingsUserLoggedIn) saveSettingToServer('language', value);
       setTimeout(() => {
         if (window.i18n && window.i18n.applyTranslations) {
@@ -164,6 +175,7 @@ function bindFooterSettingsControls() {
     const applySelectedTheme = (value) => {
       localStorage.setItem('theme', value);
       localStorage.setItem('yola-theme', value);
+      saveAccountPreference('app_theme', value);
       if (window.setTheme) {
         window.setTheme(value);
       } else if (window.applyDarkMode) {
@@ -299,6 +311,7 @@ function setupServerSettingsListeners() {
   if (emailNotif) {
     emailNotif.addEventListener('change', function() {
       saveSettingToServer('emailNotifications', this.checked);
+      saveAccountPreference('app_email_notifications', this.checked ? 'enabled' : 'disabled');
     });
   }
   
@@ -307,6 +320,7 @@ function setupServerSettingsListeners() {
   if (pushNotif) {
     pushNotif.addEventListener('change', async function() {
       saveSettingToServer('pushNotifications', this.checked);
+      saveAccountPreference('app_push_notifications', this.checked ? 'enabled' : 'disabled');
       if (this.checked) {
         // Request permission when enabled
         if (window.NotificationManager) {
@@ -323,6 +337,7 @@ function setupLocalSettingsListeners() {
   if (emailNotif) {
     emailNotif.addEventListener('change', function() {
       localStorage.setItem('notification-email', this.checked ? 'enabled' : 'disabled');
+      saveAccountPreference('app_email_notifications', this.checked ? 'enabled' : 'disabled');
     });
   }
   
@@ -330,6 +345,7 @@ function setupLocalSettingsListeners() {
   if (pushNotif) {
     pushNotif.addEventListener('change', async function() {
       localStorage.setItem('notification-push', this.checked ? 'enabled' : 'disabled');
+      saveAccountPreference('app_push_notifications', this.checked ? 'enabled' : 'disabled');
       if (this.checked) {
         // Request permission when enabled
         if (window.NotificationManager) {

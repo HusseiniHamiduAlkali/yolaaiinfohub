@@ -111,13 +111,55 @@ window.renderSection = function() {
     return `<img${className ? ` class="${className}"` : ''} src="${escapeHtml(url)}" alt="${escapeHtml(image.alt || record.title || '')}" loading="lazy" />`;
   }
 
-  function recordLink(record, fallbackLabel) {
+  function recordLink(record, fallbackLabel, category) {
     const link = Array.isArray(record.links) ? record.links[0] : null;
     const suppliedUrl = safeContentUrl(link && link.url);
-    const detailUrl = '/components/communityinfo/community-content-details.html?slug=' + encodeURIComponent(record.slug || '');
-    const href = suppliedUrl && suppliedUrl !== '#' ? suppliedUrl : detailUrl;
+    const detailPages = {
+      'community-announcements': 'community-announcement-details.html',
+      'top-stories': 'news-bulletin-details.html',
+      'community-organisations': 'community-organizations.html',
+      'activities-programs': 'community-programs.html',
+      'radio-tv-stations': 'radio-tv-stations.html',
+      events: 'events-in-yola.html',
+      'sustainable-initiatives': 'sustainable-initiatives.html'
+    };
+    const detailPage = detailPages[category];
+    const detailUrl = detailPage
+      ? '/components/communityinfo/details/' + detailPage + '?id=' + encodeURIComponent(record.slug || '')
+      : '/components/communityinfo/community-content-details.html?slug=' + encodeURIComponent(record.slug || '');
+    const href = detailPage || !suppliedUrl || suppliedUrl === '#' ? detailUrl : suppliedUrl;
     const label = link && link.label ? link.label : fallbackLabel;
     return { href: escapeHtml(href), label: escapeHtml(label) };
+  }
+
+  function recordDetailsSummary(record, category) {
+    const groups = {
+      'community-announcements': ['announcement', ['priority', 'issuingDepartment', 'affectedAreas']],
+      'top-stories': ['news', ['section', 'kicker']],
+      'community-organisations': ['organization', ['type', 'acronym', 'foundedYear']],
+      'activities-programs': ['program', ['type', 'schedule', 'venue']],
+      'health-services': ['health', ['providerType', 'hours']],
+      'radio-tv-stations': ['station', ['stationType', 'tagline', 'frequencies']],
+      events: ['event', ['type', 'venue']],
+      'sustainable-initiatives': ['initiative', ['type', 'lead', 'progress']]
+    };
+    const [group, fields] = groups[category] || [];
+    const details = group && record.details && record.details[group];
+    if (!details) return '';
+
+    const values = fields.map((field) => {
+      const value = details[field];
+      if (value === undefined || value === null || value === '') return '';
+      if (field === 'frequencies' && Array.isArray(value)) {
+        return value.map(item => [item.band, item.value].filter(Boolean).join(' ')).filter(Boolean).join(', ');
+      }
+      if (Array.isArray(value)) return value.filter(Boolean).join(', ');
+      if (field === 'progress' && Number.isFinite(Number(value))) return Number(value) + '% complete';
+      if (field === 'foundedYear') return 'Since ' + value;
+      return String(value);
+    }).filter(Boolean);
+
+    return values.length ? `<p class="community-record-meta">${escapeHtml(values.join(' · '))}</p>` : '';
   }
 
   function renderCommunityRecord(record, category) {
@@ -127,11 +169,12 @@ window.renderSection = function() {
     const linkLabel = category === 'community-announcements'
       ? 'More info →'
       : category === 'top-stories' ? 'Full report →' : 'Learn more →';
-    const link = recordLink(record, linkLabel);
+    const link = recordLink(record, linkLabel, category);
     const paragraph = excerpt ? `<p>${excerpt}</p>` : '';
+    const detailSummary = recordDetailsSummary(record, category);
 
     if (category === 'community-announcements') {
-      return `<div class="news-card card-interactive anc">${imageMarkup}<a class="learn-btn" href="${link.href}">${link.label}</a></div>`;
+      return `<div class="news-card card-interactive anc">${imageMarkup}${detailSummary}<a class="learn-btn" href="${link.href}">${link.label}</a></div>`;
     }
 
     if (category === 'top-stories') {
@@ -141,6 +184,7 @@ window.renderSection = function() {
           <div class="content">
             <h3>${title}</h3>
             ${paragraph}
+            ${detailSummary}
             <a class="learn-btn" href="${link.href}">${link.label}</a>
           </div>
         </div>
@@ -154,6 +198,7 @@ window.renderSection = function() {
           <div class="card-body">
             <h3>${title}</h3>
             ${paragraph}
+            ${detailSummary}
             <a href="${link.href}">${link.label}</a>
           </div>
         </div>
@@ -167,6 +212,7 @@ window.renderSection = function() {
           <div class="content">
             <h3>${title}</h3>
             ${paragraph}
+            ${detailSummary}
             <a class="learn-btn" href="${link.href}">${link.label}</a>
           </div>
         </article>
@@ -180,6 +226,7 @@ window.renderSection = function() {
         <div class="card-body">
           <h3>${title}</h3>
           ${paragraph}
+          ${detailSummary}
           <a href="${link.href}">${link.label}</a>
         </div>
       </${element}>

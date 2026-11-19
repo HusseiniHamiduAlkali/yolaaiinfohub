@@ -18,9 +18,20 @@ const communityTemplate = fs.readFileSync(path.join(__dirname, '../templates/com
 const globalStyles = fs.readFileSync(path.join(__dirname, '../styles/global.css'), 'utf8');
 const serverSource = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
 const communityCategoriesSource = fs.readFileSync(path.join(__dirname, '../server/communityCategories.js'), 'utf8');
+const communityDetailsDirectory = path.join(__dirname, '../components/communityinfo/details');
 const adminHtml = fs.readFileSync(path.join(__dirname, '../components/admin/admin-community.html'), 'utf8');
 const adminSource = fs.readFileSync(path.join(__dirname, '../components/admin/admin-community.js'), 'utf8');
-const { extractCommunityInlineRecords } = require('../scripts/communityInlineRecords');
+const {
+  extractCommunityInlineRecords,
+  extractCommunityDetailRecords
+} = require('../scripts/communityInlineRecords');
+const {
+  COMMUNITY_DETAIL_ARRAY_FIELDS,
+  COMMUNITY_DETAIL_FIELDS,
+  COMMUNITY_DETAIL_GROUPS,
+  normalizeCommunityDetails
+} = require('../server/communityDetailFields');
+const CommunityContent = require('../server/communityContentModel');
 
 const communityCategories = [
   'community-announcements',
@@ -157,6 +168,11 @@ async function renderDatabaseCommunityCards() {
       title: 'Test <Community> Card',
       excerpt: 'A sample community card.',
       image: { url: 'Data/Images/example.jpg', alt: 'Sample image' },
+      details: {
+        organization: { type: 'Youth Development NGO', acronym: 'AYV', foundedYear: 2014 },
+        station: { stationType: 'State Radio & TV', frequencies: [{ band: 'FM', value: '95.5' }] },
+        initiative: { type: 'Clean Energy', lead: 'YEDC', progress: 88 }
+      },
       links: [{ label: 'Read more →', url: 'javascript:alert(1)' }]
     };
     return { ok: true, json: async () => ({ items: [item] }) };
@@ -649,8 +665,93 @@ test('database records use the original card layout for each of the eight catego
   assert.match(htmlFor('radio-tv-stations'), /class="section4 card-floating"/);
   assert.match(htmlFor('events'), /<div class="section4">/);
   assert.match(htmlFor('sustainable-initiatives'), /<div class="section4">/);
+  assert.match(htmlFor('community-announcements'), /href="\/components\/communityinfo\/details\/community-announcement-details\.html\?id=test-community-announcements"/);
+  assert.match(htmlFor('top-stories'), /href="\/components\/communityinfo\/details\/news-bulletin-details\.html\?id=test-top-stories"/);
+  assert.match(htmlFor('community-organisations'), /href="\/components\/communityinfo\/details\/community-organizations\.html\?id=test-community-organisations"/);
+  assert.match(htmlFor('activities-programs'), /href="\/components\/communityinfo\/details\/community-programs\.html\?id=test-activities-programs"/);
+  assert.match(htmlFor('radio-tv-stations'), /href="\/components\/communityinfo\/details\/radio-tv-stations\.html\?id=test-radio-tv-stations"/);
+  assert.match(htmlFor('events'), /href="\/components\/communityinfo\/details\/events-in-yola\.html\?id=test-events"/);
+  assert.match(htmlFor('sustainable-initiatives'), /href="\/components\/communityinfo\/details\/sustainable-initiatives\.html\?id=test-sustainable-initiatives"/);
+  assert.match(htmlFor('health-services'), /href="\/components\/communityinfo\/community-content-details\.html\?slug=test-health-services"/);
+  assert.match(htmlFor('community-organisations'), /Youth Development NGO · AYV · Since 2014/);
+  assert.match(htmlFor('radio-tv-stations'), /State Radio &amp; TV · FM 95\.5/);
+  assert.match(htmlFor('sustainable-initiatives'), /Clean Energy · YEDC · 88% complete/);
   assert.doesNotMatch(htmlFor('top-stories'), /href="javascript:/);
   assert.ok(Array.from(rendered.values()).every(({ section }) => section.dataset.databaseLoaded === 'true'));
+});
+
+test('community detail pages resolve from CommunityInfo and load category records from the database', () => {
+  const detailPages = {
+    'community-announcement-details.html': 'community-announcements',
+    'news-bulletin-details.html': 'top-stories',
+    'community-organizations.html': 'community-organisations',
+    'community-programs.html': 'activities-programs',
+    'radio-tv-stations.html': 'radio-tv-stations',
+    'events-in-yola.html': 'events',
+    'sustainable-initiatives.html': 'sustainable-initiatives'
+  };
+
+  for (const [file, category] of Object.entries(detailPages)) {
+    const html = fs.readFileSync(path.join(communityDetailsDirectory, file), 'utf8');
+    assert.match(html, new RegExp("loadCommunityRecordsFromDatabase\\('" + category + "'"));
+    assert.match(html, /\/api\/content\/community\?category=/);
+    assert.match(html, /item\.details/);
+    assert.match(html, /const RECORDS=\{\};/);
+    assert.doesNotMatch(html, /components\/naviinfo\/details\/community-detail/);
+  }
+
+  const detailRecords = extractCommunityDetailRecords();
+  assert.equal(detailRecords.length, 21);
+  assert.ok(detailRecords.every(record => record.status === 'draft' && !record.published));
+  detailRecords.forEach(record => {
+    const group = COMMUNITY_DETAIL_GROUPS[record.category];
+    assert.ok(record.details[group]);
+    assert.doesNotThrow(() => normalizeCommunityDetails(record.category, record.details));
+    assert.equal(new CommunityContent(record).validateSync(), undefined, record.slug + ' should cast to the database schema');
+  });
+  assert.equal(detailRecords.find(record => record.slug === 'jimeta-flyover').details.news.takeaways.length, 3);
+  assert.equal(detailRecords.find(record => record.slug === 'gotel-radio-tv').details.station.contactLines.length, 3);
+  assert.match(adminHtml, /id="category-details"/);
+  assert.match(adminSource, /details,/);
+  assert.match(adminSource, /item\.details/);
+});
+
+test('category-specific community fields are modeled, validated, and serialized by their matching detail group', () => {
+  for (const [category, group] of Object.entries(COMMUNITY_DETAIL_GROUPS)) {
+    const schema = CommunityContent.schema.path('details').schema.path(group).schema;
+    const schemaFields = Object.keys(schema.paths).filter(field => field !== '_id');
+    assert.deepEqual(schemaFields.sort(), [...COMMUNITY_DETAIL_FIELDS[group]].sort());
+    assert.ok(adminSource.includes(group + ': {'), 'admin editor should expose the ' + group + ' field group');
+    for (const field of COMMUNITY_DETAIL_FIELDS[group]) {
+      assert.ok(adminSource.includes(field + ':'), 'admin editor should expose the ' + field + ' database field');
+    }
+    assert.deepEqual(
+      normalizeCommunityDetails(category, { [group]: { [COMMUNITY_DETAIL_FIELDS[group][0]]: 'value' } }),
+      { [group]: { [COMMUNITY_DETAIL_FIELDS[group][0]]: 'value' } }
+    );
+    assert.throws(
+      () => normalizeCommunityDetails(category, { [group]: { unknownField: 'value' } }),
+      /Unknown .* detail field/
+    );
+    const objectArrayField = Object.entries(COMMUNITY_DETAIL_ARRAY_FIELDS[group])
+      .find(([, fields]) => Array.isArray(fields));
+    if (objectArrayField) {
+      const [field, fields] = objectArrayField;
+      assert.throws(
+        () => normalizeCommunityDetails(category, { [group]: { [field]: [{ unknownNestedField: 'value' }] } }),
+        /Unknown .* field/
+      );
+      assert.equal(
+        normalizeCommunityDetails(category, { [group]: { [field]: [Object.fromEntries(fields.map(key => [key, 'value']))] } })[group][field].length,
+        1
+      );
+    }
+    const wrongGroup = group === 'organization' ? 'program' : 'organization';
+    assert.throws(
+      () => normalizeCommunityDetails(category, { [wrongGroup]: {} }),
+      /must use the/
+    );
+  }
 });
 
 test('new community records default to published without changing the existing-record status control', () => {

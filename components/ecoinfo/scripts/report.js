@@ -6,6 +6,11 @@ import { syncQueuedReports } from "./report-sync.js";
 
 autoInit();
 
+const reportForm = $("#report-form");
+const reportRoot = reportForm?.closest('[data-category="Report"]') || document;
+const $report = (selector) => $(selector, reportRoot);
+const $$report = (selector) => $$(selector, reportRoot);
+
 const YOLA = { lat: 9.2035, lon: 12.4954 };
 let photos = [];
 let marker = null;
@@ -15,6 +20,14 @@ let coords = null;
 /* ---------------- map ---------------- */
 
 function initMap() {
+  if (!reportForm) return;
+  const mapContainer = $report("#map");
+  if (!mapContainer) return;
+  if (!window.YolaGoogleMaps || typeof window.YolaGoogleMaps.load !== "function") {
+    mapContainer.innerHTML = '<div style="padding:20px" class="muted small">Map unavailable. You can still submit a report without a pin.</div>';
+    return;
+  }
+
   window.YolaGoogleMaps.load().then(() => {
     map = new google.maps.Map(document.getElementById("map"), {
       center: { lat: YOLA.lat, lng: YOLA.lon },
@@ -25,15 +38,15 @@ function initMap() {
     });
     map.addListener("click", (event) => setCoords(event.latLng.lat(), event.latLng.lng()));
   }).catch((error) => {
-    $("#map").innerHTML = `<div style="padding:20px" class="muted small">${error.message || "Google Maps is unavailable."}</div>`;
+    mapContainer.innerHTML = `<div style="padding:20px" class="muted small">${error.message || "Google Maps is unavailable."} You can still submit a report without a pin.</div>`;
   });
 }
 
 function setCoords(lat, lon) {
   coords = { lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)) };
-  $("#lat").value = coords.lat;
-  $("#lon").value = coords.lon;
-  $("#coord-readout").textContent = `${coords.lat}, ${coords.lon}`;
+  $report("#lat").value = coords.lat;
+  $report("#lon").value = coords.lon;
+  $report("#coord-readout").textContent = `${coords.lat}, ${coords.lon}`;
   if (map) {
     if (marker) marker.setPosition({ lat, lng: lon });
     else marker = new google.maps.Marker({ map, position: { lat, lng: lon }, draggable: true });
@@ -45,23 +58,23 @@ function setCoords(lat, lon) {
   }
 }
 
-$("#locate")?.addEventListener("click", () => {
+$report("#locate")?.addEventListener("click", () => {
   if (!navigator.geolocation) return toast("Geolocation is not supported on this device.", "err");
-  $("#locate").disabled = true;
-  $("#locate").textContent = "Locating…";
+  $report("#locate").disabled = true;
+  $report("#locate").textContent = "Locating…";
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       setCoords(pos.coords.latitude, pos.coords.longitude);
       if (map) map.setCenter({ lat: pos.coords.latitude, lng: pos.coords.longitude });
       if (map) map.setZoom(16);
       toast("Location captured.");
-      $("#locate").disabled = false;
-      $("#locate").textContent = "Use my location";
+      $report("#locate").disabled = false;
+      $report("#locate").textContent = "Use my location";
     },
     (err) => {
       toast(`Could not get location: ${err.message}`, "err");
-      $("#locate").disabled = false;
-      $("#locate").textContent = "Use my location";
+      $report("#locate").disabled = false;
+      $report("#locate").textContent = "Use my location";
     },
     { enableHighAccuracy: true, timeout: 12000 },
   );
@@ -71,8 +84,8 @@ initMap();
 
 /* ---------------- photos ---------------- */
 
-const dz = $("#dropzone");
-const fileInput = $("#evidence");
+const dz = $report("#dropzone");
+const fileInput = $report("#evidence");
 dz?.addEventListener("click", () => fileInput.click());
 dz?.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
 dz?.addEventListener("dragleave", () => dz.classList.remove("dragover"));
@@ -90,10 +103,10 @@ async function addFiles(list) {
 }
 
 function renderThumbs() {
-  $("#thumbs").innerHTML = photos
+  $report("#thumbs").innerHTML = photos
     .map((p, i) => `<div class="thumb"><img src="${p.dataUrl}" alt="${escapeHtml(p.name)}"><button type="button" data-i="${i}" aria-label="Remove">×</button></div>`)
     .join("");
-  $$("#thumbs button").forEach((b) =>
+  $$report("#thumbs button").forEach((b) =>
     b.addEventListener("click", () => { photos.splice(Number(b.dataset.i), 1); renderThumbs(); }),
   );
 }
@@ -101,8 +114,8 @@ function renderThumbs() {
 /* ---------------- validation + submit ---------------- */
 
 function setError(id, message) {
-  const node = $(`#err-${id}`);
-  const input = $(`#${id}`);
+  const node = $report(`#err-${id}`);
+  const input = $report(`#${id}`);
   if (node) node.textContent = message || "";
   if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
   return !message;
@@ -113,20 +126,20 @@ function makeCode() {
   return `YEC-${new Date().getFullYear()}-${rnd}`;
 }
 
-$("#report-form")?.addEventListener("submit", async (e) => {
+reportForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const payload = {
-    wasteType: $("#wasteType").value,
-    severity: ($$('input[name="severity"]:checked')[0] || {}).value || "medium",
-    landmark: $("#landmark").value.trim(),
-    ward: $("#ward").value,
-    description: $("#description").value.trim(),
-    reporterName: $("#name").value.trim(),
-    reporterPhone: $("#phone").value.trim(),
-    anonymous: $("#anonymous").checked,
+    wasteType: $report("#wasteType").value,
+    severity: ($$report('input[name="severity"]:checked')[0] || {}).value || "medium",
+    landmark: $report("#landmark").value.trim(),
+    ward: $report("#ward").value,
+    description: $report("#description").value.trim(),
+    reporterName: $report("#name").value.trim(),
+    reporterPhone: $report("#phone").value.trim(),
+    anonymous: $report("#anonymous").checked,
     lat: coords?.lat ?? null,
     lon: coords?.lon ?? null,
-    occurredAt: $("#occurred").value || new Date().toISOString().slice(0, 16),
+    occurredAt: $report("#occurred").value || new Date().toISOString().slice(0, 16),
   };
   const code = makeCode();
 
@@ -135,10 +148,10 @@ $("#report-form")?.addEventListener("submit", async (e) => {
   ok = setError("landmark", payload.landmark.length >= 4 ? "" : "Give a landmark so the crew can find it.") && ok;
   ok = setError("description", payload.description.length >= 15 ? "" : "Describe the dump in at least 15 characters.") && ok;
   ok = setError("phone", !payload.reporterPhone || /^[0-9+\s-]{7,15}$/.test(payload.reporterPhone) ? "" : "Enter a valid phone number.") && ok;
-  if (!$("#consent").checked) { toast("Please confirm the report is accurate.", "err"); ok = false; }
+  if (!$report("#consent").checked) { toast("Please confirm the report is accurate.", "err"); ok = false; }
   if (!ok) { toast("Please fix the highlighted fields.", "err"); return; }
 
-  const btn = $("#submit-btn");
+  const btn = $report("#submit-btn");
   btn.disabled = true;
   btn.textContent = "Submitting…";
 
@@ -165,8 +178,13 @@ $("#report-form")?.addEventListener("submit", async (e) => {
   }
 
   const mine = store.get("my-reports", []);
-  mine.unshift({ code: saved.code, createdAt: saved.createdAt || new Date().toISOString(), wasteType: payload.wasteType, landmark: payload.landmark, status: saved.status || "submitted" });
-  store.set("my-reports", mine.slice(0, 25));
+  mine.unshift({
+    ...payload,
+    code: saved.code,
+    createdAt: saved.createdAt || new Date().toISOString(),
+    status: saved.status || "submitted",
+  });
+  store.set("my-reports", mine);
 
   renderSuccess(saved, payload);
   renderMine();
@@ -192,9 +210,9 @@ window.addEventListener("online", syncPendingReports);
 syncPendingReports();
 
 function renderSuccess(saved, payload) {
-  $("#form-card").classList.add("hidden");
-  $("#success").classList.remove("hidden");
-  $("#success").innerHTML = `
+  $report("#form-card").classList.add("hidden");
+  $report("#success").classList.remove("hidden");
+  $report("#success").innerHTML = `
     <div class="card" style="padding:30px">
       <div class="icon-badge" style="font-size:1.4rem"><i class="fas fa-circle-check" aria-hidden="true"></i></div>
       <h2 style="margin:.4rem 0">Report received — thank you</h2>
@@ -214,23 +232,23 @@ function renderSuccess(saved, payload) {
       ${saved.offline ? '<p class="help">Stored offline on this device. Reconnect and reopen this page to sync.</p>' : ""}
       <p class="help">Summary: ${escapeHtml(payload.wasteType)} · ${escapeHtml(payload.severity)} severity · ${escapeHtml(payload.landmark)}</p>
     </div>`;
-  $("#another").addEventListener("click", () => {
+  $report("#another").addEventListener("click", () => {
     photos = [];
     coords = null;
     renderThumbs();
-    $("#report-form").reset();
-    $("#coord-readout").textContent = "not set";
-    $("#success").classList.add("hidden");
-    $("#form-card").classList.remove("hidden");
-    window.scrollTo({ top: $("#form-card").offsetTop - 80, behavior: "smooth" });
+    reportForm.reset();
+    $report("#coord-readout").textContent = "not set";
+    $report("#success").classList.add("hidden");
+    $report("#form-card").classList.remove("hidden");
+    window.scrollTo({ top: $report("#form-card").offsetTop - 80, behavior: "smooth" });
   });
 }
 
 /* ---------------- my reports + tracking ---------------- */
 
 function renderMine() {
-  const mine = store.get("my-reports", []);
-  const wrap = $("#my-reports");
+  const mine = store.get("my-reports", []).slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const wrap = $report("#my-reports");
   if (!wrap) return;
   wrap.innerHTML = mine.length
     ? mine
@@ -244,24 +262,25 @@ function renderMine() {
           </div>`,
         )
         .join("")
-    : '<p class="muted small">Reports you submit on this device will be listed here.</p>';
-  $$("#my-reports button").forEach((b) =>
+    : '<p class="muted small">Reports submitted while signed in are saved to your account.</p>';
+  $$report("#my-reports button").forEach((b) =>
     b.addEventListener("click", () => {
-      $("#track-code").value = b.dataset.code;
+      $report("#track-code").value = b.dataset.code;
       track(b.dataset.code);
     }),
   );
 }
 renderMine();
+window.addEventListener("yola-account-data-restored", renderMine);
 
-$("#track-form")?.addEventListener("submit", (e) => {
+$report("#track-form")?.addEventListener("submit", (e) => {
   e.preventDefault();
-  track($("#track-code").value.trim().toUpperCase());
+  track($report("#track-code").value.trim().toUpperCase());
 });
 
 async function track(code) {
   if (!code) return;
-  const out = $("#track-result");
+  const out = $report("#track-result");
   out.innerHTML = '<div class="skeleton" style="height:60px"></div>';
   try {
     const r = await api.trackReport(code);

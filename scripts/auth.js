@@ -100,6 +100,10 @@ window.updateAuthUI = function(user) {
   } else {
     localStorage.removeItem('currentUser');
   }
+  window.dispatchEvent(new CustomEvent('yola-auth-state-changed', { detail: { user: user || null } }));
+  import('/components/ecoinfo/scripts/accountDataStore.js')
+    .then(({ hydrateAccountData }) => hydrateAccountData())
+    .catch(error => console.error('Could not restore account data:', error));
   
   const authButtons = document.getElementById('auth-buttons');
   const userInfo = document.getElementById('user-info');

@@ -4,6 +4,14 @@ const STORAGE_KEY_BASE = 'yola-threads-v1';
 const ACTIVE_KEY_BASE = 'yola-active-thread';
 const THEME_KEY = 'yola-theme';
 const DEFAULT_MODEL = 'google/gemini-3.6-flash';
+let accountDataStorePromise;
+
+function getAccountDataStore() {
+  if (!accountDataStorePromise) {
+    accountDataStorePromise = import('/components/ecoinfo/scripts/accountDataStore.js');
+  }
+  return accountDataStorePromise;
+}
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -75,6 +83,9 @@ function loadThreads() {
 function saveThreads() {
   const key = getUserStorageKey(STORAGE_KEY_BASE);
   localStorage.setItem(key, JSON.stringify(state.threads));
+  getAccountDataStore()
+    .then(({ saveAccountData }) => saveAccountData('ai_chat_threads', state.threads))
+    .catch((error) => console.error('Could not save AI chat history to the account:', error));
 }
 
 function loadActiveId() {
@@ -90,6 +101,9 @@ function saveActiveId(id) {
   if (!id) return;
   const key = getUserStorageKey(ACTIVE_KEY_BASE);
   localStorage.setItem(key, id);
+  getAccountDataStore()
+    .then(({ saveAccountData }) => saveAccountData('ai_active_thread', id))
+    .catch((error) => console.error('Could not save active AI chat to the account:', error));
 }
 
 const state = {
@@ -139,7 +153,7 @@ function activeThread() {
   return state.threads.find((t) => t.id === state.activeId);
 }
 
-function boot() {
+async function boot() {
   if (!document.querySelector('#composer')) {
     if (!window.__chatBootTimer) {
       window.__chatBootTimer = window.setTimeout(() => {
@@ -152,6 +166,13 @@ function boot() {
 
   if (window.__chatBooted) return;
   window.__chatBooted = true;
+
+  try {
+    const accountDataStore = await getAccountDataStore();
+    await accountDataStore.hydrateAccountData();
+  } catch (error) {
+    console.error('Could not restore AI chat history from the account:', error);
+  }
 
   const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
   document.documentElement.setAttribute('data-theme', savedTheme);
@@ -1333,3 +1354,6 @@ if (document.readyState === 'loading') {
   boot();
 }
 window.addEventListener('load', boot);
+window.addEventListener('yola-account-data-sync-error', (event) => {
+  showToast(`Could not save your history to your account: ${event.detail?.message || 'Please try again when online.'}`);
+});

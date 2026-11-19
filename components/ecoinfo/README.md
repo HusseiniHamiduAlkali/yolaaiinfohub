@@ -45,6 +45,27 @@ community alerts, and admin triage use the same origin. Reports and alerts persi
 `content-admin` session. Open the console from the main administrator dashboard or at
 `/components/admin/admin-eco.html`.
 
+The main app serves EcoInfo reference data on its default API port (`4000`), using the
+JSON files in `data/` for public reads and persistent admin edits.
+AI classification is also handled by the main API at `POST /api/classify`; configure
+`GEMINI_API_KEY` (or `AI_API_KEY`) on that server to enable photo and text classification.
+It uses the same Gemini 3.6 Flash model as normal chat by default, retries temporary
+provider overloads, and falls back to Gemini 3.5 Flash if needed. Set
+`GEMINI_CLASSIFY_MODEL` or `GEMINI_CLASSIFY_FALLBACK_MODEL` to override either model.
+
+When signed in, EcoInfo reports, classification results, waste logs, carbon estimates,
+quiz scores, selected collection area, community pledges/events, app preferences and
+the main AI chat threads are synchronized to that user's account in MongoDB. Existing
+local history is migrated only when the signed-in username matches the locally cached
+account. Unsynchronized/offline data stays on the device until the backend is reachable;
+account records are limited to 6 MB per data category.
+
+The collection schedule includes the requested Yola North and Yola South areas, plus
+an “other locations” entry for each LGA. Areas without a verified collection timetable
+are marked as pending confirmation; their pickup days, collection windows, and crews
+must be confirmed with ADSEPA or the local ward office before they are published as
+scheduled services.
+
 Queued reports are retried when the user revisits the report page, reconnects, or
 selects **Check offline queue** on the EcoInfo dashboard. The tracking code remains
 stable across retries.

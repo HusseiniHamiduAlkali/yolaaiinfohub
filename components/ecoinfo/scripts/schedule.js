@@ -26,7 +26,7 @@ function nextDate(dayName) {
 function renderZones() {
   $("#zone").innerHTML =
     '<option value="">Choose your area…</option>' +
-    schedule.zones.map((z) => `<option value="${z.id}" ${z.id === zoneId ? "selected" : ""}>${escapeHtml(z.name)} — ${escapeHtml(z.lga)}</option>`).join("");
+    schedule.zones.map((z) => `<option value="${z.id}" ${z.id === zoneId ? "selected" : ""}>${escapeHtml(z.name)}${z.localities?.length ? ` (${escapeHtml(z.localities.join(", "))})` : ""} — ${escapeHtml(z.lga)}</option>`).join("");
 }
 
 function renderZone() {
@@ -41,6 +41,7 @@ function renderZone() {
     ["Recyclables", z.recyclables, "♻️"],
     ["Organic / compost", z.organic, "🌱"],
   ];
+  const hasPickupDays = streams.some(([, days]) => days.length > 0);
   const upcoming = streams
     .flatMap(([label, days, icon]) => days.map((d) => ({ label, icon, date: nextDate(d), day: d })))
     .sort((a, b) => a.date - b.date);
@@ -49,20 +50,22 @@ function renderZone() {
     <div class="card" style="padding:24px">
       <div class="eyebrow">${escapeHtml(z.lga)}</div>
       <h2 style="margin:.2rem 0">${escapeHtml(z.name)}</h2>
+      ${z.localities?.length ? `<p class="small muted">Includes: ${escapeHtml(z.localities.join(", "))}</p>` : ""}
       <p class="small muted">Collection window ${escapeHtml(z.window)} · ${escapeHtml(z.crew)}</p>
+      ${hasPickupDays ? "" : '<p class="status" role="status">Collection days for this area are pending confirmation. Check with ADSEPA or your local ward office before relying on a pickup date.</p>'}
       <div class="grid grid-3" style="margin-top:16px">
         ${streams
           .map(
             ([label, days, icon]) => `<div class="card" style="padding:16px">
               <div style="font-size:1.4rem">${icon}</div>
               <strong>${label}</strong>
-              <div class="small muted">${days.join(", ")}</div>
+              <div class="small muted">${days.length ? days.join(", ") : "To be confirmed"}</div>
               ${days.includes(todayName()) ? '<span class="pill pill-gold" style="margin-top:8px">Today</span>' : ""}
             </div>`,
           )
           .join("")}
       </div>
-      <h3 style="margin-top:22px">Next pickups</h3>
+      ${hasPickupDays ? `<h3 style="margin-top:22px">Next pickups</h3>
       <ul class="timeline">
         ${upcoming
           .slice(0, 4)
@@ -77,8 +80,10 @@ function renderZone() {
       <div class="hero-actions">
         <button class="btn btn-gold" id="remind">Enable pickup reminder</button>
         <button class="btn btn-ghost" id="ics">Add to calendar</button>
-      </div>
+      </div>` : ""}
     </div>`;
+
+  if (!hasPickupDays) return;
 
   $("#remind").addEventListener("click", async () => {
     if (!("Notification" in window)) return toast("Notifications are not supported here.", "err");
@@ -120,10 +125,10 @@ function renderTable() {
   $("#all-zones").innerHTML = schedule.zones
     .map(
       (z) => `<tr>
-        <td><strong>${escapeHtml(z.name)}</strong><div class="small muted">${escapeHtml(z.lga)}</div></td>
-        <td>${z.general.join(", ")}</td>
-        <td>${z.recyclables.join(", ")}</td>
-        <td>${z.organic.join(", ")}</td>
+        <td><strong>${escapeHtml(z.name)}</strong>${z.localities?.length ? `<div class="small muted">${escapeHtml(z.localities.join(", "))}</div>` : ""}<div class="small muted">${escapeHtml(z.lga)}</div></td>
+        <td>${z.general.length ? z.general.join(", ") : "To be confirmed"}</td>
+        <td>${z.recyclables.length ? z.recyclables.join(", ") : "To be confirmed"}</td>
+        <td>${z.organic.length ? z.organic.join(", ") : "To be confirmed"}</td>
         <td class="small">${escapeHtml(z.window)}</td>
       </tr>`,
     )
@@ -167,6 +172,14 @@ $("#log-form")?.addEventListener("submit", (e) => {
 
 $("#clear-log")?.addEventListener("click", () => {
   store.remove("waste-log");
+  renderLog();
+});
+window.addEventListener("yola-account-data-restored", () => {
+  zoneId = store.get("zone", "");
+  if (schedule) {
+    renderZones();
+    renderZone();
+  }
   renderLog();
 });
 

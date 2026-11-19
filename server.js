@@ -41,19 +41,29 @@ const {
   getUserLookupQuery
 } = require('./server/authVerification');
 const { buildPasswordResetFallbackResponse } = require('./server/passwordResetUtils');
+const { classifyEcoWaste, EcoClassificationError } = require('./server/ecoClassifier');
 const { sendEmailWithGmailSmtp } = require('./services/gmailMailer');
 const ContentItem = require('./server/contentItemModel');
 const CommunityContent = require('./server/communityContentModel');
+const { UserAccountData } = require('./server/userAccountDataModel');
+const { USER_ACCOUNT_DATA_KEYS, validateAccountDataValue } = require('./server/userAccountDataValidation');
 const {
   COMMUNITY_CATEGORY_IDS,
   getCommunityCategory,
   resolveLegacyCommunityCategory
 } = require('./server/communityCategories');
+const { normalizeCommunityDetails } = require('./server/communityDetailFields');
 const Professional = require('./server/professionalModel');
 const NavigationPlace = require('./server/navigationPlaceModel');
 const nipostRouter = require('./server/nipostProxy');
 const { PROFILE_FIELDS, detailProfileType } = require('./server/navigationProfileTypes');
 const { categories: professionalCategories, areas: professionalAreas, normalizeArea, slugify } = require('./server/professionalTaxonomy');
+const {
+  getEcoInfoContent,
+  isEcoInfoContentCollection,
+  listEcoInfoContent,
+  saveEcoInfoContent
+} = require('./server/ecoInfoContentStore');
 
 
 const app = express();
@@ -220,6 +230,31 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(fileUpload({ limits: { fileSize: 50 * 1024 * 1024 } }));
 
 const ECOINFO_REPORTS_PATH = path.join(__dirname, 'data', 'ecoinfo-reports.json');
+const USER_REPORTS_PATH = path.join(__dirname, 'Data', 'user-reports.json');
+
+function ensureUserReportStore() {
+  const dir = path.dirname(USER_REPORTS_PATH);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(USER_REPORTS_PATH)) {
+    fs.writeFileSync(USER_REPORTS_PATH, JSON.stringify({ reports: [] }, null, 2));
+  }
+
+  const parsed = JSON.parse(fs.readFileSync(USER_REPORTS_PATH, 'utf8'));
+  if (!Array.isArray(parsed?.reports)) {
+    throw new Error('User report store has an invalid format');
+  }
+  return { reports: parsed.reports };
+}
+
+function persistUserReportStore(store) {
+  const temporaryPath = `${USER_REPORTS_PATH}.${crypto.randomBytes(6).toString('hex')}.tmp`;
+  fs.writeFileSync(temporaryPath, JSON.stringify(store, null, 2));
+  fs.renameSync(temporaryPath, USER_REPORTS_PATH);
+}
+
+function buildUserReportId() {
+  return `YIH-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+}
 
 function ensureEcoInfoReportStore() {
   const dir = path.dirname(ECOINFO_REPORTS_PATH);
@@ -1542,6 +1577,14 @@ const forgotPasswordLimiter = rateLimit({
   message: { error: 'Too many password reset attempts, please try again later' }
 });
 
+const userReportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many reports were sent from this connection. Please try again in an hour.' }
+});
+
 // Input validation middleware
 const { body, validationResult } = validator;
 
@@ -1794,7 +1837,7 @@ mongoose.connect(process.env.MONGO_URI, {
 })
 .then(() => {
   console.log('✅ Successfully connected to MongoDB.');
-  console.log('   MONGO_URI:', process.env.MONGO_URI?.substring(0, 50) + '...' || 'NOT SET');
+  /*console.log('   MONGO_URI:', process.env.MONGO_URI?.substring(0, 50) + '...' || 'NOT SET');*/
 })
 .catch(err => {
   console.error('❌ MongoDB connection error:', err.message);
@@ -1986,6 +2029,7 @@ function serializeCommunityContent(item, language = 'en') {
     expiresAt: raw.expiresAt ? new Date(raw.expiresAt).toISOString() : null,
     location: raw.location || {},
     contact: raw.contact || {},
+    details: raw.details || {},
     links: raw.links || [],
     published: Boolean(raw.published),
     status: raw.status || (raw.published ? 'published' : 'draft'),
@@ -2058,6 +2102,7 @@ function normalizeCommunityPayload(body = {}) {
     website: String(payload.contact?.website || payload.website || '').trim()
   };
 
+  payload.details = normalizeCommunityDetails(category, payload.details);
   payload.source = String(payload.source || '').trim();
   payload.author = String(payload.author || '').trim();
   payload.category = category;
@@ -2131,10 +2176,240 @@ function requireAdmin(req, res, next) {
   });
 }
 
+const USER_REPORT_TYPES = new Set(['inaccurate', 'missing', 'broken', 'suggestion', 'other']);
+const USER_REPORT_CATEGORIES = new Set(['education', 'health', 'government', 'business', 'events', 'other']);
+
+function normalizeUserReportText(value, maxLength) {
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+}
+
+function safeUserReport(report) {
+  return {
+    id: report.id,
+    status: report.status,
+    reportType: report.reportType,
+    category: report.category,
+    subject: report.subject,
+    pageUrl: report.pageUrl,
+    message: report.message,
+    name: report.name,
+    email: report.email,
+    createdAt: report.createdAt,
+    updatedAt: report.updatedAt
+  };
+}
+
+app.post('/api/user-reports', userReportLimiter, (req, res) => {
+  const body = req.body || {};
+  const reportType = normalizeUserReportText(body.reportType, 40);
+  const category = normalizeUserReportText(body.category, 40);
+  const subject = normalizeUserReportText(body.subject, 120);
+  const pageUrl = normalizeUserReportText(body.pageUrl, 300);
+  const message = normalizeUserReportText(body.message, 1500);
+  const name = normalizeUserReportText(body.name, 100);
+  const email = normalizeUserReportText(body.email, 255).toLowerCase();
+
+  if (!USER_REPORT_TYPES.has(reportType) || !USER_REPORT_CATEGORIES.has(category) || !subject || !message) {
+    return res.status(400).json({ error: 'Report type, category, subject and message are required.' });
+  }
+  if (body.consent !== true) {
+    return res.status(400).json({ error: 'Please confirm that we may review this report.' });
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Enter a valid email address.' });
+  }
+  if (pageUrl) {
+    try {
+      const parsedUrl = new URL(pageUrl);
+      if (!['http:', 'https:'].includes(parsedUrl.protocol)) throw new Error('Unsupported protocol');
+    } catch (_error) {
+      return res.status(400).json({ error: 'Enter a valid related page URL.' });
+    }
+  }
+
+  try {
+    const store = ensureUserReportStore();
+    let id = buildUserReportId();
+    while (store.reports.some((report) => report.id === id)) id = buildUserReportId();
+    const now = new Date().toISOString();
+    store.reports.unshift({
+      id,
+      status: 'received',
+      reportType,
+      category,
+      subject,
+      pageUrl,
+      message,
+      name,
+      email,
+      consent: true,
+      createdAt: now,
+      updatedAt: now
+    });
+    persistUserReportStore(store);
+    return res.status(201).json({ id, status: 'received', createdAt: now });
+  } catch (error) {
+    console.error('User report submission error:', error);
+    return res.status(500).json({ error: 'Unable to save your report. Please try again shortly.' });
+  }
+});
+
+app.get('/api/admin/user-reports', requireAdmin, (req, res) => {
+  try {
+    const { reports } = ensureUserReportStore();
+    return res.json(reports.map(safeUserReport));
+  } catch (error) {
+    console.error('User report retrieval error:', error);
+    return res.status(500).json({ error: 'Unable to load user reports.' });
+  }
+});
+
+app.patch('/api/admin/user-reports/:id', requireAdmin, (req, res) => {
+  const status = normalizeUserReportText(req.body?.status, 30);
+  if (!['received', 'in-review', 'resolved', 'closed'].includes(status)) {
+    return res.status(400).json({ error: 'Invalid report status.' });
+  }
+
+  try {
+    const store = ensureUserReportStore();
+    const report = store.reports.find((item) => item.id === req.params.id);
+    if (!report) return res.status(404).json({ error: 'Report not found.' });
+    report.status = status;
+    report.updatedAt = new Date().toISOString();
+    persistUserReportStore(store);
+    return res.json(safeUserReport(report));
+  } catch (error) {
+    console.error('User report update error:', error);
+    return res.status(500).json({ error: 'Unable to update user report.' });
+  }
+});
+
 function handleEcoInfoStoreError(res, error, action) {
   console.error(`EcoInfo ${action} error:`, error);
   return res.status(500).json({ error: `Unable to ${action} EcoInfo data` });
 }
+
+function sendEcoInfoContent(collection, res) {
+  try {
+    const content = getEcoInfoContent(collection);
+    if (!content) return res.status(404).json({ error: 'EcoInfo content collection not found.' });
+    return res.json(content.data);
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'load');
+  }
+}
+
+app.get('/api/centres', (_req, res) => sendEcoInfoContent('centres', res));
+app.get('/api/waste-categories', (_req, res) => sendEcoInfoContent('waste-categories', res));
+app.get('/api/schedule', (_req, res) => sendEcoInfoContent('schedule', res));
+app.get('/api/tips', (_req, res) => sendEcoInfoContent('tips', res));
+
+app.get('/api/user-data', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Authentication required' });
+  try {
+    const [user, records] = await Promise.all([
+      User.findById(req.session.userId).select('username'),
+      UserAccountData.find({ userId: req.session.userId }).lean(),
+    ]);
+    if (!user) return res.status(401).json({ error: 'Authentication required' });
+    const data = Object.fromEntries(records.map(({ key, value }) => [key, value]));
+    const { reports } = ensureEcoInfoReportStore();
+    const ownedReports = reports
+      .filter((report) => String(report.accountUserId || '') === String(req.session.userId))
+      .map(({ accountUserId, photos, ...report }) => report);
+    if (ownedReports.length) {
+      const savedReports = Array.isArray(data.eco_my_reports) ? data.eco_my_reports : [];
+      data.eco_my_reports = [...savedReports, ...ownedReports];
+    }
+    return res.json({ username: user.username, data });
+  } catch (error) {
+    console.error('Account data load error:', error);
+    return res.status(500).json({ error: 'Unable to load account data' });
+  }
+});
+
+app.put('/api/user-data/:key', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Authentication required' });
+  const { key } = req.params;
+  const value = req.body?.value;
+  const validationError = validateAccountDataValue(key, value);
+  if (validationError) return res.status(400).json({ error: validationError });
+
+  try {
+    const user = await User.findById(req.session.userId).select('_id');
+    if (!user) return res.status(401).json({ error: 'Authentication required' });
+    await UserAccountData.findOneAndUpdate(
+      { userId: user._id, key },
+      { $set: { value, updatedAt: new Date() } },
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+    );
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Account data save error:', error);
+    return res.status(500).json({ error: 'Unable to save account data' });
+  }
+});
+
+app.delete('/api/user-data/:key', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Authentication required' });
+  if (!USER_ACCOUNT_DATA_KEYS.includes(req.params.key)) {
+    return res.status(400).json({ error: 'Unsupported account data key.' });
+  }
+  try {
+    await UserAccountData.deleteOne({ userId: req.session.userId, key: req.params.key });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Account data delete error:', error);
+    return res.status(500).json({ error: 'Unable to delete account data' });
+  }
+});
+
+app.post('/api/classify', async (req, res) => {
+  try {
+    const result = await classifyEcoWaste({ body: req.body });
+    return res.json(result);
+  } catch (error) {
+    if (error instanceof EcoClassificationError) {
+      if (error.status >= 500) console.error('EcoInfo classification failed:', error.message);
+      return res.status(error.status).json({ error: error.message });
+    }
+    console.error('EcoInfo classification route failed:', error);
+    return res.status(500).json({ error: 'Classification failed. Please try again.' });
+  }
+});
+
+app.get('/api/admin/content', requireAdmin, (_req, res) => {
+  try {
+    return res.json(listEcoInfoContent());
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'load');
+  }
+});
+
+app.get('/api/admin/content/:collection', requireAdmin, (req, res) => {
+  if (!isEcoInfoContentCollection(req.params.collection)) {
+    return res.status(404).json({ error: 'EcoInfo content collection not found.' });
+  }
+  try {
+    return res.json(getEcoInfoContent(req.params.collection));
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'load');
+  }
+});
+
+app.put('/api/admin/content/:collection', requireAdmin, (req, res) => {
+  const { collection } = req.params;
+  if (!isEcoInfoContentCollection(collection)) {
+    return res.status(404).json({ error: 'EcoInfo content collection not found.' });
+  }
+  try {
+    const validationError = saveEcoInfoContent(collection, req.body);
+    if (validationError) return res.status(400).json({ error: validationError });
+    return res.json(getEcoInfoContent(collection));
+  } catch (error) {
+    return handleEcoInfoStoreError(res, error, 'save');
+  }
+});
 
 app.post('/api/reports', (req, res) => {
   const body = req.body || {};
@@ -2184,6 +2459,7 @@ app.post('/api/reports', (req, res) => {
       });
     }
     const report = buildEcoInfoReportFromBody({ ...body, lat: rawLat, lon: rawLon });
+    report.accountUserId = req.session.userId ? String(req.session.userId) : null;
     if (requestedCode) report.code = requestedCode;
     report.photos = photos;
     while (store.reports.some((existing) => existing.code === report.code)) {

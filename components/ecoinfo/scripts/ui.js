@@ -1,5 +1,7 @@
 /* Shared UI: header, nav, footer, toasts, small helpers. */
 
+import { deleteAccountData, hydrateAccountData, saveAccountData } from "./accountDataStore.js";
+
 export const NAV_LINKS = [
   { href: "index.html", label: "Dashboard" },
   { href: "atmosphere.html", label: "Atmosphere" },
@@ -81,12 +83,25 @@ export const store = {
   set(key, value) {
     try {
       localStorage.setItem(`eco:${key}`, JSON.stringify(value));
-    } catch { /* storage full or blocked */ }
+      if (ACCOUNT_SYNC_KEYS.has(key)) saveAccountData(`eco_${key.replace(/-/g, "_")}`, value);
+    } catch (error) {
+      console.error(`Could not save EcoInfo ${key} locally:`, error);
+    }
   },
   remove(key) {
-    try { localStorage.removeItem(`eco:${key}`); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem(`eco:${key}`);
+      if (ACCOUNT_SYNC_KEYS.has(key)) deleteAccountData(`eco_${key.replace(/-/g, "_")}`);
+    } catch (error) {
+      console.error(`Could not clear EcoInfo ${key}:`, error);
+    }
   },
 };
+
+const ACCOUNT_SYNC_KEYS = new Set([
+  "my-reports", "report-queue", "classify-history", "waste-log", "joined-events",
+  "pledges", "carbon-last", "carbon-history", "quiz-history", "zone", "reminder-zone",
+]);
 
 export function fmtDate(value, opts = { dateStyle: "medium", timeStyle: "short" }) {
   const d = value instanceof Date ? value : new Date(value);
@@ -149,9 +164,16 @@ export function compressImage(file, maxEdge = 1280, quality = 0.82) {
 }
 
 export function autoInit() {
+  hydrateAccountData().catch((error) => console.error("Account data restore failed:", error));
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", mountChrome, { once: true });
   } else {
     mountChrome();
+  }
+  if (!window.__ecoAccountSyncErrorHandler) {
+    window.__ecoAccountSyncErrorHandler = true;
+    window.addEventListener("yola-account-data-sync-error", (event) => {
+      toast(`Could not save history to your account: ${event.detail?.message || "Please try again when online."}`, "err");
+    });
   }
 }

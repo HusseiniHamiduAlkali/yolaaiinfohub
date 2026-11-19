@@ -8,7 +8,9 @@
     /^127\./.test(host) || /^192\./.test(host) || /^10\./.test(host);
   const localBackend = isLocalDevelopmentHost
     ? location.protocol + '//' + (host.indexOf(':') !== -1 && host !== 'localhost' ? '[' + host + ']' : host) + ':4000'
-    : location.origin;
+    : (/netlify\.app|yolaaiinfohub/i.test(host)
+      ? 'https://yolaaiinfohub-authentication.onrender.com'
+      : location.origin);
   const initialBase = String(configuredBase || localBackend).replace(/\/$/, '');
   window.API_BASE = initialBase;
   window.getApiBase = function() { return window.API_BASE; };

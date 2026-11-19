@@ -41,6 +41,123 @@ const contactSchema = new mongoose.Schema({
   website: { type: String, trim: true, default: '' }
 }, { _id: false });
 
+const organizationDetailSchema = new mongoose.Schema({
+  acronym: { type: String, trim: true, default: '' },
+  type: { type: String, trim: true, default: '' },
+  foundedYear: Number,
+  registration: { type: String, trim: true, default: '' },
+  mission: { type: String, trim: true, default: '' },
+  about: [String],
+  focus: [{ icon: String, label: String }],
+  leaders: [{ name: String, role: String, image: String }],
+  impact: [{ value: String, label: String }],
+  hours: { type: String, trim: true, default: '' }
+}, { _id: false, strict: true });
+
+const programDetailSchema = new mongoose.Schema({
+  type: { type: String, trim: true, default: '' },
+  host: { type: String, trim: true, default: '' },
+  lead: { type: String, trim: true, default: '' },
+  startDate: Date,
+  duration: { type: String, trim: true, default: '' },
+  schedule: { type: String, trim: true, default: '' },
+  venue: { type: String, trim: true, default: '' },
+  fee: { type: String, trim: true, default: '' },
+  ageRange: { type: String, trim: true, default: '' },
+  seats: Number,
+  filled: Number,
+  curriculum: [{ period: String, title: String, description: String }],
+  eligibility: [String],
+  mentors: [{ name: String, role: String, image: String }]
+}, { _id: false, strict: true });
+
+const eventDetailSchema = new mongoose.Schema({
+  type: { type: String, trim: true, default: '' },
+  startDate: Date,
+  endDate: Date,
+  durationDays: Number,
+  venue: { type: String, trim: true, default: '' },
+  price: { type: String, trim: true, default: '' },
+  host: { type: String, trim: true, default: '' },
+  agenda: [{ day: Number, time: String, title: String, type: { type: String } }],
+  speakers: [{ name: String, role: String, image: String }],
+  faq: [{ question: String, answer: String }]
+}, { _id: false, strict: true });
+
+const stationDetailSchema = new mongoose.Schema({
+  stationType: { type: String, trim: true, default: '' },
+  establishedYear: Number,
+  tagline: { type: String, trim: true, default: '' },
+  frequencies: [{ band: String, value: String }],
+  schedule: [{ time: String, title: String, language: String }],
+  presenters: [{ name: String, role: String, image: String }],
+  coverage: [String],
+  contactLines: [{ icon: String, label: String, value: String }]
+}, { _id: false, strict: true });
+
+const initiativeDetailSchema = new mongoose.Schema({
+  type: { type: String, trim: true, default: '' },
+  lead: { type: String, trim: true, default: '' },
+  sdgs: [Number],
+  progress: Number,
+  kpis: [{ icon: String, value: String, label: String }],
+  targets: [{ label: String, current: Number, target: Number }],
+  phases: [{ title: String, date: String, status: String }],
+  partners: [String],
+  beforeImage: String,
+  afterImage: String
+}, { _id: false, strict: true });
+
+const announcementDetailSchema = new mongoose.Schema({
+  priority: { type: String, trim: true, default: '' },
+  issuingDepartment: { type: String, trim: true, default: '' },
+  reference: { type: String, trim: true, default: '' },
+  validFrom: Date,
+  validTo: Date,
+  affectedAreas: [String],
+  verified: Boolean,
+  keyPoints: [String],
+  actions: [String],
+  attachments: [{ name: String, type: { type: String }, size: String, url: String }],
+  contactPoints: [{ name: String, role: String, phone: String, whatsapp: Boolean }]
+}, { _id: false, strict: true });
+
+const newsDetailSchema = new mongoose.Schema({
+  section: { type: String, trim: true, default: '' },
+  kicker: { type: String, trim: true, default: '' },
+  updatedAt: Date,
+  takeaways: [String],
+  readMinutes: Number,
+  views: Number,
+  likes: Number,
+  authorDesk: { type: String, trim: true, default: '' },
+  authorAvatar: { type: String, trim: true, default: '' },
+  authorBio: { type: String, trim: true, default: '' },
+  authorBeat: { type: String, trim: true, default: '' },
+  authorEmail: { type: String, trim: true, default: '' },
+  authorSocial: { type: String, trim: true, default: '' }
+}, { _id: false, strict: true });
+
+const healthDetailSchema = new mongoose.Schema({
+  providerType: { type: String, trim: true, default: '' },
+  services: [String],
+  hours: { type: String, trim: true, default: '' },
+  emergencyPhone: { type: String, trim: true, default: '' },
+  eligibility: { type: String, trim: true, default: '' },
+  facilities: [String]
+}, { _id: false, strict: true });
+
+const categoryDetailsSchema = new mongoose.Schema({
+  announcement: announcementDetailSchema,
+  news: newsDetailSchema,
+  organization: organizationDetailSchema,
+  program: programDetailSchema,
+  event: eventDetailSchema,
+  station: stationDetailSchema,
+  initiative: initiativeDetailSchema,
+  health: healthDetailSchema
+}, { _id: false, strict: true });
+
 const communityContentSchema = new mongoose.Schema({
   contentType: {
     type: String,
@@ -83,6 +200,7 @@ const communityContentSchema = new mongoose.Schema({
   expiresAt: Date,
   location: { type: locationSchema, default: () => ({}) },
   contact: { type: contactSchema, default: () => ({}) },
+  details: { type: categoryDetailsSchema, default: () => ({}) },
   links: { type: [linkSchema], default: [] },
   status: {
     type: String,

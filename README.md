@@ -225,21 +225,24 @@ stored as editable MongoDB records. Content administrators can manage them at:
 http://127.0.0.1:4000/components/admin/admin-community.html
 ```
 
-Preview the current inline community cards and category mapping without writing
-to MongoDB:
+Preview the community cards and the rich records used by the CommunityInfo
+detail pages without writing to MongoDB:
 
 ```bash
 npm run import-community-content
 ```
 
-Import any missing cards and reclassify existing legacy community records:
+Import missing cards and rich detail records, fill only blank fields on existing
+records, and reclassify existing legacy community records:
 
 ```bash
 npm run import-community-content:write
 ```
 
-The importer is idempotent and only creates records for missing slugs, so it
-does not overwrite later edits made in the admin.
+The importer is idempotent and preserves non-empty record values and existing
+publication status, so later admin edits are not replaced. The detail-page
+examples are demonstration data and are imported as unpublished drafts for
+review before they are shown publicly.
 
 ## Configuration
 

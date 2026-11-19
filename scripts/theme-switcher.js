@@ -25,6 +25,7 @@
         applyTheme(theme);
         // notify other scripts
         document.documentElement.setAttribute('data-theme', theme);
+        window.saveYolaAccountPreference?.('app_theme', theme);
     }
 
     function getTheme(){

@@ -127,7 +127,7 @@ $("#classify-form")?.addEventListener("submit", async (e) => {
     }
 
     renderResult(result, description);
-    saveHistory(result, description);
+    saveHistory(result, description, context);
     $("#result").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     console.error("Classifier failed:", error);
@@ -205,16 +205,19 @@ function renderResult(r, description) {
 
 /* ---------------- history ---------------- */
 
-function saveHistory(result, description) {
+function saveHistory(result, description, context) {
   const history = store.get("classify-history", []);
   history.unshift({
+    id: `classification-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     at: Date.now(),
     label: result.label,
     description,
+    context,
     recyclable: result.recyclable,
     hazardous: result.hazardous,
+    classification: result,
   });
-  store.set("classify-history", history.slice(0, 12));
+  store.set("classify-history", history.slice(0, 1000));
   renderHistory();
 }
 
@@ -242,6 +245,7 @@ $("#clear-history")?.addEventListener("click", () => {
   renderHistory();
   toast("History cleared.");
 });
+window.addEventListener("yola-account-data-restored", renderHistory);
 
 /* ---------------- quick examples ---------------- */
 

@@ -68,65 +68,352 @@ const CONTENT_COLLECTIONS = [
   { value: "centres", label: "Recycling centres" },
   { value: "waste-categories", label: "Waste categories" },
   { value: "schedule", label: "Collection schedule" },
-  { value: "tips", label: "Eco tips & carbon factors" },
+  { value: "tips", label: "Eco tips" },
 ];
 
-async function initContentEditor() {
-  const wrap = document.createElement("div");
-  wrap.className = "card";
-  wrap.style.padding = "20px";
-  wrap.style.marginTop = "28px";
-  wrap.innerHTML = `
-    <div class="eyebrow">Content library</div>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <h3 style="margin:0">Edit EcoInfo datasets</h3>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <select class="select" id="content-select" aria-label="Choose a database record set">
-          ${CONTENT_COLLECTIONS.map((item) => `<option value="${item.value}">${item.label}</option>`).join("")}
-        </select>
-        <button class="btn btn-ghost btn-sm" id="content-refresh" type="button">Refresh</button>
-      </div>
-    </div>
-    <p class="small muted">Edit the JSON below to add, change, or remove records. Keep each record ID unique; invalid data will not be saved.</p>
-    <textarea class="textarea" id="content-json" rows="20" spellcheck="false" style="min-height:360px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px;"></textarea>
-    <div class="hero-actions" style="margin-top:14px">
-      <button class="btn btn-gold" id="content-save" type="button">Save dataset</button>
-    </div>
-  `;
+const contentState = { collection: "centres", data: null, savedData: null, selectedIndex: -1, dirty: false };
 
-  const consoleEl = document.getElementById("console");
-  if (consoleEl) consoleEl.appendChild(wrap);
+function cloneContent(data) {
+  return data == null ? null : JSON.parse(JSON.stringify(data));
+}
 
-  const contentSelect = $("#content-select");
-  const contentJson = $("#content-json");
-  const contentRefresh = $("#content-refresh");
-  const contentSave = $("#content-save");
+function contentRecords(data, collection) {
+  if (collection === "centres") return Array.isArray(data) ? data : [];
+  if (collection === "waste-categories") return data?.categories || [];
+  if (collection === "schedule") return data?.zones || [];
+  if (collection === "tips") return data?.tips || [];
+  return [];
+}
 
-  async function loadSelectedContent() {
-    const collection = contentSelect.value;
-    contentJson.value = "Loading…";
-    try {
-      const row = await api.adminContent(collection);
-      contentJson.value = JSON.stringify(row.data, null, 2);
-    } catch (err) {
-      contentJson.value = "";
-      toast(err.message || "Unable to load this dataset.", "err");
-    }
+function setContentRecords(data, collection, records) {
+  if (collection === "centres") return records;
+  if (collection === "waste-categories") return { ...data, categories: records };
+  if (collection === "schedule") return { ...data, zones: records };
+  if (collection === "tips") return { ...data, tips: records };
+  return data;
+}
+
+function recordLabel(key) {
+  if (key === "id") return "Record ID";
+  if (key === "pays") return "Pays for materials";
+  return key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[-_]/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function recordInput(key, value) {
+  const label = recordLabel(key);
+  if (typeof value === "boolean" || key === "pays") {
+    return `<label>${escapeHtml(label)}
+      <select data-record-field="${escapeHtml(key)}" data-value-type="boolean">
+        <option value="" ${value == null ? "selected" : ""}>Not specified</option>
+        <option value="true" ${value === true ? "selected" : ""}>Yes</option>
+        <option value="false" ${value === false ? "selected" : ""}>No</option>
+      </select>
+    </label>`;
+  }
+  if (Array.isArray(value)) {
+    return `<label class="wide">${escapeHtml(label)} <span class="field-help">Separate items with commas or new lines.</span>
+      <textarea data-record-field="${escapeHtml(key)}" data-value-type="array" rows="3">${escapeHtml(value.join(", "))}</textarea>
+    </label>`;
+  }
+  if (typeof value === "number" || ["lat", "lon"].includes(key)) {
+    return `<label>${escapeHtml(label)}
+      <input data-record-field="${escapeHtml(key)}" data-value-type="number" type="number" step="any" value="${escapeHtml(value ?? "")}">
+    </label>`;
+  }
+  if (value !== null && typeof value === "object") {
+    return `<label class="wide">${escapeHtml(label)} <span class="field-help">Enter a valid JSON value.</span>
+      <textarea data-record-field="${escapeHtml(key)}" data-value-type="json" rows="4" spellcheck="false">${escapeHtml(JSON.stringify(value, null, 2))}</textarea>
+    </label>`;
+  }
+  const text = value ?? "";
+  const longText = ["body", "impact", "notes", "description"].includes(key) || String(text).length > 120;
+  return longText
+    ? `<label class="wide">${escapeHtml(label)}
+        <textarea data-record-field="${escapeHtml(key)}" data-value-type="string" rows="4">${escapeHtml(text)}</textarea>
+      </label>`
+    : `<label>${escapeHtml(label)}
+        <input data-record-field="${escapeHtml(key)}" data-value-type="string" value="${escapeHtml(text)}">
+      </label>`;
+}
+
+function renderDatasetSettings() {
+  const settings = $("#content-dataset-settings");
+  if (contentState.collection === "schedule") {
+    settings.hidden = false;
+    settings.innerHTML = `
+      <h3>Schedule details</h3>
+      <div class="form-grid">
+        <label>Service provider
+          <input data-dataset-field="provider" value="${escapeHtml(contentState.data.provider || "")}">
+        </label>
+        <label class="wide">Schedule note
+          <textarea data-dataset-field="note" rows="3">${escapeHtml(contentState.data.note || "")}</textarea>
+        </label>
+      </div>`;
+  } else if (contentState.collection === "tips") {
+    settings.hidden = false;
+    const factors = Object.entries(contentState.data.carbonFactors || {});
+    settings.innerHTML = `
+      <h3>Carbon factors</h3>
+      <p class="field-help">Edit each factor used by the eco calculator.</p>
+      <div class="form-grid">
+        ${factors.map(([key, value]) => `<label>${escapeHtml(recordLabel(key))}
+          <input data-carbon-factor="${escapeHtml(key)}" type="number" min="0" step="any" value="${escapeHtml(value)}">
+        </label>`).join("")}
+      </div>`;
+  } else {
+    settings.hidden = true;
+    settings.replaceChildren();
+  }
+}
+
+function selectedRecord() {
+  return contentRecords(contentState.data, contentState.collection)[contentState.selectedIndex] || null;
+}
+
+function renderContentEditor() {
+  const records = contentRecords(contentState.data, contentState.collection);
+  const record = selectedRecord();
+  const fields = $("#content-record-fields");
+  $("#collection-title").textContent = CONTENT_COLLECTIONS.find((item) => item.value === contentState.collection)?.label || "EcoInfo records";
+  $("#content-records-count").textContent = `${records.length} record${records.length === 1 ? "" : "s"}`;
+  $("#delete-content-record").hidden = !record;
+  $("#save-content-record").disabled = !record;
+
+  if (!record) {
+    $("#record-editor-title").textContent = "No record selected";
+    fields.innerHTML = '<p class="muted wide">There are no records in this dataset. Add a record to get started.</p>';
+  } else {
+    const title = record.name || record.label || record.title || record.id || "EcoInfo record";
+    $("#record-editor-title").textContent = title;
+    fields.innerHTML = Object.entries(record).map(([key, value]) => recordInput(key, value)).join("");
   }
 
-  contentSelect?.addEventListener("change", loadSelectedContent);
-  contentRefresh?.addEventListener("click", loadSelectedContent);
-  contentSave?.addEventListener("click", async () => {
-    try {
-      const payload = JSON.parse(contentJson.value);
-      const row = await api.saveAdminContent(contentSelect.value, payload);
-      contentJson.value = JSON.stringify(row.data, null, 2);
-      toast(`${contentSelect.options[contentSelect.selectedIndex].text} saved.`);
-    } catch (err) {
-      toast(err.message || "Invalid JSON or save failed.", "err");
-    }
-  });
+  renderDatasetSettings();
+  renderContentRecords();
+}
 
+function renderContentRecords() {
+  const records = contentRecords(contentState.data, contentState.collection);
+  const query = $("#content-search").value.trim().toLowerCase();
+  const matching = records.map((record, index) => ({ record, index })).filter(({ record }) => {
+    if (!query) return true;
+    return JSON.stringify(record).toLowerCase().includes(query);
+  });
+  $("#content-records-count").textContent = `${matching.length} of ${records.length} record${records.length === 1 ? "" : "s"}`;
+  $("#content-records-list").innerHTML = matching.length
+    ? matching.map(({ record, index }) => {
+      const title = record.name || record.label || record.title || record.id || "EcoInfo record";
+      const detail = [
+        record.type,
+        record.category,
+        record.material,
+        Array.isArray(record.materials) ? record.materials.join(", ") : "",
+        record.address,
+        record.lga,
+      ].filter(Boolean).join(" · ");
+      return `<button class="record ${index === contentState.selectedIndex ? "active" : ""}" type="button" data-record-id="${escapeHtml(record.id)}">
+        <strong>${escapeHtml(title)}</strong>
+        <span>${escapeHtml(detail || record.id || "Select to edit")}</span>
+      </button>`;
+    }).join("")
+    : '<p class="muted">No matching records.</p>';
+}
+
+function setContentStatus(message, type = "info") {
+  const status = $("#content-status");
+  status.textContent = message;
+  status.className = `status${message ? ` ${type}` : ""}`;
+}
+
+function confirmDiscardChanges() {
+  if (!contentState.dirty) return true;
+  if (!window.confirm("Discard your unsaved EcoInfo record changes?")) return false;
+  contentState.data = cloneContent(contentState.savedData);
+  contentState.selectedIndex = Math.min(contentState.selectedIndex, contentRecords(contentState.data, contentState.collection).length - 1);
+  contentState.dirty = false;
+  return true;
+}
+
+async function loadSelectedContent() {
+  if (!confirmDiscardChanges()) {
+    $("#content-collection").value = contentState.collection;
+    return;
+  }
+  const collection = $("#content-collection").value;
+  contentState.collection = collection;
+  contentState.data = null;
+  contentState.savedData = null;
+  contentState.selectedIndex = -1;
+  contentState.dirty = false;
+  $("#content-records-list").innerHTML = '<p class="muted">Loading records…</p>';
+  $("#content-records-count").textContent = "Loading records…";
+  $("#content-record-fields").innerHTML = '<p class="muted wide">Loading record details…</p>';
+  setContentStatus("Loading EcoInfo records…");
+  try {
+    const result = await api.adminContent(collection);
+    contentState.data = result.data;
+    contentState.savedData = cloneContent(result.data);
+    contentState.selectedIndex = contentRecords(result.data, collection).length ? 0 : -1;
+    setContentStatus("");
+    renderContentEditor();
+  } catch (err) {
+    contentState.data = null;
+    contentState.savedData = null;
+    $("#content-records-list").innerHTML = `<p class="muted">Unable to load records: ${escapeHtml(err.message)}</p>`;
+    $("#content-record-fields").innerHTML = '<p class="muted wide">Check that the app backend is running on port 4000 and that you are signed in as an administrator.</p>';
+    $("#content-records-count").textContent = "Records unavailable";
+    setContentStatus(err.message || "Unable to load EcoInfo records.", "error");
+    toast(err.message || "Unable to load EcoInfo records.", "err");
+  }
+}
+
+function newContentRecord() {
+  if (!contentState.data || !confirmDiscardChanges()) return;
+  const records = contentRecords(contentState.data, contentState.collection);
+  const prefixes = {
+    centres: "centre",
+    "waste-categories": "category",
+    schedule: "zone",
+    tips: "tip",
+  };
+  const baseId = `new-${prefixes[contentState.collection]}-${Date.now().toString(36)}`;
+  let id = baseId;
+  let suffix = 1;
+  while (records.some((record) => String(record.id) === id)) id = `${baseId}-${suffix++}`;
+
+  const defaults = {
+    centres: { id, name: "", type: "", materials: [], address: "", lat: null, lon: null, hours: "", phone: null, pays: null, notes: "" },
+    "waste-categories": { id, label: "", material: "", keywords: [] },
+    schedule: { id, name: "", lga: "", general: [], recyclables: [], organic: [], window: "", crew: "" },
+    tips: { id, category: "", title: "", body: "", impact: "" },
+  };
+  records.push(defaults[contentState.collection]);
+  contentState.data = setContentRecords(contentState.data, contentState.collection, records);
+  contentState.selectedIndex = records.length - 1;
+  contentState.dirty = true;
+  setContentStatus("New record added. Complete its fields and save to publish it.", "info");
+  renderContentEditor();
+}
+
+function readRecordForm(record) {
+  const updated = { ...record };
+  for (const field of $("#content-record-fields").querySelectorAll("[data-record-field]")) {
+    const key = field.dataset.recordField;
+    const type = field.dataset.valueType;
+    if (type === "array") {
+      updated[key] = field.value.split(/[,\n]/).map((value) => value.trim()).filter(Boolean);
+    } else if (type === "boolean") {
+      updated[key] = field.value === "" ? null : field.value === "true";
+    } else if (type === "number") {
+      updated[key] = field.value.trim() === "" ? null : Number(field.value);
+    } else if (type === "json") {
+      updated[key] = JSON.parse(field.value);
+    } else {
+      updated[key] = record[key] === null && field.value === "" ? null : field.value.trim();
+    }
+  }
+  return updated;
+}
+
+function readDatasetSettings(data, collection) {
+  if (collection === "schedule") {
+    return {
+      ...data,
+      provider: $("#content-dataset-settings [data-dataset-field='provider']").value.trim(),
+      note: $("#content-dataset-settings [data-dataset-field='note']").value.trim(),
+    };
+  }
+  if (collection === "tips") {
+    const carbonFactors = {};
+    for (const field of $("#content-dataset-settings").querySelectorAll("[data-carbon-factor]")) {
+      const value = Number(field.value);
+      if (!Number.isFinite(value) || value < 0) throw new Error(`${recordLabel(field.dataset.carbonFactor)} must be a non-negative number.`);
+      carbonFactors[field.dataset.carbonFactor] = value;
+    }
+    return { ...data, carbonFactors };
+  }
+  return data;
+}
+
+async function saveSelectedContent(event) {
+  event.preventDefault();
+  const record = selectedRecord();
+  if (!record) return;
+  try {
+    const updated = readRecordForm(record);
+    const records = contentRecords(contentState.data, contentState.collection);
+    records[contentState.selectedIndex] = updated;
+    contentState.data = setRecordsWithSettings(records);
+    contentState.dirty = true;
+
+    const saveButton = $("#save-content-record");
+    saveButton.disabled = true;
+    saveButton.textContent = "Saving…";
+    const result = await api.saveAdminContent(contentState.collection, contentState.data);
+    contentState.data = result.data;
+    contentState.savedData = cloneContent(result.data);
+    contentState.dirty = false;
+    setContentStatus(`${CONTENT_COLLECTIONS.find((item) => item.value === contentState.collection).label} saved.`, "success");
+    toast("EcoInfo record saved.");
+    renderContentEditor();
+  } catch (err) {
+    setContentStatus(err.message || "Unable to save this record.", "error");
+    toast(err.message || "Unable to save this record.", "err");
+  } finally {
+    const saveButton = $("#save-content-record");
+    saveButton.textContent = "Save record";
+    saveButton.disabled = !selectedRecord();
+  }
+}
+
+function setRecordsWithSettings(records) {
+  let data = setContentRecords(contentState.data, contentState.collection, records);
+  data = readDatasetSettings(data, contentState.collection);
+  return data;
+}
+
+async function deleteSelectedContent() {
+  const record = selectedRecord();
+  if (!record || !window.confirm(`Delete "${record.name || record.label || record.title || record.id}"?`)) return;
+  const records = contentRecords(contentState.data, contentState.collection);
+  records.splice(contentState.selectedIndex, 1);
+  contentState.data = setRecordsWithSettings(records);
+  contentState.selectedIndex = Math.min(contentState.selectedIndex, records.length - 1);
+  contentState.dirty = true;
+  try {
+    const result = await api.saveAdminContent(contentState.collection, contentState.data);
+    contentState.data = result.data;
+    contentState.dirty = false;
+    setContentStatus("Record deleted.", "success");
+    toast("EcoInfo record deleted.");
+    renderContentEditor();
+  } catch (err) {
+    setContentStatus(err.message || "Unable to delete this record.", "error");
+    toast(err.message || "Unable to delete this record.", "err");
+    renderContentEditor();
+  }
+}
+
+function initContentEditor() {
+  $("#content-collection").addEventListener("change", loadSelectedContent);
+  $("#content-search").addEventListener("input", renderContentRecords);
+  $("#new-content-record").addEventListener("click", newContentRecord);
+  $("#refresh-content-records").addEventListener("click", loadSelectedContent);
+  $("#content-records-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-record-id]");
+    if (!button) return;
+    if (!confirmDiscardChanges()) return;
+    contentState.selectedIndex = contentRecords(contentState.data, contentState.collection)
+      .findIndex((record) => String(record.id) === button.dataset.recordId);
+    contentState.dirty = false;
+    setContentStatus("");
+    renderContentEditor();
+  });
+  $("#eco-record-form").addEventListener("input", () => { contentState.dirty = true; });
+  $("#eco-record-form").addEventListener("submit", saveSelectedContent);
+  $("#delete-content-record").addEventListener("click", deleteSelectedContent);
   loadSelectedContent();
 }
 
