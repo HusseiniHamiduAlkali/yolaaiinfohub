@@ -127,9 +127,15 @@ const newsDetailSchema = new mongoose.Schema({
   kicker: { type: String, trim: true, default: '' },
   updatedAt: Date,
   takeaways: [String],
+  bodyBlocks: [{
+    type: { type: String, enum: ['p', 'h3', 'quote', 'stat'], required: true },
+    text: { type: String, trim: true, required: true },
+    detail: { type: String, trim: true, default: '' }
+  }],
   readMinutes: Number,
   views: Number,
   likes: Number,
+  verified: { type: Boolean, default: true },
   authorDesk: { type: String, trim: true, default: '' },
   authorAvatar: { type: String, trim: true, default: '' },
   authorBio: { type: String, trim: true, default: '' },
@@ -147,6 +153,15 @@ const healthDetailSchema = new mongoose.Schema({
   facilities: [String]
 }, { _id: false, strict: true });
 
+const agriculturalServiceDetailSchema = new mongoose.Schema({
+  serviceType: { type: String, trim: true, default: '' },
+  provider: { type: String, trim: true, default: '' },
+  services: [String],
+  coverage: [String],
+  hours: { type: String, trim: true, default: '' },
+  eligibility: { type: String, trim: true, default: '' }
+}, { _id: false, strict: true });
+
 const categoryDetailsSchema = new mongoose.Schema({
   announcement: announcementDetailSchema,
   news: newsDetailSchema,
@@ -155,7 +170,8 @@ const categoryDetailsSchema = new mongoose.Schema({
   event: eventDetailSchema,
   station: stationDetailSchema,
   initiative: initiativeDetailSchema,
-  health: healthDetailSchema
+  health: healthDetailSchema,
+  agriculturalService: agriculturalServiceDetailSchema
 }, { _id: false, strict: true });
 
 const communityContentSchema = new mongoose.Schema({

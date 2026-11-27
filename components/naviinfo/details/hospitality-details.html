@@ -10,11 +10,11 @@
 <link rel="stylesheet" href="/components/naviinfo/details/details-layout.css">
 </head>
 <body>
-<header class="mobile-bar"><span class="brand-mark">&#9672;</span><span><strong>Yola AI Info Hub</strong><small>StayInfo</small></span><a class="back" href="/?section=naviinfo">&larr; Directory</a></header>
+<header class="mobile-bar"><span class="brand-mark">&#9672;</span><span><strong>Yola AI Info Hub</strong><small>StayInfo</small></span><a class="back" href="/?section=naviinfo" onclick="if(history.length>1){event.preventDefault();history.back();}">&larr; Directory</a></header>
 
 <div id="found" hidden>
 <section class="cover"><div class="wrap cover-inner">
-<nav class="crumbs"><a href="/?section=naviinfo">StayInfo directory</a> &middot; <span id="crumbCat"></span></nav>
+<nav class="crumbs"><a href="/?section=naviinfo" onclick="if(history.length>1){event.preventDefault();history.back();}">StayInfo directory</a> &middot; <span id="crumbCat"></span></nav>
 <div class="cover-head">
 <div class="badge-row" id="badges"></div>
 <h1 id="name"></h1>
@@ -45,7 +45,7 @@
 <span class="brand-mark">&#9672;</span>
 <h1>Listing not found</h1>
 <p style="max-width:44ch;color:var(--muted)">We could not find that entry. It may have been renamed or removed from the directory.</p>
-<a class="btn primary" href="/?section=naviinfo">Back to the StayInfo directory</a>
+<a class="btn primary" href="/?section=naviinfo" onclick="if(history.length>1){event.preventDefault();history.back();}">Back to the StayInfo directory</a>
 </section>
 
   <footer class="site-footer">

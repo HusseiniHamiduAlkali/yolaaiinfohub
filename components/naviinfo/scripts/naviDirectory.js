@@ -340,7 +340,10 @@
     });
 
     Array.prototype.forEach.call(document.querySelectorAll('.section3[data-category]'), function (group) {
-      if (group.dataset.databaseBacked === 'true') group.dataset.apiLoaded = 'true';
+      if (group.dataset.databaseBacked === 'true') {
+        group.dataset.apiLoaded = 'true';
+        delete group.dataset.databaseFetchFailed;
+      }
     });
     if (window.setupInlineOfflineCardFallback) {
       window.setupInlineOfflineCardFallback();
@@ -365,6 +368,12 @@
       })
       .catch(function (error) {
         console.error('Unable to load database-backed NaviInfo directory:', error);
+        Array.prototype.forEach.call(document.querySelectorAll('.section3[data-category]'), function (group) {
+          if (group.dataset.databaseBacked === 'true') group.dataset.databaseFetchFailed = 'true';
+        });
+        if (window.setupInlineOfflineCardFallback) {
+          window.setupInlineOfflineCardFallback();
+        }
         return false;
       });
   }

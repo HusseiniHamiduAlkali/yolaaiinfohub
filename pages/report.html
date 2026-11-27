@@ -305,7 +305,7 @@
         </div>
     </footer>
 
-    <script src="scripts/report.js"></script>
+    <script src="../scripts/apiConfig.js"></script>
     <script>
 
     /* Yola AI Info Hub — Report page interactions */
@@ -360,7 +360,14 @@
             }
         }
 
-        form.addEventListener("submit", function (e) {
+        function reportApiBase() {
+            if (window.API_BASE) return String(window.API_BASE).replace(/\/$/, "");
+            var host = location.hostname || "";
+            var isLocal = host === "localhost" || host === "127.0.0.1" || /^192\./.test(host) || /^10\./.test(host);
+            return isLocal ? location.protocol + "//" + host + ":4000" : location.origin;
+        }
+
+        form.addEventListener("submit", async function (e) {
             e.preventDefault();
             clearInvalid();
             setStatus(null);
@@ -392,6 +399,14 @@
             if (!data.message) fail(form.message, "Please write a message.");
             else if (data.message.length > 1500) fail(form.message, "Message is too long.");
             if (data.email && !EMAIL_RE.test(data.email)) fail(form.email, "Enter a valid email address.");
+            if (data.pageUrl) {
+                try {
+                    var relatedUrl = new URL(data.pageUrl);
+                    if (relatedUrl.protocol !== "http:" && relatedUrl.protocol !== "https:") throw new Error("Unsupported protocol");
+                } catch (_error) {
+                    fail(form.pageUrl, "Enter a valid web address, including https://.");
+                }
+            }
             if (!data.consent) fail(form.consent, "Please confirm the consent checkbox.");
 
             if (errors.length) {
@@ -401,27 +416,40 @@
                 return;
             }
 
-            // TODO: wire to backend / email service.
-            // For now this is a pure client-side confirmation.
             if (submitBtn) {
                 submitBtn.setAttribute("aria-busy", "true");
                 submitBtn.disabled = true;
             }
 
-            setTimeout(function () {
+            setStatus("success", "Sending your report…");
+            try {
+                var response = await fetch(reportApiBase() + "/api/user-reports", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                    credentials: "include",
+                    body: JSON.stringify(data)
+                });
+                var responseBody = await response.json().catch(function () { return {}; });
+                if (!response.ok) {
+                    throw new Error(responseBody.error || "We could not submit your report. Please try again.");
+                }
                 setStatus(
                     "success",
                     "Thanks" + (data.name ? ", " + data.name : "") +
-                    " — your report has been received. We'll review it shortly" +
+                    " — your report has been received" + (responseBody.id ? " (reference " + responseBody.id + ")" : "") + ". We'll review it shortly" +
                     (data.email ? " and reply by email." : ".")
                 );
                 form.reset();
+                statusEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            } catch (error) {
+                setStatus("error", error && error.message ? error.message : "We could not submit your report. Please try again.");
+                statusEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            } finally {
                 if (submitBtn) {
                     submitBtn.removeAttribute("aria-busy");
                     submitBtn.disabled = false;
                 }
-                statusEl.scrollIntoView({ behavior: "smooth", block: "center" });
-            }, 400);
+            }
         });
 
         // Clear invalid state as the user edits

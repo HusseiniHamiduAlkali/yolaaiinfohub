@@ -84,6 +84,7 @@
         });
         Array.prototype.forEach.call(directory.querySelectorAll('.section3[data-category]'), function (group) {
           if (group.dataset.databaseBacked === 'true') group.dataset.apiLoaded = 'true';
+          delete group.dataset.databaseFetchFailed;
         });
         if (errorState) errorState.hidden = true;
         directory.dataset.apiLoaded = 'true';
@@ -99,6 +100,12 @@
           errorState.textContent = 'The professional directory is temporarily unavailable. Please try again shortly.';
         }
         console.error('Unable to load database-backed ServiInfo directory:', error);
+        Array.prototype.forEach.call(directory.querySelectorAll('.section3[data-category]'), function (group) {
+          if (group.dataset.databaseBacked === 'true') group.dataset.databaseFetchFailed = 'true';
+        });
+        if (window.setupInlineOfflineCardFallback) {
+          window.setupInlineOfflineCardFallback();
+        }
         return false;
       });
   }

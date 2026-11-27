@@ -29,6 +29,23 @@
     .button { border: 1px solid rgba(18,42,39,.12); border-radius: 10px; background: #fff; padding: 10px 14px; font-weight: 700; cursor: pointer; }
     .button-primary { background: linear-gradient(135deg, #d2a949, #f0d78c); border-color: rgba(210,169,73,.7); }
     .button-danger { background: #fff2f0; border-color: rgba(191,58,58,.2); color: #8a2d2d; }
+    .detail-editor { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 16px; border: 1px solid rgba(18,42,39,.1); border-radius: 12px; background: #fbfaf6; }
+    .detail-editor-heading { grid-column: 1 / -1; }
+    .detail-editor-heading h3 { margin: 0 0 4px; color: #064e3b; }
+    .detail-editor-heading p { margin: 0; color: #5e6d6a; font-size: 12px; }
+    .detail-field { min-width: 0; }
+    .detail-array { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 12px; border: 1px solid rgba(18,42,39,.12); border-radius: 10px; }
+    .detail-array legend { padding: 0 6px; color: #064e3b; font-size: 13px; font-weight: 700; }
+    .detail-array-list { display: grid; gap: 10px; margin-bottom: 10px; }
+    .detail-array-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; padding: 10px; border: 1px solid rgba(18,42,39,.08); border-radius: 8px; background: #fff; }
+    .detail-array-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .detail-simple-row .detail-field { min-width: 0; }
+    .detail-add { min-height: 36px; }
+    .detail-remove { min-height: 36px; padding: 8px 10px; }
+    .related-links { grid-column: 1 / -1; margin: 0; padding: 12px; border: 1px solid rgba(18,42,39,.12); border-radius: 10px; }
+    .related-links legend { padding: 0 6px; color: #064e3b; font-size: 13px; font-weight: 700; }
+    .related-links-help { margin: 0 0 10px; color: #5e6d6a; font-size: 12px; }
+    .detail-editor input[type="checkbox"] { width: 20px; min-height: 20px; }
     .status { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; font-size: 13px; display: none; }
     .status.success { display: block; background: #ebf9f1; color: #0d5d41; }
     .status.error { display: block; background: #fff0ef; color: #9a2d2d; }
@@ -41,7 +58,7 @@
     <div>
       <p class="eyebrow">Content administration</p>
       <h1>Community content</h1>
-      <p class="muted">Manage all eight community content categories in MongoDB.</p>
+      <p class="muted">Manage all nine community content categories in MongoDB.</p>
     </div>
     <nav class="admin-header-actions" aria-label="Admin navigation">
       <a class="back-link" href="/components/admin/admin-dashboard.html">Admin dashboard</a>
@@ -50,7 +67,7 @@
   </header>
 
   <main class="admin-shell">
-    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
     <section class="admin-grid">
       <aside class="panel records-panel">
         <div class="panel-heading">
@@ -63,6 +80,7 @@
               <option value="community-organisations">Community organisations</option>
               <option value="activities-programs">Activities and programs</option>
               <option value="health-services">Health services</option>
+              <option value="agric-services">Agricultural services</option>
               <option value="radio-tv-stations">Radio and TV stations</option>
               <option value="events">Events</option>
               <option value="sustainable-initiatives">Sustainable initiatives</option>
@@ -88,6 +106,7 @@
               <option value="community-organisations">Community organisations</option>
               <option value="activities-programs">Activities and programs</option>
               <option value="health-services">Health services</option>
+              <option value="agric-services">Agricultural services</option>
               <option value="radio-tv-stations">Radio and TV stations</option>
               <option value="events">Events</option>
               <option value="sustainable-initiatives">Sustainable initiatives</option>
@@ -95,7 +114,7 @@
             <label>Slug<input id="slug" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="community-call-for-volunteers" /></label>
             <label class="wide">Title (English)<input id="title" required /></label>
             <label class="wide">Excerpt (English)<textarea id="excerpt"></textarea></label>
-            <label class="wide">Body (English)<textarea id="body"></textarea></label>
+            <label class="wide">Body (English, plain-text fallback)<textarea id="body"></textarea></label>
             <label>Source<input id="source" placeholder="Yola Town Hall" /></label>
             <label>Author<input id="author" placeholder="Yola AI Info Hub" /></label>
             <label>Image URL<input id="image-url" placeholder="Data/Images/bulletins/example.jpg" /></label>
@@ -123,12 +142,19 @@
             <label>Phone<input id="contact-phone" /></label>
             <label>Email<input id="contact-email" type="email" /></label>
             <label class="wide">Website<input id="contact-website" /></label>
-            <label class="wide">Related links (JSON)<textarea id="links" placeholder='[{"label": "Read more", "url": "https://example.com"}]'></textarea></label>
-            <label class="wide">Category-specific details (JSON)<textarea id="category-details" placeholder="Choose a category to see its database field names."></textarea><small class="muted">Use the field group and field names shown above. Unknown field names are rejected.</small></label>
+            <fieldset class="related-links">
+              <legend>Related links</legend>
+              <p class="related-links-help">Add a title and web address for each related resource.</p>
+              <div id="related-links-list" class="detail-array-list"></div>
+              <button id="add-related-link" class="button detail-add" type="button">Add related link</button>
+            </fieldset>
+            <section id="category-details" class="detail-editor" aria-label="Category-specific details">
+              <div class="detail-editor-heading"><h3>Additional details</h3><p>For Top stories &amp; bulletins, add the rich article content as paragraphs, headings, quotes, or statistics here. The plain-text body remains a fallback for older records.</p></div>
+            </section>
           </div>
           <div class="form-actions">
             <button type="button" class="button" id="reset-form">Reset</button>
-            <button class="button button-primary" type="submit">Save record</button>
+            <button id="save-record" class="button button-primary" type="submit">Save record</button>
           </div>
         </form>
       </section>

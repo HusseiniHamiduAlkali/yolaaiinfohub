@@ -102,7 +102,7 @@
   transform: translateY(-1px);
   background: linear-gradient(135deg, #0d7a5f 0%, #04322a 100%);
 }
-.info-section h2 {
+.info-section > h2 {
   color: #04322a !important;
 }
 

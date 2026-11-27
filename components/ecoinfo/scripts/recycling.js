@@ -53,23 +53,33 @@ function render() {
   $("#centres").innerHTML = rows.length
     ? rows
         .map(
-          (c) => `<article class="card card-hover" style="padding:22px">
-        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-          <h3 style="margin:0">${escapeHtml(c.name)}</h3>
+          (c) => {
+            const hasLocation = c.distance !== null && Number.isFinite(c.lat) && Number.isFinite(c.lon);
+            const directionsUrl = hasLocation
+              ? `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`
+              : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(c.address)}`;
+            const subject = encodeURIComponent(`Enquiry about ${c.name}`);
+
+            return `<article class="card card-hover centre-card">
+        <div class="centre-card__header">
+          <h3>${escapeHtml(c.name)}</h3>
           <span class="pill ${c.pays ? "pill-gold" : ""}">${c.pays === null ? "No payment info" : c.pays ? "PAID" : "FREE"}</span>
         </div>
-        <p class="small muted" style="margin:.35rem 0">${escapeHtml(c.type)} · ${c.distance === null ? "Distance unavailable" : `${c.distance.toFixed(1)} km away`}</p>
-        <p style="margin:.4rem 0">${escapeHtml(c.address)}</p>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:.5rem 0">
+        <p class="small muted centre-card__distance">${escapeHtml(c.type)} · ${c.distance === null ? "Distance unavailable" : `${c.distance.toFixed(1)} km away`}</p>
+        <p class="centre-card__address">${escapeHtml(c.address)}</p>
+        <div class="centre-card__materials">
           ${c.materials.map((m) => `<span class="pill">${escapeHtml(m)}</span>`).join("")}
         </div>
-        <p class="small muted" style="margin:.3rem 0"><i class="fas fa-clock"></i> ${escapeHtml(c.hours)}</p>
-        <p class="small" style="margin:.3rem 0">${escapeHtml(c.notes)}</p>
-        <div class="hero-actions" style="margin-top:12px">
-          ${c.distance === null ? "" : `<a class="btn btn-emerald btn-sm" href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}" target="_blank" rel="noopener"><i class="fas fa-route"></i> Directions</a>`}
-          ${c.phone ? `<a class="btn btn-ghost btn-sm" href="tel:${escapeHtml(c.phone.replace(/\s/g, ""))}"><i class="fas fa-phone"></i> Call</a>` : ""}
+        <p class="small muted centre-card__hours"><i class="fas fa-clock"></i> ${escapeHtml(c.hours)}</p>
+        <p class="small centre-card__notes">${escapeHtml(c.notes)}</p>
+        <div class="hero-actions centre-card__actions">
+          <a class="btn btn-emerald btn-sm" href="${directionsUrl}" target="_blank" rel="noopener" aria-label="Get directions to ${escapeHtml(c.name)}"><i class="fas fa-route"></i> Directions</a>
+          ${c.phone
+            ? `<a class="btn btn-ghost btn-sm" href="tel:${escapeHtml(c.phone.replace(/\s/g, ""))}" aria-label="Call ${escapeHtml(c.name)}"><i class="fas fa-phone"></i> Call</a>`
+            : `<a class="btn btn-ghost btn-sm" href="mailto:info.yolaaiinfohub@gmail.com?subject=${subject}" aria-label="Contact Yola AI Info Hub about ${escapeHtml(c.name)}"><i class="fas fa-envelope"></i> Contact</a>`}
         </div>
-      </article>`,
+      </article>`;
+          },
         )
         .join("")
     : '<p class="muted">No centre matches that material yet. Try “all materials”, or report the gap on the community page.</p>';

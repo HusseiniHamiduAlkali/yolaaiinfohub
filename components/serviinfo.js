@@ -34,6 +34,9 @@ window.renderServiSection = function() {
     return (window.loadServiDirectory ? window.loadServiDirectory() : Promise.resolve())
       .then(function () {
         if (window.initServiFilters) window.initServiFilters();
+        if (window.setupInlineOfflineCardFallback) {
+          window.setupInlineOfflineCardFallback();
+        }
       });
 
   }).then(function () {

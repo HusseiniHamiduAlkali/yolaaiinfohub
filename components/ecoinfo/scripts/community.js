@@ -1,33 +1,28 @@
 /* Community page: eco alerts, clean-up events, leaderboard, pledges. */
 
-import { $, $$, autoInit, escapeHtml, fmtDate, store, timeAgo, toast } from "./ui.js";
+import { $, $$, autoInit, escapeHtml, fmtDate, store, toast } from "./ui.js";
 import { api } from "./api.js";
 
 autoInit();
 
 /* ---------------- alerts ---------------- */
 
-const FALLBACK_ALERTS = [
-  { title: "Harmattan dust advisory", body: "Dust levels rise sharply between 6am and 10am. Limit outdoor exercise and cover market produce.", level: "warn", at: Date.now() - 36e5 * 5 },
-  { title: "Drain clearing — Jimeta North", body: "ADSEPA crews clear the Karewa channel this Saturday. Move waste bags away from the channel edge.", level: "info", at: Date.now() - 36e5 * 26 },
-  { title: "Buy-back price update", body: "PET bottles now fetch a higher rate per kilogram at the Jimeta hub through the end of the month.", level: "info", at: Date.now() - 36e5 * 50 },
-];
-
 async function loadAlerts() {
   let alerts;
   try {
     alerts = await api.alerts();
   } catch {
-    alerts = [...store.get("alerts", []), ...FALLBACK_ALERTS];
+    alerts = store.get("alerts", []);
   }
-  $("#alerts").innerHTML = alerts
-    .map(
-      (a) => `<div class="banner ${a.level === "danger" ? "banner-danger" : a.level === "info" ? "banner-info" : ""}">
-        <span>${a.level === "danger" ? "⚠️" : a.level === "info" ? "ℹ️" : "🌬️"}</span>
-        <span><strong>${escapeHtml(a.title)}</strong><br><span class="small">${escapeHtml(a.body)} · ${timeAgo(a.at)}</span></span>
-      </div>`,
-    )
-    .join("");
+  alerts = window.NotificationManager?.getEcoInfoAlerts?.(alerts) || alerts;
+  if (typeof window.NotificationManager?.syncEcoInfoAlerts === "function") {
+    try {
+      await window.NotificationManager.syncEcoInfoAlerts(alerts);
+      await window.NotificationManager.loadInbox();
+    } catch (error) {
+      console.error("EcoInfo alerts could not be synced to notifications:", error);
+    }
+  }
 }
 
 /* ---------------- clean-up events ---------------- */

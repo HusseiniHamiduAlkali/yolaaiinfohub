@@ -27,13 +27,13 @@
     <div id="status" class="status" role="status" aria-live="polite"></div>
     <section class="admin-grid">
       <aside class="panel records-panel">
-        <div class="panel-heading"><h2>Listings</h2><div class="panel-actions"><button id="approve-pending" class="button button-primary" type="button">Approve pending</button><button id="new-record" class="button button-primary" type="button">New listing</button></div></div>
+        <div class="panel-heading"><h2>Listings</h2><div class="panel-actions"><button id="approve-pending" class="button button-primary" type="button">Publish verified pending</button><button id="new-record" class="button button-primary" type="button">New listing</button></div></div>
         <label>Filter status<select id="status-filter"><option value="">All statuses</option><option>pending</option><option>published</option><option>draft</option><option>rejected</option><option>suspended</option></select></label>
         <div id="records" class="records-list"><p class="muted">Loading listings...</p></div>
       </aside>
 
       <section class="panel editor-panel">
-        <div class="panel-heading"><div><h2 id="editor-title">New listing</h2><p class="muted">Required fields are marked by the browser.</p></div><button id="delete-record" class="button button-danger" type="button" hidden>Delete</button></div>
+        <div class="panel-heading"><div><h2 id="editor-title">New listing</h2><p class="muted">Review the submitted contact and service details. Verify a listing before publishing it.</p></div><button id="delete-record" class="button button-danger" type="button" hidden>Delete</button></div>
         <form id="professional-form">
           <input id="record-id" type="hidden">
           <div class="form-grid">
@@ -45,7 +45,7 @@
             <label>Years experience<input id="years-experience" type="number" min="0" max="100" value="0"></label>
             <label>Availability<select id="availability"><option value="available">Available</option><option value="busy">Busy</option><option value="closed">Closed</option></select></label>
             <label>Moderation status<select id="record-status"><option>draft</option><option>pending</option><option>published</option><option>rejected</option><option>suspended</option></select></label>
-            <label>Verification<select id="verification-status"><option>unverified</option><option>pending</option><option>verified</option></select></label>
+            <label>Verification<select id="verification-status"><option>unverified</option><option>pending</option><option>verified</option></select><span class="muted">Only verified listings can be published.</span></label>
             <label>NIPOST postcode<input id="postcode" placeholder="Optional verified postcode" autocomplete="off" aria-expanded="false" aria-controls="postcode-suggestions"></label>
             <ul id="postcode-suggestions" class="wide suggestions" role="listbox" hidden></ul>
             <label>Phone<input id="phone" type="tel"></label>

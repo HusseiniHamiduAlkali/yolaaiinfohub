@@ -296,8 +296,8 @@ window.endVoiceCall = async function(section) {
   await window.VoiceCallManager.endCall(section);
 };
 
-// Clean up on page unload
-window.addEventListener('beforeunload', () => {
+// Clean up on page hide without preventing the page from entering the back-forward cache.
+window.addEventListener('pagehide', () => {
   if (window.VoiceCallManager.isCallActive()) {
     window.VoiceCallManager.endCall('current');
   }

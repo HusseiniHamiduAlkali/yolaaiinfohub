@@ -504,7 +504,7 @@ footer a:hover{color:var(--gold-light)}
   });
 
   document.getElementById('backBtn').addEventListener('click',function(e){
-    if(history.length>1&&document.referrer){e.preventDefault();history.back();}
+    if(history.length>1){e.preventDefault();history.back();}
   });
 
   document.getElementById('yr').textContent=new Date().getFullYear();

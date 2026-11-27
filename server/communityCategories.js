@@ -4,6 +4,7 @@ const COMMUNITY_CATEGORIES = [
   { id: 'community-organisations', label: 'Community organisations', contentType: 'bulletin' },
   { id: 'activities-programs', label: 'Activities and programs', contentType: 'bulletin' },
   { id: 'health-services', label: 'Health services', contentType: 'bulletin' },
+  { id: 'agric-services', label: 'Agricultural services', contentType: 'bulletin' },
   { id: 'radio-tv-stations', label: 'Radio and TV stations', contentType: 'bulletin' },
   { id: 'events', label: 'Events', contentType: 'bulletin' },
   { id: 'sustainable-initiatives', label: 'Sustainable initiatives', contentType: 'bulletin' }

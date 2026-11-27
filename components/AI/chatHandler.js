@@ -67,9 +67,10 @@ function getUserStorageKey(base) {
 
 function loadThreads() {
   try {
+    const username = getLoggedInUsername();
     const key = getUserStorageKey(STORAGE_KEY_BASE);
     let raw = localStorage.getItem(key);
-    if (!raw && key !== STORAGE_KEY_BASE) {
+    if (!raw && !username) {
       raw = localStorage.getItem(STORAGE_KEY_BASE);
     }
     if (!raw) return [];
@@ -83,15 +84,17 @@ function loadThreads() {
 function saveThreads() {
   const key = getUserStorageKey(STORAGE_KEY_BASE);
   localStorage.setItem(key, JSON.stringify(state.threads));
+  if (!getLoggedInUsername()) return;
   getAccountDataStore()
     .then(({ saveAccountData }) => saveAccountData('ai_chat_threads', state.threads))
     .catch((error) => console.error('Could not save AI chat history to the account:', error));
 }
 
 function loadActiveId() {
+  const username = getLoggedInUsername();
   const key = getUserStorageKey(ACTIVE_KEY_BASE);
   let id = localStorage.getItem(key);
-  if (!id && key !== ACTIVE_KEY_BASE) {
+  if (!id && !username) {
     id = localStorage.getItem(ACTIVE_KEY_BASE);
   }
   return id;
@@ -101,6 +104,7 @@ function saveActiveId(id) {
   if (!id) return;
   const key = getUserStorageKey(ACTIVE_KEY_BASE);
   localStorage.setItem(key, id);
+  if (!getLoggedInUsername()) return;
   getAccountDataStore()
     .then(({ saveAccountData }) => saveAccountData('ai_active_thread', id))
     .catch((error) => console.error('Could not save active AI chat to the account:', error));
@@ -114,6 +118,7 @@ const state = {
   liveCall: { active: false, muted: false, timer: null, seconds: 0, stream: null, socket: null, inputContext: null, outputContext: null, source: null, processor: null, inputReady: false, greetingPending: false, userAudioEnabled: false, micEnableTimer: null, playbackStarted: false, outputTime: 0, sentAudioChunks: 0, receivedAudioChunks: 0 },
   currentAbort: null,
 };
+let threadOwner = null;
 window.__yolaLiveDebug = () => {
   const liveCall = state.liveCall;
   return {
@@ -178,6 +183,7 @@ async function boot() {
   document.documentElement.setAttribute('data-theme', savedTheme);
 
   state.threads = loadThreads();
+  threadOwner = getLoggedInUsername();
   let active = loadActiveId();
   if (!state.threads.length) {
     const t = createThread();
@@ -432,6 +438,126 @@ function getFriendlyErrorMessage(err) {
   return 'Unable to send your message. Please try again.';
 }
 
+function showOpenRouterQuotaOptions(bodyEl, requestBody, aiMsg, thread) {
+  const models = Array.from($('#model-select')?.options || [])
+    .filter((option) => option.value === 'openrouter/free' || option.value.endsWith(':free'));
+  if (!models.length) return;
+
+  const retryPanel = document.createElement('div');
+  retryPanel.className = 'quota-retry';
+  const explanation = document.createElement('p');
+  explanation.textContent = 'OpenRouter reported a quota or rate limit for this model. Try another free model; if your daily free-request allowance is used up, wait for it to reset.';
+  const controls = document.createElement('div');
+  controls.className = 'quota-retry-controls';
+  const select = document.createElement('select');
+  select.setAttribute('aria-label', 'Choose another free OpenRouter model');
+  for (const option of models) {
+    const choice = document.createElement('option');
+    choice.value = option.value;
+    choice.textContent = option.textContent;
+    select.appendChild(choice);
+  }
+  if (models.some((option) => option.value === requestBody.model)) {
+    select.value = models.find((option) => option.value !== requestBody.model)?.value || models[0].value;
+  }
+
+  const retryButton = document.createElement('button');
+  retryButton.type = 'button';
+  retryButton.textContent = 'Switch model and retry';
+  retryButton.addEventListener('click', () => {
+    requestBody.model = select.value;
+    thread.model = select.value;
+    saveThreads();
+    if (activeThread()?.id === thread.id) {
+      const modelSelect = $('#model-select');
+      if (modelSelect) modelSelect.value = select.value;
+    }
+    retryPanel.remove();
+    bodyEl.innerHTML = '<span class="typing"><span></span><span></span><span></span></span>';
+    retryButton.disabled = true;
+    completeChatRequest(requestBody, aiMsg, bodyEl, thread);
+  });
+
+  controls.append(select, retryButton);
+  retryPanel.append(explanation, controls);
+  bodyEl.appendChild(retryPanel);
+}
+
+async function completeChatRequest(requestBody, aiMsg, bodyEl, thread) {
+  const controller = new AbortController();
+  state.currentAbort = controller;
+  const sendButton = $('#send-btn');
+  if (sendButton) sendButton.disabled = true;
+
+  try {
+    const res = await fetch(buildApiUrl('/api/chat'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(requestBody),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      const detail = errText || `Request failed with status ${res.status}`;
+      let errorMessage = detail;
+      let parsed = {};
+      try {
+        parsed = JSON.parse(errText);
+        errorMessage = parsed.error || parsed.message || detail;
+      } catch {
+        errorMessage = detail;
+      }
+      const error = new Error(errorMessage || `HTTP ${res.status}`);
+      error.status = res.status;
+      error.detail = errorMessage;
+      error.provider = parsed.provider;
+      error.quotaExceeded = parsed.quotaExceeded === true;
+      throw error;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let acc = '';
+    bodyEl.innerHTML = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      acc += decoder.decode(value, { stream: true });
+      aiMsg.content = acc;
+      bodyEl.innerHTML = renderMarkdown(acc);
+      scrollToBottom();
+    }
+    if (!acc) {
+      aiMsg.content = '_(no response)_';
+      bodyEl.innerHTML = renderMarkdown(aiMsg.content);
+    }
+  } catch (err) {
+    console.error(err);
+    if (err.provider === 'openrouter' && err.quotaExceeded) {
+      const message = 'OpenRouter free-model quota or rate limit reached.';
+      aiMsg.content = `⚠️ ${message}`;
+      bodyEl.innerHTML = renderMarkdown(aiMsg.content);
+      showOpenRouterQuotaOptions(bodyEl, requestBody, aiMsg, thread);
+      showToast(message);
+    } else {
+      const message = getFriendlyErrorMessage(err);
+      aiMsg.content = `⚠️ ${message}`;
+      bodyEl.innerHTML = renderMarkdown(aiMsg.content);
+      showToast(message);
+    }
+  } finally {
+    state.currentAbort = null;
+    if (sendButton) sendButton.disabled = false;
+    thread.updatedAt = Date.now();
+    saveThreads();
+    renderThreads();
+    if (state.liveCall.active && aiMsg.content && !aiMsg.content.startsWith('⚠️')) {
+      speakAndContinue(aiMsg.content);
+    }
+  }
+}
+
 function toggleStar(msgId) {
   const t = activeThread();
   if (!t) return;
@@ -444,6 +570,7 @@ function toggleStar(msgId) {
 }
 
 async function sendMessage() {
+  if (state.currentAbort) return;
   const input = $('#input');
   if (!input) return;
   const text = input.value.trim();
@@ -536,65 +663,7 @@ async function sendMessage() {
     ];
   }
 
-  const controller = new AbortController();
-  state.currentAbort = controller;
-
-  try {
-    const res = await fetch(buildApiUrl('/api/chat'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(requestBody),
-      signal: controller.signal,
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      const detail = errText || `Request failed with status ${res.status}`;
-      let errorMessage = detail;
-      try {
-        const parsed = JSON.parse(errText);
-        errorMessage = parsed.error || parsed.message || detail;
-      } catch {
-        errorMessage = detail;
-      }
-      const error = new Error(errorMessage || `HTTP ${res.status}`);
-      error.status = res.status;
-      error.detail = errorMessage;
-      throw error;
-    }
-
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let acc = '';
-    bodyEl.innerHTML = '';
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      const chunk = decoder.decode(value, { stream: true });
-      acc += chunk;
-      aiMsg.content = acc;
-      bodyEl.innerHTML = renderMarkdown(acc);
-      scrollToBottom();
-    }
-    if (!acc) {
-      aiMsg.content = '_(no response)_';
-      bodyEl.innerHTML = renderMarkdown(aiMsg.content);
-    }
-  } catch (err) {
-    console.error(err);
-    const msg = getFriendlyErrorMessage(err);
-    aiMsg.content = `⚠️ ${msg}`;
-    bodyEl.innerHTML = renderMarkdown(aiMsg.content);
-    showToast(msg);
-  } finally {
-    state.currentAbort = null;
-    t.updatedAt = Date.now();
-    saveThreads();
-    renderThreads();
-    if (state.liveCall.active && aiMsg.content && !aiMsg.content.startsWith('⚠️')) {
-      speakAndContinue(aiMsg.content);
-    }
-  }
+  await completeChatRequest(requestBody, aiMsg, bodyEl, t);
 }
 
 function getMessageText(messageId) {
@@ -1354,6 +1423,49 @@ if (document.readyState === 'loading') {
   boot();
 }
 window.addEventListener('load', boot);
+
+function renderChatState() {
+  renderThreads();
+  if (!activeThread()) {
+    $('#messages')?.replaceChildren();
+    return;
+  }
+  renderActive();
+}
+
+window.addEventListener('yola-auth-state-changed', (event) => {
+  const nextOwner = event.detail?.user?.username || null;
+  if ((threadOwner || '').toLowerCase() === (nextOwner || '').toLowerCase()) return;
+
+  threadOwner = nextOwner;
+  state.threads = [];
+  state.activeId = null;
+  if (!nextOwner) {
+    const thread = createThread();
+    state.activeId = thread.id;
+  }
+  if (window.__chatBooted) renderChatState();
+});
+
+window.addEventListener('yola-account-data-restored', () => {
+  const username = getLoggedInUsername();
+  if (!username) return;
+
+  state.threads = loadThreads();
+  if (!state.threads.length) {
+    const thread = createThread();
+    state.activeId = thread.id;
+  } else {
+    const savedActiveId = loadActiveId();
+    state.activeId = state.threads.some((thread) => thread.id === savedActiveId)
+      ? savedActiveId
+      : state.threads[0].id;
+  }
+  threadOwner = username;
+  saveActiveId(state.activeId);
+  if (window.__chatBooted) renderChatState();
+});
+
 window.addEventListener('yola-account-data-sync-error', (event) => {
   showToast(`Could not save your history to your account: ${event.detail?.message || 'Please try again when online.'}`);
 });

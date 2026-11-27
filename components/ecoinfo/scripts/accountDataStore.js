@@ -98,7 +98,7 @@ function mergeHistory(remoteValue, localValue, key) {
   }
   const merged = [...byId.values()];
   if (key === "ai_chat_threads") {
-    return merged.sort((a, b) => timestamp(b) - timestamp(a)).slice(0, 100);
+    return merged.sort((a, b) => timestamp(b) - timestamp(a));
   }
   if (merged.every((entry) => entry && typeof entry === "object")) {
     merged.sort((a, b) => timestamp(b) - timestamp(a));

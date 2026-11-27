@@ -96,7 +96,7 @@
     }catch(err){ console.warn('details-nav handler error', err); }
   }, true);
 
-  window.addEventListener('beforeunload', function(){
+  window.addEventListener('pagehide', function(){
     try{ savePosition(); }catch(e){}
   });
 

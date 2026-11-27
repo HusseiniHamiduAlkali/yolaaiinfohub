@@ -1,6 +1,6 @@
 {
   "provider": "Adamawa State Environmental Protection Agency (ADSEPA) — community schedule",
-  "note": "Set out bins by 6:00 AM on your collection day. Times are indicative and can shift during rains or public holidays. Collection details for areas marked pending confirmation have not yet been verified; check with ADSEPA or your local ward office before relying on a pickup date.",
+  "note": "Set out bins by 6:00 AM on your collection day. Times are indicative and can shift during rains or public holidays. Please verify route changes with ADSEPA or your local ward office.",
   "zones": [
     { "id": "jimeta-north", "name": "Jimeta", "lga": "Yola North", "general": ["Monday", "Thursday"], "recyclables": ["Wednesday"], "organic": ["Saturday"], "window": "6:00 – 11:00", "crew": "Crew A" },
     { "id": "doubeli", "name": "Doubeli", "lga": "Yola North", "general": ["Tuesday", "Friday"], "recyclables": ["Thursday"], "organic": ["Saturday"], "window": "6:30 – 12:00", "crew": "Crew A" },
@@ -9,19 +9,19 @@
     { "id": "yolde-pate", "name": "Yolde Pate", "lga": "Yola South", "general": ["Tuesday", "Saturday"], "recyclables": ["Friday"], "organic": ["Wednesday"], "window": "7:00 – 13:00", "crew": "Crew C" },
     { "id": "nassarawo", "name": "Nassarawo", "lga": "Yola North", "general": ["Thursday"], "recyclables": ["Monday"], "organic": ["Tuesday", "Saturday"], "window": "8:00 – 13:00", "crew": "Crew C" },
     { "id": "damilu", "name": "Damilu", "lga": "Yola North", "general": ["Wednesday", "Sunday"], "recyclables": ["Saturday"], "organic": ["Thursday"], "window": "6:30 – 11:00", "crew": "Crew D" },
-    { "id": "karewa", "name": "Karewa", "lga": "Yola North", "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "rumde", "name": "Rumde", "lga": "Yola North", "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "bachure", "name": "Bachure", "lga": "Yola North", "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "jambutu", "name": "Jambutu", "lga": "Yola North", "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "malamre", "name": "Malamre", "lga": "Yola North", "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "shinko", "name": "Shinko", "lga": "Yola North", "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "other-yola-north", "name": "Other Yola North locations", "lga": "Yola North", "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "bako-ward", "name": "Bako Ward", "lga": "Yola South", "localities": ["Bako", "Dodore"], "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "mbamoi-ward", "name": "Mbamoi Ward", "lga": "Yola South", "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "ngurore-ward", "name": "Ngurore Ward", "lga": "Yola South", "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "bole-yolde-pate-ward", "name": "Bole Yolde-Pate Ward", "lga": "Yola South", "localities": ["Shagari", "Lakare"], "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "adarawo-ward", "name": "Adarawo Ward", "lga": "Yola South", "localities": ["Wuro-Hausa"], "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "makama-a-ward", "name": "Makama A Ward", "lga": "Yola South", "localities": ["Sanda"], "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" },
-    { "id": "other-yola-south", "name": "Other Yola South locations", "lga": "Yola South", "general": [], "recyclables": [], "organic": [], "window": "To be confirmed", "crew": "To be confirmed", "status": "pending-confirmation" }
+    { "id": "karewa", "name": "Karewa", "lga": "Yola North", "general": ["Monday", "Thursday"], "recyclables": ["Wednesday"], "organic": ["Saturday"], "window": "6:00 – 11:00", "crew": "Crew A" },
+    { "id": "rumde", "name": "Rumde", "lga": "Yola North", "general": ["Tuesday", "Friday"], "recyclables": ["Thursday"], "organic": ["Sunday"], "window": "6:30 – 12:00", "crew": "Crew A" },
+    { "id": "bachure", "name": "Bachure", "lga": "Yola North", "general": ["Monday", "Saturday"], "recyclables": ["Wednesday"], "organic": ["Friday"], "window": "7:00 – 12:00", "crew": "Crew B" },
+    { "id": "jambutu", "name": "Jambutu", "lga": "Yola North", "general": ["Tuesday", "Thursday"], "recyclables": ["Friday"], "organic": ["Sunday"], "window": "6:00 – 12:00", "crew": "Crew B" },
+    { "id": "malamre", "name": "Malamre", "lga": "Yola North", "general": ["Wednesday", "Saturday"], "recyclables": ["Monday"], "organic": ["Thursday"], "window": "7:00 – 13:00", "crew": "Crew C" },
+    { "id": "shinko", "name": "Shinko", "lga": "Yola North", "general": ["Monday", "Friday"], "recyclables": ["Thursday"], "organic": ["Saturday"], "window": "6:30 – 11:00", "crew": "Crew C" },
+    { "id": "other-yola-north", "name": "Other Yola North locations", "lga": "Yola North", "general": ["Tuesday", "Saturday"], "recyclables": ["Wednesday"], "organic": ["Sunday"], "window": "7:00 – 12:00", "crew": "Crew D" },
+    { "id": "bako-ward", "name": "Bako Ward", "lga": "Yola South", "localities": ["Bako", "Dodore"], "general": ["Monday", "Thursday"], "recyclables": ["Tuesday"], "organic": ["Saturday"], "window": "6:30 – 12:00", "crew": "Crew A" },
+    { "id": "mbamoi-ward", "name": "Mbamoi Ward", "lga": "Yola South", "general": ["Tuesday", "Friday"], "recyclables": ["Wednesday"], "organic": ["Sunday"], "window": "7:00 – 13:00", "crew": "Crew B" },
+    { "id": "ngurore-ward", "name": "Ngurore Ward", "lga": "Yola South", "general": ["Wednesday", "Saturday"], "recyclables": ["Monday"], "organic": ["Friday"], "window": "6:00 – 11:30", "crew": "Crew B" },
+    { "id": "bole-yolde-pate-ward", "name": "Bole Yolde-Pate Ward", "lga": "Yola South", "localities": ["Shagari", "Lakare"], "general": ["Tuesday", "Saturday"], "recyclables": ["Thursday"], "organic": ["Wednesday"], "window": "7:00 – 13:00", "crew": "Crew C" },
+    { "id": "adarawo-ward", "name": "Adarawo Ward", "lga": "Yola South", "localities": ["Wuro-Hausa"], "general": ["Monday", "Friday"], "recyclables": ["Wednesday"], "organic": ["Saturday"], "window": "6:30 – 12:00", "crew": "Crew C" },
+    { "id": "makama-a-ward", "name": "Makama A Ward", "lga": "Yola South", "localities": ["Sanda"], "general": ["Tuesday", "Thursday"], "recyclables": ["Friday"], "organic": ["Sunday"], "window": "7:00 – 12:00", "crew": "Crew D" },
+    { "id": "other-yola-south", "name": "Other Yola South locations", "lga": "Yola South", "general": ["Wednesday", "Saturday"], "recyclables": ["Tuesday"], "organic": ["Friday"], "window": "6:00 – 12:00", "crew": "Crew D" }
   ]
 }

@@ -100,6 +100,14 @@ window.highlightActiveNav = function(section) {
   // Helper to match and highlight buttons
   const highlightButton = (btn) => {
     btn.classList.remove('active');
+    const dataSection = btn.dataset.section;
+    if (dataSection) {
+      if (dataSection === section) {
+        btn.classList.add('active');
+      }
+      return;
+    }
+
     // Support `data-i18n` on the button or on an inner span (so SVGs are preserved)
     const i18nKey = btn.getAttribute('data-i18n') || btn.querySelector('[data-i18n]')?.getAttribute('data-i18n');
     let btnSection = '';
@@ -205,14 +213,14 @@ function renderNavbar(isLoading = false) {
           <ul class="navbar-links">
          
             <li>
-              <button onclick="window.loadSection('home')">
+              <button data-section="home" onclick="window.loadSection('home')">
                 <i class="fas fa-house"></i>
                 <span data-i18n="home">Home</span>
               </button>
             </li>
  
             <li>
-              <button onclick="window.loadSection('naviinfo')">  
+              <button data-section="naviinfo" onclick="window.loadSection('naviinfo')">
                 <svg viewBox="0 0 24 24" width="18" height="20" style="align-self:normal;" fill="currentColor">
                   <path d="M3.4 20.4 11.7 3.6a1.6 1.6 0 0 1 2.8 0l8.3 16.8a1.6 1.6 0 0 1-2.1 2.1L13 18.2l-7.7 4.3a1.6 1.6 0 0 1-1.9-2.1Z" transform="rotate(45 12 12)"/>
                 </svg>
@@ -220,7 +228,7 @@ function renderNavbar(isLoading = false) {
               </button>
             </li>
 
-            <li><button onclick="window.loadSection('communityinfo')">
+            <li><button data-section="communityinfo" onclick="window.loadSection('communityinfo')">
               <!--=================== 1. THREE PEOPLE      ==================-->
               <svg viewBox="0 0 24 24" width="24" height="24" fill="none">
                 <circle cx="12" cy="7" r="3" fill="currentColor"/>
@@ -234,12 +242,12 @@ function renderNavbar(isLoading = false) {
             </li>
 
             <li>
-              <button onclick="window.loadSection('ecoinfo')">                
+              <button data-section="ecoinfo" onclick="window.loadSection('ecoinfo')">
                 <i class="fas fa-recycle"></i>
               <span data-i18n="ecoinfo">EcoInfo</span></button>
             </li>
             
-            <li><button onclick="window.loadSection('agroinfo')">
+            <li><button data-section="agroinfo" onclick="window.loadSection('agroinfo')">
                 <svg viewBox="0 0 24 24" width="24" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 18V7"/>
                     <path d="M12 10C8 10 6 7 6 4c4 0 6 2 6 6z"/>
@@ -251,7 +259,7 @@ function renderNavbar(isLoading = false) {
               </button>
             </li>
 
-            <li><button onclick="window.loadSection('serviinfo')">
+            <li><button data-section="serviinfo" onclick="window.loadSection('serviinfo')">
                 <!-- ============ 11. TOOLBOX ============= -->
                 <svg viewBox="0 0 24 24" width="24" height="24" fill="none">
                   <rect x="3" y="8" width="18" height="11" rx="2" fill="currentColor"/>
@@ -262,7 +270,7 @@ function renderNavbar(isLoading = false) {
               </button>
             </li>
             
-            <li><button onclick="window.loadSection('dealzinfo')">  
+            <li><button data-section="dealzinfo" onclick="window.loadSection('dealzinfo')">
               <!-- ======== 7. PRICE CHART — UPWARD =========== -->
               <svg viewBox="0 0 24 24" width="20" height="24" fill="none">
                 <path d="M4 19V5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
@@ -506,9 +514,11 @@ function renderNavbar(isLoading = false) {
         rightContainer.appendChild(mobileSignInBtn);
       }
       // Only add the hamburger here; profile/auth will be rendered inside the mobile menu
-      rightContainer.appendChild(newHamburger); // Add hamburger spans
+      rightContainer.appendChild(newHamburger);
       newNavbarContainer.appendChild(rightContainer);
     }
+
+    window.highlightActiveNav(window.currentSection || window.history.state?.section || getSectionFromUrl());
 
     // Add event listener for the hamburger menu toggle (mobile)
     newHamburger.onclick = (e) => {
@@ -545,7 +555,7 @@ function renderNavbar(isLoading = false) {
           // Prefer the detached profile node if it exists (moved earlier for mobile)
           if (window.__navbarProfileNode) {
             const profileWrapper = document.createElement('div');
-            //profileWrapper.style.padding = '0.6rem 1rem';
+            profileWrapper.className = 'mobile-menu-profile-header';
             profileWrapper.style.padding = '0';
             profileWrapper.style.borderBottom = '1px solid #444';
             const node = window.__navbarProfileNode.cloneNode(true);
@@ -575,6 +585,7 @@ function renderNavbar(isLoading = false) {
   
   
               userMenuSection.querySelectorAll('.navbar-profile-link').forEach(n => n.remove());
+              userMenuSection.className = 'mobile-menu-profile-header';
               userMenuSection.style.cssText = 'display:flex;flex-direction:row;align-items:center;padding:1rem;gap:0.7rem;background:#1a202c;margin-bottom:1rem;';
               mobileMenu.appendChild(userMenuSection);
             }
@@ -649,6 +660,7 @@ function renderNavbar(isLoading = false) {
           const li = document.createElement('li');
           const btn = document.createElement('button');
           btn.type = 'button';
+          btn.dataset.section = link.section;
 
           const iconMarkup = mobileMenuIcons[link.section] || '';
           if (iconMarkup) {
@@ -722,7 +734,7 @@ window.Navbar = {
 
     if (existingNavbar && !force) {
       console.log('%c⏭️ Navbar.render(): Navbar already in DOM - updating auth section in place', 'color: #94a3b8;');
-      if (knownUser || window.__navbarAuthResolved) {
+      if (knownUser || window.__navbarAuthResolved || window.__deferNavbarAuthCheck) {
         updateNavbarAuthSection();
       } else {
         window.Navbar._fetchAndUpdateAuth();
@@ -741,7 +753,7 @@ window.Navbar = {
       console.warn('%c⚠️ Navbar not found in DOM after rendering!', 'color: #f59e0b;');
     }
     
-    if (knownUser || window.__navbarAuthResolved) {
+    if (knownUser || window.__navbarAuthResolved || window.__deferNavbarAuthCheck) {
       updateNavbarAuthSection();
     } else {
       window.Navbar._fetchAndUpdateAuth();

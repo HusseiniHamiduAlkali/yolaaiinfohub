@@ -99,7 +99,7 @@
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a class="brand" href="/">Yola AI Info Hub</a>
-      <a class="back-link" href="/?section=naviinfo">← Back to NaviInfo</a>
+      <a class="back-link" href="/?section=naviinfo" onclick="if(history.length>1){event.preventDefault();history.back();}">← Back to NaviInfo</a>
     </div>
   </header>
   <div id="loading" class="status" role="status"><div class="wrap"><p class="eyebrow">NaviInfo directory</p><h1>Loading transport details…</h1><p>Fetching the latest listing information.</p></div></div>

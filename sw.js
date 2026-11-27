@@ -1,6 +1,6 @@
 // Service Worker for Yola AI Info Hub PWA
-const CACHE_NAME = 'yola-ai-hub-v2';
-const RUNTIME_CACHE = 'yola-runtime-v2';
+const CACHE_NAME = 'yola-ai-hub-v5';
+const RUNTIME_CACHE = 'yola-runtime-v5';
 const ASSETS_TO_CACHE = [
   // Disabled caching - empty array for development
 ];
@@ -41,10 +41,37 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   const accept = event.request.headers.get('accept') || '';
   const isHtmlRequest = event.request.mode === 'navigate' || event.request.destination === 'document' || accept.includes('text/html');
+  const isStaticAsset = url.origin === self.location.origin &&
+    event.request.method === 'GET' &&
+    !url.pathname.startsWith('/api/') &&
+    /\.(?:css|js|mjs|png|jpe?g|gif|webp|svg|woff2?|ttf|otf)$/i.test(url.pathname);
 
-  // Only handle navigation/HTML requests in the service worker during development.
-  // Let stylesheet, script, image, font and other asset requests go directly to network
-  // to avoid the service worker returning malformed fallbacks for binary/text assets.
+  if (isStaticAsset) {
+    const cachePromise = caches.open(RUNTIME_CACHE);
+    const cachedResponsePromise = cachePromise.then(cache => cache.match(event.request));
+    const networkResponsePromise = fetch(event.request).then(async response => {
+      if (response.ok && response.type === 'basic') {
+        try {
+          const cache = await cachePromise;
+          await cache.put(event.request, response.clone());
+          const cachedRequests = await cache.keys();
+          if (cachedRequests.length > 150) {
+            await cache.delete(cachedRequests[0]);
+          }
+        } catch (error) {
+          console.warn('Static asset could not be cached:', error);
+        }
+      }
+      return response;
+    });
+
+    event.waitUntil(networkResponsePromise.then(() => undefined).catch(error => {
+      console.warn('Static asset refresh failed; using cached content if available:', error);
+    }));
+    event.respondWith(cachedResponsePromise.then(cachedResponse => cachedResponse || networkResponsePromise));
+    return;
+  }
+
   if (!isHtmlRequest) {
     return;
   }
@@ -96,7 +123,23 @@ self.addEventListener('fetch', event => {
 self.addEventListener('push', event => {
   if (!event.data) return;
 
-  const data = event.data.json();
+  let data;
+  try {
+    data = event.data.json();
+  } catch (error) {
+    console.warn('Push payload was not valid JSON:', error);
+    data = { body: event.data.text() };
+  }
+  if (!data || typeof data !== 'object') data = { body: String(data || '') };
+  const requestedUrl = data.data?.url || data.url || '/index.html';
+  let targetUrl;
+  try {
+    const parsedUrl = new URL(requestedUrl, self.location.origin);
+    targetUrl = parsedUrl.origin === self.location.origin ? parsedUrl.href : new URL('/index.html', self.location.origin).href;
+  } catch (error) {
+    console.warn('Push payload contained an invalid target URL:', error);
+    targetUrl = new URL('/index.html', self.location.origin).href;
+  }
   const options = {
     body: data.body || 'New notification from Yola AI Info Hub',
     icon: '/Data/Images/jippujam.jpg',
@@ -104,7 +147,7 @@ self.addEventListener('push', event => {
     tag: data.tag || 'notification',
     requireInteraction: data.requireInteraction || false,
     actions: data.actions || [],
-    data: data.data || {}
+    data: { ...(data.data || {}), url: targetUrl }
   };
 
   event.waitUntil(
@@ -116,19 +159,25 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
 
-  const urlToOpen = event.notification.data.url || '/index.html';
+  let urlToOpen;
+  try {
+    const targetUrl = new URL(event.notification.data.url || '/index.html', self.location.origin);
+    urlToOpen = targetUrl.origin === self.location.origin ? targetUrl.href : new URL('/index.html', self.location.origin).href;
+  } catch (error) {
+    console.warn('Notification click target was invalid:', error);
+    urlToOpen = new URL('/index.html', self.location.origin).href;
+  }
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true })
       .then(windowClients => {
-        // Check if app is already open
-        for (let i = 0; i < windowClients.length; i++) {
-          const client = windowClients[i];
-          if (client.url === urlToOpen && 'focus' in client) {
-            return client.focus();
+        const existingClient = windowClients.find(client => new URL(client.url).origin === self.location.origin);
+        if (existingClient && 'focus' in existingClient) {
+          if (existingClient.url !== urlToOpen && 'navigate' in existingClient) {
+            return existingClient.navigate(urlToOpen).then(() => existingClient.focus());
           }
+          return existingClient.focus();
         }
-        // Open new window if not already open
         if (clients.openWindow) {
           return clients.openWindow(urlToOpen);
         }

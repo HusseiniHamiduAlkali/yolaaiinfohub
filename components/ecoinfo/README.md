@@ -41,12 +41,13 @@ npm start                       # from the repository root
 
 When the main Express app serves the EcoInfo page, report submission, public tracking,
 community alerts, and admin triage use the same origin. Reports and alerts persist in
-`data/ecoinfo-reports.json`; admin actions require an active Yola `admin` or
+`Data/ecoinfo-reports.json`; admin actions require an active Yola `admin` or
 `content-admin` session. Open the console from the main administrator dashboard or at
 `/components/admin/admin-eco.html`.
 
 The main app serves EcoInfo reference data on its default API port (`4000`), using the
-JSON files in `data/` for public reads and persistent admin edits.
+JSON files in `components/ecoinfo/data/` for public reads and
+`Data/ecoinfo-reports.json` for report persistence.
 AI classification is also handled by the main API at `POST /api/classify`; configure
 `GEMINI_API_KEY` (or `AI_API_KEY`) on that server to enable photo and text classification.
 It uses the same Gemini 3.6 Flash model as normal chat by default, retries temporary
@@ -83,9 +84,12 @@ npm start                       # runs the EcoInfo API on :4002
 
 In this mode, reports and EcoInfo reference data persist to SQLite (`ecoinfo.db`).
 When running the HTML pages from a separate host, configure `window.ECOINFO_API_BASE`
-or `window.API_BASE_URL` to point to the appropriate backend. The standalone service
-can also use the existing Yola administrator session for protected report and content
-updates. Change any seeded credentials before using this anywhere real.
+or `window.API_BASE_URL` to point to the EcoInfo backend. Configure
+`window.MAIN_API_BASE` with the Yola app backend when the EcoInfo admin console is
+hosted separately; its alert notifications are published through that service. The
+standalone service can also use the existing Yola administrator session for protected
+report and content updates. Change any seeded credentials before using this anywhere
+real.
 
 ### API
 
@@ -105,11 +109,19 @@ updates. Change any seeded credentials before using this anywhere real.
 | GET | `/api/admin/content` and `/api/admin/content/:collection` | officer | List and read persisted EcoInfo datasets |
 | PUT | `/api/admin/content/:collection` | officer | Validate and replace a dataset in SQLite |
 
+EcoInfo community alerts are also added to the main Yola notification inbox
+for signed-in users visiting the community section. Active Yola administrators
+who publish an alert from the EcoInfo console send it to the main in-app
+notification and Web Push service as an **EcoInfo notification**. Push delivery
+requires the main backend's VAPID environment variables and a user's push
+subscription.
+
 ## Data sources
 
 - **Weather & air quality** — Open-Meteo forecast and air-quality APIs (free, keyless).
 - **Maps** — Google Maps Platform using the shared `MAPS_API_KEY` loader.
-- **EcoInfo reference content** — seeded from the JSON files in `data/` into SQLite
+- **EcoInfo reference content** — seeded from the JSON files in
+  `components/ecoinfo/data/` into SQLite
   once; admin edits are preserved on later server starts and seed runs. JSON remains
   the offline/static fallback.
 

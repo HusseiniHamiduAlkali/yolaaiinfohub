@@ -45,6 +45,20 @@ const { classifyEcoWaste, EcoClassificationError } = require('./server/ecoClassi
 const { sendEmailWithGmailSmtp } = require('./services/gmailMailer');
 const ContentItem = require('./server/contentItemModel');
 const CommunityContent = require('./server/communityContentModel');
+const {
+  NotificationAnnouncement,
+  UserNotification,
+  PushSubscription,
+  NewsletterDelivery
+} = require('./server/notificationModel');
+const {
+  createUnsubscribeToken,
+  getEcoInfoAlertSourceKey,
+  getWeeklyDigestWindow,
+  isSupportedPushEndpoint,
+  verifyUnsubscribeToken
+} = require('./server/notificationUtils');
+const webPush = require('web-push');
 const { UserAccountData } = require('./server/userAccountDataModel');
 const { USER_ACCOUNT_DATA_KEYS, validateAccountDataValue } = require('./server/userAccountDataValidation');
 const {
@@ -54,6 +68,7 @@ const {
 } = require('./server/communityCategories');
 const { normalizeCommunityDetails } = require('./server/communityDetailFields');
 const Professional = require('./server/professionalModel');
+const { assertCanPublish } = require('./server/professionalModeration');
 const NavigationPlace = require('./server/navigationPlaceModel');
 const nipostRouter = require('./server/nipostProxy');
 const { PROFILE_FIELDS, detailProfileType } = require('./server/navigationProfileTypes');
@@ -69,6 +84,11 @@ const {
 const app = express();
 const PORT = Number(process.env.PORT || 4000);
 const API_BASE_URL = String(process.env.API_BASE_URL || process.env.BACKEND_URL || process.env.BACK_END_URL || '').trim().replace(/\/$/, '');
+const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || '').trim();
+const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || '').trim();
+const VAPID_SUBJECT = String(process.env.VAPID_SUBJECT || '').trim();
+const webPushConfigured = Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT);
+const NEWSLETTER_UNSUBSCRIBE_SECRET = String(process.env.NEWSLETTER_UNSUBSCRIBE_SECRET || '').trim();
 const HOST = process.env.HOST || '0.0.0.0';
 const DEFAULT_ALLOWED_ORIGINS = [
   'http://127.0.0.1:5500',
@@ -94,6 +114,10 @@ const allowedOrigins = new Set([...DEFAULT_ALLOWED_ORIGINS, ...configuredOrigins
 
 app.set('trust proxy', 1);
 const isProduction = process.env.NODE_ENV === 'production';
+
+if (webPushConfigured) {
+  webPush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+}
 
 function getPrimaryFrontendUrl() {
   const rawValue = process.env.FRONTEND_URL || process.env.FRONT_END_URL || 'https://yolaaiinfohub.netlify.app';
@@ -199,27 +223,20 @@ app.use(require('compression')());
 
 // Cache control middleware for static assets
 app.use((req, res, next) => {
+  if (req.path.startsWith('/api/')) {
+    res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+  }
   // Images: cache for 7 days
-  if (/\.(jpg|jpeg|png|gif|webp|svg)$/i.test(req.path)) {
+  else if (/\.(jpg|jpeg|png|gif|webp|svg)$/i.test(req.path)) {
     res.set('Cache-Control', 'public, max-age=604800'); // 7 days
   }
-  // CSS and JS: NO CACHE - always fetch fresh
+  // Allow browser caching while requiring revalidation for unversioned assets.
   else if (/\.(css|js)$/i.test(req.path)) {
-    res.set('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-    res.set('Pragma', 'no-cache');
-    res.set('Expires', '0');
-    res.set('Last-Modified', new Date().toUTCString());
+    res.set('Cache-Control', 'public, max-age=0, must-revalidate');
   }
-  // HTML: NO CACHE - always fetch fresh
+  // Revalidate HTML so deployments are visible without disabling browser storage.
   else if (/\.html$/i.test(req.path)) {
-    res.set('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-    res.set('Pragma', 'no-cache');
-    res.set('Expires', '0');
-    res.set('Last-Modified', new Date().toUTCString());
-  }
-  // API responses: no cache
-  else if (req.path.startsWith('/api/')) {
-    res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.set('Cache-Control', 'no-cache, must-revalidate, max-age=0');
   }
   next();
 });
@@ -1053,6 +1070,21 @@ const GEMINI_MODEL_MAP = {
   'google/gemini-2.5-flash': 'gemini-3.6-flash',
 };
 
+const OPENROUTER_MODEL_IDS = new Set([
+  'openrouter/free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'nvidia/nemotron-3.5-super-vl:free',
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+  'google/gemma-4-26b-a4b-it:free',
+  'google/gemma-4-31b-it:free',
+  'inclusionai/ling-3.2-flash:free',
+  'baidu/ernie-5.5-flash-preview:free',
+  'liquid/lfm-3-1.7b:free',
+  'particle-ai/particle-1:free',
+  'recursive/flint-v1.0:free',
+]);
+
 const GEMINI_FALLBACK_MODELS = {
   'gemini-3.6-flash': 'gemini-3.5-flash',
   'gemini-3.5-flash': 'gemini-3.5-flash-lite',
@@ -1398,6 +1430,9 @@ app.post('/api/chat', async (req, res) => {
 
     const contextualMessages = await buildLocalKnowledgePrompt(messages);
 
+    if (OPENROUTER_MODEL_IDS.has(model)) {
+      return handleOpenRouterChat(req, res, model, contextualMessages);
+    }
     if (model.startsWith('openai/')) {
       return handleOpenAIChat(req, res, model, contextualMessages);
     }
@@ -1461,6 +1496,68 @@ app.get('/api/local-knowledge-files', (req, res) => {
     res.status(500).json({ error: error.message || 'Error listing local knowledge files' });
   }
 });
+
+async function handleOpenRouterChat(req, res, model, messages) {
+  const apiKey = process.env.OPEN_ROUTER_API_KEY;
+  if (!apiKey) {
+    return res.status(500).json({
+      error: 'OpenRouter API key is not configured on the server.',
+      provider: 'openrouter',
+    });
+  }
+
+  try {
+    const openrouterMessages = messages.map((message) => ({
+      role: message.role === 'user' ? 'user' : 'assistant',
+      content: openaiContentFromParts(message.parts),
+    }));
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        messages: openrouterMessages,
+        max_tokens: 2000,
+      }),
+    });
+
+    const rawText = await response.text();
+    let data;
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      data = { error: { message: rawText } };
+    }
+
+    if (!response.ok) {
+      const status = response.status >= 400 && response.status <= 599 ? response.status : 502;
+      const message = data?.error?.message || data?.message || 'OpenRouter could not complete this request.';
+      return res.status(status).json({
+        error: message,
+        provider: 'openrouter',
+        quotaExceeded: status === 402 || status === 429,
+      });
+    }
+
+    const content = data?.choices?.[0]?.message?.content;
+    if (typeof content !== 'string' || !content.trim()) {
+      return res.status(502).json({
+        error: 'OpenRouter returned an empty response. Please try another model.',
+        provider: 'openrouter',
+      });
+    }
+    return sendPlainTextChatResponse(res, content);
+  } catch (error) {
+    console.error('OpenRouter handler error:', error.message);
+    return res.status(502).json({
+      error: 'Could not reach OpenRouter. Please try again.',
+      provider: 'openrouter',
+    });
+  }
+}
 
 // ============ OPENAI HANDLER ============
 async function handleOpenAIChat(req, res, model, messages) {
@@ -1583,6 +1680,14 @@ const userReportLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many reports were sent from this connection. Please try again in an hour.' }
+});
+
+const ecoInfoNotificationSyncLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many EcoInfo notification sync requests. Please try again later.' }
 });
 
 // Input validation middleware
@@ -1837,6 +1942,7 @@ mongoose.connect(process.env.MONGO_URI, {
 })
 .then(() => {
   console.log('✅ Successfully connected to MongoDB.');
+  startNewsletterScheduler();
   /*console.log('   MONGO_URI:', process.env.MONGO_URI?.substring(0, 50) + '...' || 'NOT SET');*/
 })
 .catch(err => {
@@ -1890,10 +1996,205 @@ const userSchema = new mongoose.Schema({
     language: { type: String, default: 'en' },
     darkMode: { type: Boolean, default: false },
     emailNotifications: { type: Boolean, default: true },
-    pushNotifications: { type: Boolean, default: true }
+    pushNotifications: { type: Boolean, default: true },
+    newsletterOptIn: { type: Boolean, default: false },
+    newsletterOptInAt: { type: Date, default: null },
+    newsletterOptOutAt: { type: Date, default: null }
   }
 });
 const User = mongoose.model('User', userSchema);
+
+function escapeHtml(value) {
+  return String(value || '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character]);
+}
+
+function getNewsletterUnsubscribeUrl(userId) {
+  if (!NEWSLETTER_UNSUBSCRIBE_SECRET) {
+    throw new Error('NEWSLETTER_UNSUBSCRIBE_SECRET is not configured');
+  }
+  const expiresAt = Date.now() + 10 * 365 * 24 * 60 * 60 * 1000;
+  const token = createUnsubscribeToken(userId, expiresAt, NEWSLETTER_UNSUBSCRIBE_SECRET);
+  const baseUrl = API_BASE_URL || getPrimaryFrontendUrl();
+  return `${baseUrl}/api/newsletter/unsubscribe/${encodeURIComponent(token)}`;
+}
+
+async function processWeeklyAnnouncementDigest() {
+  if (mongoose.connection.readyState !== 1) return;
+  if (!emailConfigured || !NEWSLETTER_UNSUBSCRIBE_SECRET) return;
+
+  const window = getWeeklyDigestWindow(new Date());
+  const announcements = await NotificationAnnouncement.find({
+    category: { $ne: 'EcoInfo' },
+    createdAt: { $gte: window.startsAt, $lt: window.endsAt }
+  }).sort({ createdAt: -1 }).limit(50).lean();
+  if (!announcements.length) return;
+
+  const subscribers = await User.find({
+    'settings.newsletterOptIn': true,
+    'settings.newsletterOptInAt': { $lte: window.endsAt },
+    emailVerified: true,
+    accountStatus: 'active',
+    email: { $type: 'string', $ne: '' }
+  }).select('_id email name').lean();
+
+  for (const subscriber of subscribers) {
+    try {
+      await NewsletterDelivery.updateOne(
+        { userId: subscriber._id, issueKey: window.issueKey },
+        { $setOnInsert: { userId: subscriber._id, issueKey: window.issueKey, status: 'pending' } },
+        { upsert: true }
+      );
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+    }
+
+    const now = new Date();
+    const delivery = await NewsletterDelivery.findOneAndUpdate({
+      userId: subscriber._id,
+      issueKey: window.issueKey,
+      $or: [
+        { status: 'pending' },
+        { status: 'failed', leaseUntil: { $lt: now } },
+        { status: 'sending', leaseUntil: { $lt: now } }
+      ]
+    }, {
+      $set: { status: 'sending', leaseUntil: new Date(now.getTime() + 10 * 60 * 1000), lastError: '' },
+      $inc: { attempts: 1 }
+    }, { new: true });
+
+    if (!delivery) continue;
+
+    try {
+      const currentUser = await User.findOne({
+        _id: subscriber._id,
+        'settings.newsletterOptIn': true,
+        'settings.newsletterOptInAt': { $lte: window.endsAt },
+        emailVerified: true,
+        accountStatus: 'active'
+      }).select('_id email name').lean();
+
+      if (!currentUser) {
+        await NewsletterDelivery.updateOne(
+          { _id: delivery._id },
+          { $set: { status: 'sent', sentAt: new Date(), leaseUntil: null, lastError: 'User opted out before delivery' } }
+        );
+        continue;
+      }
+
+      const unsubscribeUrl = getNewsletterUnsubscribeUrl(currentUser._id);
+      const listItems = announcements.map(item => {
+        const title = escapeHtml(item.title);
+        const body = escapeHtml(item.body);
+        const url = escapeHtml(item.url || '/index.html');
+        return `<li><a href="${getPrimaryFrontendUrl()}${url}">${title}</a><p>${body}</p></li>`;
+      }).join('');
+      const textItems = announcements.map(item =>
+        `- ${item.title}\n  ${item.body}\n  ${getPrimaryFrontendUrl()}${item.url || '/index.html'}`
+      ).join('\n\n');
+      const result = await sendEmailWithGmailSmtp({
+        to: currentUser.email,
+        subject: 'Yola AI Info Hub — weekly announcements',
+        html: `<h1>Yola AI Info Hub weekly announcements</h1><p>Hello ${escapeHtml(currentUser.name || 'there')},</p><p>Here are the announcements from the past week:</p><ul>${listItems}</ul><p><a href="${unsubscribeUrl}">Unsubscribe from this newsletter</a></p>`,
+        text: `Yola AI Info Hub weekly announcements\n\n${textItems}\n\nUnsubscribe: ${unsubscribeUrl}`
+      });
+
+      if (!result || !result.success) {
+        throw new Error('Email provider did not confirm delivery');
+      }
+
+      await NewsletterDelivery.updateOne(
+        { _id: delivery._id },
+        { $set: { status: 'sent', sentAt: new Date(), leaseUntil: null, lastError: '' } }
+      );
+    } catch (error) {
+      console.error(`Weekly newsletter delivery failed for user ${subscriber._id}:`, error.message || error);
+      await NewsletterDelivery.updateOne(
+        { _id: delivery._id },
+        { $set: { status: 'failed', leaseUntil: new Date(Date.now() + 15 * 60 * 1000), lastError: String(error.message || error).slice(0, 500) } }
+      );
+    }
+  }
+}
+
+let newsletterDigestRun = null;
+
+function sendWeeklyAnnouncementDigest() {
+  if (newsletterDigestRun) return newsletterDigestRun;
+  newsletterDigestRun = processWeeklyAnnouncementDigest().finally(() => {
+    newsletterDigestRun = null;
+  });
+  return newsletterDigestRun;
+}
+
+let weeklyNewsletterTimer = null;
+
+function startNewsletterScheduler() {
+  if (!emailConfigured || !NEWSLETTER_UNSUBSCRIBE_SECRET) {
+    console.warn('Weekly newsletters are disabled: configure Brevo and NEWSLETTER_UNSUBSCRIBE_SECRET.');
+    return;
+  }
+
+  if (weeklyNewsletterTimer) return;
+  const run = () => sendWeeklyAnnouncementDigest().catch(error => {
+    console.error('Weekly newsletter scheduler failed:', error);
+  });
+  run();
+  weeklyNewsletterTimer = setInterval(run, 60 * 1000);
+  if (typeof weeklyNewsletterTimer.unref === 'function') weeklyNewsletterTimer.unref();
+}
+
+function normalizeNotificationUrl(value) {
+  const url = String(value || '/index.html').trim();
+  if (!url.startsWith('/') || url.startsWith('//') || url.includes('\\')) return null;
+
+  try {
+    const parsed = new URL(url, getPrimaryFrontendUrl());
+    if (parsed.origin !== new URL(getPrimaryFrontendUrl()).origin) return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+}
+
+async function sendAnnouncementPushes(announcement, userIds) {
+  if (!webPushConfigured) return { sent: 0, failed: 0, skipped: true };
+  if (!userIds.length) return { sent: 0, failed: 0, skipped: false };
+
+  const subscriptions = await PushSubscription.find({ userId: { $in: userIds } }).lean();
+  const results = await Promise.allSettled(subscriptions.map(async subscription => {
+    try {
+      await webPush.sendNotification({
+        endpoint: subscription.endpoint,
+        expirationTime: subscription.expirationTime || null,
+        keys: subscription.keys
+      }, JSON.stringify({
+        title: announcement.category === 'EcoInfo'
+          ? `EcoInfo notification: ${announcement.title}`
+          : announcement.title,
+        body: announcement.body,
+        tag: `announcement-${announcement._id}`,
+        data: { url: announcement.url }
+      }));
+      return true;
+    } catch (error) {
+      if (error.statusCode === 404 || error.statusCode === 410) {
+        await PushSubscription.deleteOne({ _id: subscription._id });
+      } else {
+        console.error(`Web Push delivery failed for subscription ${subscription._id}:`, error.message || error);
+      }
+      throw error;
+    }
+  }));
+
+  const sent = results.filter(result => result.status === 'fulfilled').length;
+  return { sent, failed: results.length - sent, skipped: false };
+}
 
 // Chat History Schema - stores per-user, per-section chat histories
 const chatHistorySchema = new mongoose.Schema({
@@ -2386,7 +2687,7 @@ app.get('/api/admin/content', requireAdmin, (_req, res) => {
   }
 });
 
-app.get('/api/admin/content/:collection', requireAdmin, (req, res) => {
+app.get('/api/admin/content/:collection(centres|waste-categories|schedule|tips)', requireAdmin, (req, res) => {
   if (!isEcoInfoContentCollection(req.params.collection)) {
     return res.status(404).json({ error: 'EcoInfo content collection not found.' });
   }
@@ -3864,6 +4165,7 @@ app.get('/api/admin/content/professionals', requireContentAdmin, async (req, res
 app.post('/api/admin/content/professionals', requireContentAdmin, async (req, res) => {
   try {
     const payload = normalizeProfessionalPayload(req.body, { admin: true });
+    assertCanPublish(payload.status, payload.verificationStatus);
     payload.createdBy = req.session.userId;
     payload.updatedBy = req.session.userId;
     const professional = await Professional.create(payload);
@@ -3877,6 +4179,7 @@ app.post('/api/admin/content/professionals', requireContentAdmin, async (req, re
 app.put('/api/admin/content/professionals/:id', requireContentAdmin, async (req, res) => {
   try {
     const payload = normalizeProfessionalPayload(req.body, { admin: true });
+    assertCanPublish(payload.status, payload.verificationStatus);
     payload.updatedBy = req.session.userId;
     const professional = await Professional.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
     if (!professional) return res.status(404).json({ error: 'Professional not found' });
@@ -3897,6 +4200,14 @@ app.patch('/api/admin/content/professionals/:id/moderation', requireContentAdmin
       updates.verifiedBy = req.body.verificationStatus === 'verified' ? req.session.userId : undefined;
     }
     if (!Object.keys(updates).length) return res.status(400).json({ error: 'A valid status or verificationStatus is required' });
+    if (updates.status === 'published' || updates.verificationStatus) {
+      const current = await Professional.findById(req.params.id).select('status verificationStatus');
+      if (!current) return res.status(404).json({ error: 'Professional not found' });
+      assertCanPublish(
+        updates.status || current.status,
+        updates.verificationStatus || current.verificationStatus
+      );
+    }
     updates.updatedBy = req.session.userId;
     const professional = await Professional.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
     if (!professional) return res.status(404).json({ error: 'Professional not found' });
@@ -4445,7 +4756,7 @@ app.get('/api/me', async (req, res) => {
   const user = await User.findById(req.session.userId);
   if (!user) return res.json({ loggedIn: false });
   const avatar = user.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name || user.username)}&background=3182ce&color=fff`;
-  res.json({ loggedIn: true, username: user.username, name: user.name, email: user.email, phone: user.phone, state: user.state, lga: user.lga, address: user.address, postcode: user.postcode || '', profilePicture: user.profilePicture, avatar, role: user.role, accountStatus: user.accountStatus });
+  res.json({ loggedIn: true, verified: Boolean(user.emailVerified), username: user.username, name: user.name, email: user.email, phone: user.phone, state: user.state, lga: user.lga, address: user.address, postcode: user.postcode || '', profilePicture: user.profilePicture, avatar, role: user.role, accountStatus: user.accountStatus });
 });
 
 // Get public profile by username (limited fields)
@@ -4698,6 +5009,371 @@ app.post('/api/chat-history/:section/clear', async (req, res) => {
   }
 });
 
+app.get('/api/notifications/vapid-public-key', (req, res) => {
+  if (!webPushConfigured) {
+    return res.status(503).json({ error: 'Web Push is not configured on this server.' });
+  }
+  res.set('Cache-Control', 'public, max-age=3600');
+  return res.json({ publicKey: VAPID_PUBLIC_KEY });
+});
+
+app.get('/api/notifications', async (req, res) => {
+  try {
+    if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+    const [items, unreadCount] = await Promise.all([
+      UserNotification.find({ userId: req.session.userId })
+        .sort({ createdAt: -1 })
+        .limit(30)
+        .lean(),
+      UserNotification.countDocuments({ userId: req.session.userId, readAt: null })
+    ]);
+    return res.json({
+      items: items.map(item => ({
+        id: item._id,
+        title: item.title,
+        body: item.body,
+        url: item.url,
+        category: item.category || 'General',
+        read: Boolean(item.readAt),
+        createdAt: item.createdAt
+      })),
+      unreadCount
+    });
+  } catch (error) {
+    console.error('Notification inbox error:', error);
+    return res.status(500).json({ error: 'Unable to load notifications' });
+  }
+});
+
+app.patch('/api/notifications/read-all', async (req, res) => {
+  try {
+    if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+    await UserNotification.updateMany(
+      { userId: req.session.userId, readAt: null },
+      { $set: { readAt: new Date() } }
+    );
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Mark notifications read error:', error);
+    return res.status(500).json({ error: 'Unable to update notifications' });
+  }
+});
+
+app.patch('/api/notifications/:id/read', async (req, res) => {
+  try {
+    if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'Notification not found' });
+    const notification = await UserNotification.findOneAndUpdate(
+      { _id: req.params.id, userId: req.session.userId },
+      { $set: { readAt: new Date() } },
+      { new: true }
+    );
+    if (!notification) return res.status(404).json({ error: 'Notification not found' });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Mark notification read error:', error);
+    return res.status(500).json({ error: 'Unable to update notification' });
+  }
+});
+
+app.post('/api/notifications/ecoinfo/sync', ecoInfoNotificationSyncLimiter, async (req, res) => {
+  try {
+    if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+    const user = await User.findById(req.session.userId).select('accountStatus settings.pushNotifications');
+    if (!user || user.accountStatus !== 'active') {
+      return res.status(403).json({ error: 'An active account is required.' });
+    }
+
+    const alerts = Array.isArray(req.body?.alerts) ? req.body.alerts.slice(0, 10) : null;
+    if (!alerts) return res.status(400).json({ error: 'Alerts must be an array.' });
+
+    const newNotifications = [];
+    for (const alert of alerts) {
+      const title = String(alert?.title || '').trim();
+      const body = String(alert?.body || '').trim();
+      if (!title || title.length > 140 || !body || body.length > 2000) continue;
+
+      const sourceKey = getEcoInfoAlertSourceKey({ ...alert, title, body });
+      const rawTime = alert.at || alert.createdAt;
+      const sourceAt = rawTime ? new Date(rawTime) : new Date();
+      const createdAt = Number.isNaN(sourceAt.getTime()) ? new Date() : sourceAt;
+      let announcement;
+      try {
+        announcement = await NotificationAnnouncement.findOneAndUpdate(
+          { sourceKey },
+          {
+            $setOnInsert: {
+              sourceKey,
+              category: 'EcoInfo',
+              title,
+              body,
+              url: '/index.html?section=ecoinfo',
+              createdBy: user._id,
+              createdAt
+            }
+          },
+          { new: true, upsert: true, setDefaultsOnInsert: true }
+        );
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        announcement = await NotificationAnnouncement.findOne({ sourceKey });
+      }
+      if (!announcement) throw new Error('EcoInfo alert could not be saved.');
+
+      try {
+        const saved = await UserNotification.updateOne(
+          { userId: user._id, announcementId: announcement._id },
+          {
+            $setOnInsert: {
+              userId: user._id,
+              announcementId: announcement._id,
+              title: announcement.title,
+              body: announcement.body,
+              url: announcement.url,
+              category: 'EcoInfo',
+              readAt: null,
+              createdAt
+            }
+          },
+          { upsert: true }
+        );
+        if (saved.upsertedCount) newNotifications.push(announcement);
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+      }
+    }
+
+    let push = { sent: 0, failed: 0, skipped: !webPushConfigured };
+    if (newNotifications.length && user.settings?.pushNotifications !== false) {
+      try {
+        push = await sendAnnouncementPushes(newNotifications[0], [user._id]);
+        for (const announcement of newNotifications.slice(1)) {
+          const result = await sendAnnouncementPushes(announcement, [user._id]);
+          push.sent += result.sent;
+          push.failed += result.failed;
+        }
+      } catch (error) {
+        console.error('EcoInfo alert push delivery failed:', error);
+        push = { sent: 0, failed: newNotifications.length, skipped: false };
+      }
+    }
+
+    return res.json({ success: true, authenticated: true, added: newNotifications.length, push });
+  } catch (error) {
+    console.error('EcoInfo notification sync error:', error);
+    return res.status(500).json({ error: 'Unable to sync EcoInfo notifications' });
+  }
+});
+
+app.post('/api/notifications/subscribe', async (req, res) => {
+  try {
+    if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+    if (!webPushConfigured) return res.status(503).json({ error: 'Web Push is not configured on this server.' });
+
+    const subscription = req.body?.subscription || req.body || {};
+    const endpoint = String(subscription.endpoint || '').trim();
+    const p256dh = String(subscription.keys?.p256dh || '').trim();
+    const auth = String(subscription.keys?.auth || '').trim();
+    if (endpoint.length > 2048
+      || !isSupportedPushEndpoint(endpoint)
+      || !/^[A-Za-z0-9_-]{40,200}$/.test(p256dh)
+      || !/^[A-Za-z0-9_-]{16,100}$/.test(auth)) {
+      return res.status(400).json({ error: 'The push subscription is invalid.' });
+    }
+
+    const user = await User.findById(req.session.userId).select('accountStatus');
+    if (!user || user.accountStatus !== 'active') return res.status(403).json({ error: 'An active account is required.' });
+
+    const existing = await PushSubscription.findOne({ endpoint }).select('userId');
+    if (existing && String(existing.userId) !== String(user._id)) {
+      return res.status(409).json({ error: 'This push subscription belongs to another account.' });
+    }
+
+    await PushSubscription.findOneAndUpdate({ endpoint, userId: user._id }, {
+      $set: {
+        endpoint,
+        userId: user._id,
+        expirationTime: Number.isFinite(subscription.expirationTime) ? subscription.expirationTime : null,
+        keys: { p256dh, auth }
+      }
+    }, { upsert: true, new: true, runValidators: true });
+    await User.updateOne({ _id: user._id }, { $set: { 'settings.pushNotifications': true } });
+    return res.json({ success: true });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ error: 'This push subscription is already registered.' });
+    console.error('Save push subscription error:', error);
+    return res.status(500).json({ error: 'Unable to save push subscription' });
+  }
+});
+
+app.post('/api/notifications/unsubscribe', async (req, res) => {
+  try {
+    if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+    const endpoint = String(req.body?.endpoint || '').trim();
+    if (!endpoint) return res.status(400).json({ error: 'Push endpoint is required.' });
+    await Promise.all([
+      PushSubscription.deleteOne({ userId: req.session.userId, endpoint }),
+      User.updateOne({ _id: req.session.userId }, { $set: { 'settings.pushNotifications': false } })
+    ]);
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Remove push subscription error:', error);
+    return res.status(500).json({ error: 'Unable to remove push subscription' });
+  }
+});
+
+app.get('/api/admin/notifications', requireAdmin, async (req, res) => {
+  try {
+    const items = await NotificationAnnouncement.find({})
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .select('title body url category createdAt')
+      .lean();
+    return res.json({ items });
+  } catch (error) {
+    console.error('Admin notification list error:', error);
+    return res.status(500).json({ error: 'Unable to load announcements' });
+  }
+});
+
+app.post('/api/admin/notifications', requireAdmin, async (req, res) => {
+  try {
+    const title = String(req.body?.title || '').trim();
+    const body = String(req.body?.body || '').trim();
+    const url = normalizeNotificationUrl(req.body?.url);
+    const category = req.body?.category || 'General';
+    const requestedSourceKey = String(req.body?.sourceKey || '').trim();
+    if (!title || title.length > 140 || !body || body.length > 2000 || !url) {
+      return res.status(400).json({ error: 'Enter a title (1–140 characters), message (1–2000 characters), and valid internal link.' });
+    }
+    if (!['General', 'EcoInfo'].includes(category)) {
+      return res.status(400).json({ error: 'Notification category must be General or EcoInfo.' });
+    }
+    const sourceKey = category === 'EcoInfo'
+      ? getEcoInfoAlertSourceKey({ title, body })
+      : requestedSourceKey;
+    if ((category === 'EcoInfo' && requestedSourceKey && requestedSourceKey !== sourceKey)
+      || (requestedSourceKey && category !== 'EcoInfo')) {
+      return res.status(400).json({ error: 'EcoInfo notifications require a valid EcoInfo source key.' });
+    }
+
+    let announcement;
+    let announcementExisted = false;
+    if (sourceKey) {
+      announcementExisted = Boolean(await NotificationAnnouncement.exists({ sourceKey }));
+      announcement = await NotificationAnnouncement.findOneAndUpdate(
+        { sourceKey },
+        {
+          $setOnInsert: {
+            sourceKey,
+            title,
+            body,
+            url,
+            category,
+            createdBy: req.session.userId
+          }
+        },
+        { new: true, upsert: true, setDefaultsOnInsert: true }
+      );
+    } else {
+      announcement = await NotificationAnnouncement.create({ title, body, url, category, createdBy: req.session.userId });
+    }
+
+    const recipients = await User.find({ accountStatus: 'active' })
+      .select('_id settings.pushNotifications')
+      .lean();
+    const notificationRecords = recipients.map(user => ({
+      updateOne: {
+        filter: { userId: user._id, announcementId: announcement._id },
+        update: {
+          $setOnInsert: {
+            userId: user._id,
+            announcementId: announcement._id,
+            title: announcement.title,
+            body: announcement.body,
+            url: announcement.url,
+            category: announcement.category
+          }
+        },
+        upsert: true
+      }
+    }));
+    const notificationResult = notificationRecords.length
+      ? await UserNotification.bulkWrite(notificationRecords, { ordered: false })
+      : null;
+    const insertedRecipientIndexes = new Set(
+      Object.keys(notificationResult?.upsertedIds || {}).map(Number)
+    );
+    const newRecipients = recipients.filter((_user, index) => insertedRecipientIndexes.has(index));
+
+    const pushRecipients = newRecipients
+      .filter(user => user.settings?.pushNotifications !== false)
+      .map(user => user._id);
+    let pushResult;
+    try {
+      pushResult = await sendAnnouncementPushes(announcement, pushRecipients);
+    } catch (error) {
+      console.error(`Announcement ${announcement._id} was saved, but push delivery could not be completed:`, error);
+      pushResult = {
+        sent: 0,
+        failed: pushRecipients.length,
+        skipped: false,
+        error: 'Announcement saved, but push delivery could not be completed.'
+      };
+    }
+    return res.status(201).json({
+      success: true,
+      alreadyPublished: Boolean(announcementExisted && newRecipients.length === 0),
+      announcement: {
+        id: announcement._id,
+        title: announcement.title,
+        body: announcement.body,
+        url: announcement.url,
+        createdAt: announcement.createdAt
+      },
+      recipientCount: newRecipients.length,
+      push: pushResult
+    });
+  } catch (error) {
+    console.error('Publish notification announcement error:', error);
+    return res.status(500).json({ error: 'Unable to publish announcement' });
+  }
+});
+
+app.get('/api/newsletter/unsubscribe/:token', async (req, res) => {
+  try {
+    const userId = verifyUnsubscribeToken(
+      req.params.token,
+      NEWSLETTER_UNSUBSCRIBE_SECRET
+    );
+    if (!userId) return res.status(400).type('text').send('This unsubscribe link is invalid or has expired.');
+    res.set('Cache-Control', 'no-store');
+    return res.type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Unsubscribe</title><body><main><h1>Unsubscribe from the weekly newsletter</h1><p>Confirm below to stop receiving Yola AI Info Hub weekly newsletters.</p><form method="post" action="/api/newsletter/unsubscribe/${encodeURIComponent(req.params.token)}"><button type="submit">Unsubscribe</button></form></main></body></html>`);
+  } catch (error) {
+    console.error('Newsletter unsubscribe page error:', error);
+    return res.status(500).type('text').send('Unable to load your unsubscribe request.');
+  }
+});
+
+app.post('/api/newsletter/unsubscribe/:token', async (req, res) => {
+  try {
+    const userId = verifyUnsubscribeToken(
+      req.params.token,
+      NEWSLETTER_UNSUBSCRIBE_SECRET
+    );
+    if (!userId) return res.status(400).type('text').send('This unsubscribe link is invalid or has expired.');
+    await User.updateOne(
+      { _id: userId },
+      { $set: { 'settings.newsletterOptIn': false, 'settings.newsletterOptOutAt': new Date() } }
+    );
+    res.set('Cache-Control', 'no-store');
+    return res.type('html').send('<!doctype html><html lang="en"><meta charset="utf-8"><title>Newsletter unsubscribed</title><body><main><h1>You are unsubscribed</h1><p>You will no longer receive Yola AI Info Hub weekly newsletters.</p></main></body></html>');
+  } catch (error) {
+    console.error('Newsletter unsubscribe error:', error);
+    return res.status(500).type('text').send('Unable to process your unsubscribe request.');
+  }
+});
+
 // User Settings Endpoints
 // Get user settings
 app.get('/api/settings', async (req, res) => {
@@ -4725,13 +5401,29 @@ app.post('/api/settings', async (req, res) => {
       return res.status(401).json({ error: 'Not authenticated' });
     }
 
-    const { language, darkMode, emailNotifications, pushNotifications } = req.body;
+    const { language, darkMode, emailNotifications, pushNotifications, newsletterOptIn } = req.body;
 
     const updateData = {};
     if (language !== undefined) updateData['settings.language'] = language;
     if (darkMode !== undefined) updateData['settings.darkMode'] = darkMode;
     if (emailNotifications !== undefined) updateData['settings.emailNotifications'] = emailNotifications;
     if (pushNotifications !== undefined) updateData['settings.pushNotifications'] = pushNotifications;
+    if (newsletterOptIn !== undefined) {
+      if (typeof newsletterOptIn !== 'boolean') {
+        return res.status(400).json({ error: 'Newsletter preference must be true or false.' });
+      }
+      const currentUser = await User.findById(req.session.userId)
+        .select('settings.newsletterOptIn settings.newsletterOptInAt email emailVerified accountStatus');
+      if (!currentUser) return res.status(404).json({ error: 'User not found' });
+      if (newsletterOptIn && (currentUser.accountStatus !== 'active' || !currentUser.emailVerified || !currentUser.email)) {
+        return res.status(400).json({ error: 'An active account with a verified email is required to subscribe.' });
+      }
+      if (newsletterOptIn !== Boolean(currentUser.settings?.newsletterOptIn)) {
+        updateData['settings.newsletterOptInAt'] = newsletterOptIn ? new Date() : currentUser.settings?.newsletterOptInAt || null;
+        updateData['settings.newsletterOptOutAt'] = newsletterOptIn ? null : new Date();
+      }
+      updateData['settings.newsletterOptIn'] = newsletterOptIn;
+    }
 
     const user = await User.findByIdAndUpdate(
       req.session.userId,

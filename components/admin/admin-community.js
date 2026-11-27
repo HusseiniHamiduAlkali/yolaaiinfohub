@@ -5,33 +5,194 @@
 
   const categoryDetailTemplates = {
     'community-announcements': { announcement: { priority: '', issuingDepartment: '', reference: '', validFrom: '', validTo: '', affectedAreas: [], verified: false, keyPoints: [], actions: [], attachments: [], contactPoints: [] } },
-    'top-stories': { news: { section: '', kicker: '', updatedAt: '', takeaways: [], readMinutes: null, views: null, likes: null, authorDesk: '', authorAvatar: '', authorBio: '', authorBeat: '', authorEmail: '', authorSocial: '' } },
+    'top-stories': { news: { section: '', kicker: '', updatedAt: '', takeaways: [], bodyBlocks: [], readMinutes: null, views: null, likes: null, verified: true, authorDesk: '', authorAvatar: '', authorBio: '', authorBeat: '', authorEmail: '', authorSocial: '' } },
     'community-organisations': { organization: { acronym: '', type: '', foundedYear: null, registration: '', mission: '', about: [], focus: [], leaders: [], impact: [], hours: '' } },
     'activities-programs': { program: { type: '', host: '', lead: '', startDate: '', duration: '', schedule: '', venue: '', fee: '', ageRange: '', seats: null, filled: null, curriculum: [], eligibility: [], mentors: [] } },
     'health-services': { health: { providerType: '', services: [], hours: '', emergencyPhone: '', eligibility: '', facilities: [] } },
+    'agric-services': { agriculturalService: { serviceType: '', provider: '', services: [], coverage: [], hours: '', eligibility: '' } },
     'radio-tv-stations': { station: { stationType: '', establishedYear: null, tagline: '', frequencies: [], schedule: [], presenters: [], coverage: [], contactLines: [] } },
     events: { event: { type: '', startDate: '', endDate: '', durationDays: null, venue: '', price: '', host: '', agenda: [], speakers: [], faq: [] } },
     'sustainable-initiatives': { initiative: { type: '', lead: '', sdgs: [], progress: null, kpis: [], targets: [], phases: [], partners: [], beforeImage: '', afterImage: '' } }
   };
 
-  function updateCategoryDetailsHint(clearMismatchedDetails = false) {
+  const detailObjectArrayFields = {
+    news: {
+      bodyBlocks: ['type', 'text', 'detail']
+    },
+    announcement: {
+      attachments: ['name', 'type', 'size', 'url'],
+      contactPoints: ['name', 'role', 'phone', 'whatsapp']
+    },
+    organization: {
+      focus: ['icon', 'label'],
+      leaders: ['name', 'role', 'image'],
+      impact: ['value', 'label']
+    },
+    program: {
+      curriculum: ['period', 'title', 'description'],
+      mentors: ['name', 'role', 'image']
+    },
+    station: {
+      frequencies: ['band', 'value'],
+      schedule: ['time', 'title', 'language'],
+      presenters: ['name', 'role', 'image'],
+      contactLines: ['icon', 'label', 'value']
+    },
+    event: {
+      agenda: ['day', 'time', 'title', 'type'],
+      speakers: ['name', 'role', 'image'],
+      faq: ['question', 'answer']
+    },
+    agriculturalService: {},
+    initiative: {
+      kpis: ['icon', 'value', 'label'],
+      targets: ['label', 'current', 'target'],
+      phases: ['title', 'date', 'status']
+    }
+  };
+  const detailFieldLabels = {
+    sdgs: 'Sustainable Development Goals',
+    progress: 'Overall progress (%)',
+    beforeImage: 'Before photo URL',
+    afterImage: 'After photo URL',
+    issuingDepartment: 'Issuing department',
+    affectedAreas: 'Affected areas',
+    validFrom: 'Valid from',
+    validTo: 'Valid until',
+    readMinutes: 'Reading time (minutes)',
+    authorBio: 'Author biography',
+    foundedYear: 'Year founded',
+    startDate: 'Start date',
+    endDate: 'End date',
+    durationDays: 'Duration (days)',
+    emergencyPhone: 'Emergency phone',
+    establishedYear: 'Year established'
+  };
+  const detailLongTextFields = new Set(['about', 'mission', 'authorBio', 'description', 'eligibility', 'text']);
+  const detailNumberFields = new Set(['readMinutes', 'views', 'likes', 'foundedYear', 'seats', 'filled', 'establishedYear', 'durationDays', 'progress', 'current', 'target', 'day']);
+  const detailDateFields = new Set(['validFrom', 'validTo', 'startDate', 'endDate']);
+
+  function detailLabel(field) {
+    const labels = {
+      type: 'Block type',
+      text: 'Text or statistic value',
+      detail: 'Attribution or statistic description'
+    };
+    return detailFieldLabels[field] || labels[field] || field.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, char => char.toUpperCase());
+  }
+
+  function detailInput(field, value, group, arrayField, index) {
+    const itemField = arrayField || '';
+    const fieldValue = value === undefined || value === null ? '' : value;
+    const isNewsBodyBlockType = group === 'news' && arrayField === 'bodyBlocks' && field === 'type';
+    const inputType = typeof fieldValue === 'boolean' || field === 'verified' || field === 'whatsapp'
+      ? 'checkbox'
+      : detailNumberFields.has(field)
+        ? 'number'
+        : detailDateFields.has(field)
+          ? 'date'
+          : /^(url|website|image|beforeImage|afterImage|authorAvatar)$/i.test(field)
+            ? 'url'
+            : field === 'authorEmail'
+              ? 'email'
+              : 'text';
+    const attrs = [
+      'data-detail-field="' + escapeHtml(field) + '"',
+      arrayField ? 'data-detail-array="' + escapeHtml(arrayField) + '"' : '',
+      index === undefined ? '' : 'data-detail-index="' + index + '"',
+      itemField ? 'data-detail-item="' + escapeHtml(itemField) + '"' : '',
+      inputType === 'checkbox' ? (fieldValue ? 'checked' : '') : isNewsBodyBlockType ? '' : 'value="' + escapeHtml(inputType === 'date' ? String(fieldValue).slice(0, 10) : fieldValue) + '"',
+      inputType === 'number' && field === 'progress' ? 'min="0" max="100"' : '',
+      inputType === 'number' && field !== 'progress' ? 'step="any"' : ''
+    ].filter(Boolean).join(' ');
+    const control = inputType === 'checkbox'
+      ? '<input type="checkbox" ' + attrs + '>'
+      : isNewsBodyBlockType
+        ? '<select ' + attrs + '>' + [
+          ['p', 'Paragraph'],
+          ['h3', 'Section heading'],
+          ['quote', 'Pull quote'],
+          ['stat', 'Statistic']
+        ].map(([optionValue, label]) => '<option value="' + optionValue + '"' + (fieldValue === optionValue ? ' selected' : '') + '>' + label + '</option>').join('') + '</select>'
+      : detailLongTextFields.has(field)
+        ? '<textarea ' + attrs + '>' + escapeHtml(fieldValue) + '</textarea>'
+        : '<input type="' + inputType + '" ' + attrs + '>';
+    return '<label class="detail-field">' + escapeHtml(detailLabel(field)) + control + '</label>';
+  }
+
+  function renderCategoryDetails(details) {
     const category = document.getElementById('category').value;
     const template = categoryDetailTemplates[category];
-    const detailsInput = document.getElementById('category-details');
-    if (clearMismatchedDetails && detailsInput.value.trim()) {
-      try {
-        const current = JSON.parse(detailsInput.value);
-        const expectedGroup = template && Object.keys(template)[0];
-        if (!expectedGroup || Object.keys(current).some(key => key !== expectedGroup)) {
-          detailsInput.value = '';
-        }
-      } catch (error) {
-        // Keep invalid text so the save handler can report the JSON error.
-      }
+    const container = document.getElementById('category-details');
+    if (!template) {
+      container.innerHTML = '<p class="muted wide">Choose a community category to edit its details.</p>';
+      return;
     }
-    detailsInput.placeholder = template
-      ? JSON.stringify(template, null, 2)
-      : 'Choose a category to see its database field names.';
+
+    const group = Object.keys(template)[0];
+    const fields = template[group];
+    const values = details && details[group] && typeof details[group] === 'object' ? details[group] : {};
+    container.innerHTML = Object.entries(fields).map(([field, defaultValue]) => {
+      const value = values[field] === undefined ? defaultValue : values[field];
+      if (!Array.isArray(defaultValue)) return detailInput(field, value, group);
+      const itemFields = detailObjectArrayFields[group] && detailObjectArrayFields[group][field];
+      const rows = itemFields
+        ? (Array.isArray(value) ? value : []).map((item, index) =>
+          '<div class="detail-array-row" data-detail-row><div class="detail-array-fields">' +
+          itemFields.map(itemField => detailInput(itemField, item && item[itemField] === undefined && itemField === 'type' ? 'p' : item && item[itemField], group, field, index)).join('') +
+          '</div><button class="button button-danger detail-remove" type="button" data-detail-remove>Remove</button></div>'
+        ).join('')
+        : (Array.isArray(value) ? value : []).map((item, index) =>
+          '<div class="detail-array-row detail-simple-row" data-detail-row">' +
+          detailInput(field, item, group, field, index) +
+          '<button class="button button-danger detail-remove" type="button" data-detail-remove>Remove</button></div>'
+        ).join('');
+      return '<fieldset class="detail-array wide"><legend>' + escapeHtml(detailLabel(field)) +
+        '</legend><div class="detail-array-list" data-detail-list="' + escapeHtml(field) + '">' + rows +
+        '</div><button class="button detail-add" type="button" data-detail-add="' + escapeHtml(field) + '">Add ' +
+        escapeHtml(detailLabel(field).replace(/s$/, '').toLowerCase()) + '</button></fieldset>';
+    }).join('');
+    container.dataset.group = group;
+  }
+
+  function readCategoryDetails() {
+    const category = document.getElementById('category').value;
+    const template = categoryDetailTemplates[category];
+    if (!template) return {};
+    const group = Object.keys(template)[0];
+    const result = {};
+    Object.entries(template[group]).forEach(([field, defaultValue]) => {
+      if (Array.isArray(defaultValue)) {
+        const list = document.querySelector('[data-detail-list="' + field + '"]');
+        const itemFields = detailObjectArrayFields[group] && detailObjectArrayFields[group][field];
+        result[field] = list ? Array.from(list.querySelectorAll('[data-detail-row]')).map(row => {
+          if (!itemFields) {
+            const input = row.querySelector('[data-detail-field="' + field + '"]');
+            const value = input.value.trim();
+            return detailNumberFields.has(field) ? (value === '' ? null : Number(value)) : value;
+          }
+          const item = {};
+          itemFields.forEach(itemField => {
+            const input = row.querySelector('[data-detail-item="' + itemField + '"]');
+            if (!input) return;
+            if (input.type === 'checkbox') item[itemField] = input.checked;
+            else if (detailNumberFields.has(itemField)) item[itemField] = input.value === '' ? null : Number(input.value);
+            else item[itemField] = input.value.trim();
+          });
+          return item;
+        }).filter(item => item && (group === 'news' && field === 'bodyBlocks'
+          ? item.text.trim()
+          : typeof item !== 'object' || Object.values(item).some(value => value !== '' && value !== null && value !== false))) : [];
+        return;
+      }
+
+      const input = document.querySelector('[data-detail-field="' + field + '"]');
+      if (!input) return;
+      if (input.type === 'checkbox') result[field] = input.checked;
+      else if (detailNumberFields.has(field)) result[field] = input.value === '' ? null : Number(input.value);
+      else result[field] = input.value.trim();
+    });
+    return { [group]: result };
   }
 
   function contentTypeForCategory(category) {
@@ -55,15 +216,52 @@
     if (!node) return;
     node.textContent = message;
     node.className = 'status ' + (type || 'info');
+    node.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+  }
+
+  function friendlyRequestError(error) {
+    if (error.status === 401) {
+      return 'Your admin session may have expired. Sign in again, then retry.';
+    }
+    if (error.status === 403) {
+      return 'This account could not make that change. Refresh the page and check that you have community content admin access.';
+    }
+    if (error.status === 400) {
+      return 'Please check the record fields and category-specific details. ' + error.message;
+    }
+    if (error.status === 404) {
+      return 'This record could not be found. Reload the records list and try again.';
+    }
+    if (error.status === 409) {
+      return 'A record with this slug already exists. Change the slug or select the existing record.';
+    }
+    if (error.status >= 500) {
+      return 'The community service had a problem saving this record. Your changes were not confirmed; please try again shortly.';
+    }
+    if (error.isNetworkError) {
+      return 'Could not connect to the community service. Check that the backend is running and your connection is working, then retry.';
+    }
+    return error.message || 'Something went wrong. Please try again.';
   }
 
   function request(url, options = {}) {
     return fetch(apiBase() + url, Object.assign({
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' }
-    }, options)).then(async (response) => {
+    }, options)).catch((error) => {
+      if (error instanceof TypeError) {
+        const networkError = new Error(error.message);
+        networkError.isNetworkError = true;
+        throw networkError;
+      }
+      throw error;
+    }).then(async (response) => {
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || 'Request failed');
+      if (!response.ok) {
+        const requestError = new Error(payload.error || 'Request failed');
+        requestError.status = response.status;
+        throw requestError;
+      }
       return payload;
     });
   }
@@ -102,30 +300,25 @@
     el.value = value || '';
   }
 
+  function renderRelatedLinks(links = []) {
+    const container = document.getElementById('related-links-list');
+    container.innerHTML = (Array.isArray(links) ? links : []).map((link, index) =>
+      '<div class="detail-array-row" data-related-link-row><div class="detail-array-fields">' +
+      '<label class="detail-field">Link title<input type="text" data-related-link-label value="' + escapeHtml(link && link.label) + '" placeholder="Read more" /></label>' +
+      '<label class="detail-field">Web address<input type="text" data-related-link-url value="' + escapeHtml(link && link.url) + '" placeholder="https://example.com or /local-page.html" /></label>' +
+      '</div><button class="button button-danger detail-remove" type="button" data-related-link-remove aria-label="Remove related link ' + (index + 1) + '">Remove</button></div>'
+    ).join('');
+  }
+
+  function readRelatedLinks() {
+    return Array.from(document.querySelectorAll('[data-related-link-row]')).map((row) => ({
+      label: row.querySelector('[data-related-link-label]').value.trim(),
+      url: row.querySelector('[data-related-link-url]').value.trim()
+    }));
+  }
+
   function formPayload() {
-    const rawLinks = (() => {
-      const value = document.getElementById('links').value.trim();
-      if (!value) return [];
-      try {
-        return JSON.parse(value);
-      } catch (error) {
-        throw new Error('Related links must be valid JSON.');
-      }
-    })();
-    const details = (() => {
-      const value = document.getElementById('category-details').value.trim();
-      if (!value) return {};
-      let parsed;
-      try {
-        parsed = JSON.parse(value);
-      } catch (error) {
-        throw new Error('Category-specific details must be valid JSON.');
-      }
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('Category-specific details must be a JSON object.');
-      }
-      return parsed;
-    })();
+    const details = readCategoryDetails();
 
     const title = document.getElementById('title').value.trim();
     const excerpt = document.getElementById('excerpt').value.trim();
@@ -172,7 +365,7 @@
         website: document.getElementById('contact-website').value.trim()
       },
       details,
-      links: Array.isArray(rawLinks) ? rawLinks.map(item => ({ label: String(item.label || ''), url: String(item.url || '') })).filter(link => link.label || link.url) : []
+      links: readRelatedLinks().filter(link => link.label || link.url)
     };
   }
 
@@ -214,8 +407,8 @@
     document.getElementById('category').value = 'community-announcements';
     document.getElementById('location-state').value = 'Adamawa';
     document.getElementById('location-lga').value = 'Yola';
-    document.getElementById('category-details').value = '';
-    updateCategoryDetailsHint();
+    renderRelatedLinks();
+    renderCategoryDetails();
   }
 
   function fillForm(record) {
@@ -251,14 +444,13 @@
     setValue('contact-phone', item.contact && item.contact.phone ? item.contact.phone : '');
     setValue('contact-email', item.contact && item.contact.email ? item.contact.email : '');
     setValue('contact-website', item.contact && item.contact.website ? item.contact.website : '');
-    document.getElementById('links').value = item.links && item.links.length ? JSON.stringify(item.links, null, 2) : '';
-    document.getElementById('category-details').value = item.details && Object.keys(item.details).length
-      ? JSON.stringify(item.details, null, 2)
-      : '';
-    updateCategoryDetailsHint();
+    renderRelatedLinks(item.links);
+    renderCategoryDetails(item.details);
   }
 
-  function loadRecords(selectedId) {
+  function loadRecords(selectedId, options = {}) {
+    const showStatus = options.showStatus !== false;
+    if (showStatus) status('Loading community records…', 'info');
     return request('/api/admin/content/community').then((data) => {
       state.records = data.items || [];
       if (selectedId) {
@@ -266,9 +458,13 @@
         if (state.selected) fillForm(state.selected);
       }
       renderRecords();
-      status('Loaded ' + state.records.length + ' community records.', 'success');
+      if (showStatus) {
+        status('Community records are ready. ' + state.records.length + ' record' + (state.records.length === 1 ? '' : 's') + ' loaded.', 'success');
+      }
+      return true;
     }).catch((error) => {
-      status(error.message, 'error');
+      if (showStatus) status(friendlyRequestError(error), 'error');
+      return false;
     });
   }
 
@@ -282,7 +478,55 @@
     renderRecords();
   });
 
-  document.getElementById('category').addEventListener('change', () => updateCategoryDetailsHint(true));
+  document.getElementById('category').addEventListener('change', () => renderCategoryDetails());
+  document.getElementById('add-related-link').addEventListener('click', () => {
+    renderRelatedLinks([...readRelatedLinks(), { label: '', url: '' }]);
+    const rows = document.querySelectorAll('[data-related-link-row]');
+    rows[rows.length - 1].querySelector('[data-related-link-label]').focus();
+  });
+  document.getElementById('related-links-list').addEventListener('click', (event) => {
+    const removeButton = event.target.closest('[data-related-link-remove]');
+    if (!removeButton) return;
+    const row = removeButton.closest('[data-related-link-row]');
+    if (!row) return;
+    const rows = Array.from(document.querySelectorAll('[data-related-link-row]'));
+    const index = rows.indexOf(row);
+    const links = readRelatedLinks();
+    links.splice(index, 1);
+    renderRelatedLinks(links);
+  });
+  document.getElementById('category-details').addEventListener('click', (event) => {
+    const addButton = event.target.closest('[data-detail-add]');
+    if (addButton) {
+      const category = document.getElementById('category').value;
+      const template = categoryDetailTemplates[category];
+      if (!template) return;
+      const group = Object.keys(template)[0];
+      const field = addButton.dataset.detailAdd;
+      const itemFields = detailObjectArrayFields[group] && detailObjectArrayFields[group][field];
+      const current = readCategoryDetails()[group];
+      current[field].push(itemFields
+        ? Object.fromEntries(itemFields.map(itemField => [itemField, itemField === 'whatsapp' ? false : itemField === 'type' && group === 'news' && field === 'bodyBlocks' ? 'p' : '']))
+        : (detailNumberFields.has(field) ? null : ''));
+      renderCategoryDetails({ [group]: current });
+      return;
+    }
+
+    const removeButton = event.target.closest('[data-detail-remove]');
+    if (!removeButton) return;
+    const row = removeButton.closest('[data-detail-row]');
+    const list = removeButton.closest('[data-detail-list]');
+    if (!row || !list) return;
+    const category = document.getElementById('category').value;
+    const group = Object.keys(categoryDetailTemplates[category] || {})[0];
+    if (!group) return;
+    const current = readCategoryDetails()[group];
+    const rows = Array.from(list.querySelectorAll('[data-detail-row]'));
+    const index = rows.indexOf(row);
+    if (index < 0) return;
+    current[list.dataset.detailList].splice(index, 1);
+    renderCategoryDetails({ [group]: current });
+  });
 
   document.getElementById('reset-form').addEventListener('click', () => {
     if (state.selected) {
@@ -295,17 +539,26 @@
   document.getElementById('delete-record').addEventListener('click', () => {
     const id = document.getElementById('record-id').value;
     if (!id || !window.confirm('Delete this community record?')) return;
+    const deleteButton = document.getElementById('delete-record');
+    deleteButton.disabled = true;
+    status('Deleting community record…', 'info');
     request('/api/admin/content/community/' + encodeURIComponent(id), { method: 'DELETE' })
       .then(() => {
-        status('Record deleted.', 'success');
         clearForm();
-        return loadRecords();
+        return loadRecords(undefined, { showStatus: false }).then((loaded) => {
+          status(loaded
+            ? 'Community record deleted.'
+            : 'The record was deleted, but the list could not refresh. Reload this page to confirm.', loaded ? 'success' : 'error');
+        });
       })
-      .catch((error) => status(error.message, 'error'));
+      .catch((error) => status(friendlyRequestError(error), 'error'))
+      .finally(() => { deleteButton.disabled = false; });
   });
 
   document.getElementById('community-form').addEventListener('submit', (event) => {
     event.preventDefault();
+    const saveButton = document.getElementById('save-record');
+    if (saveButton.disabled) return;
     const id = document.getElementById('record-id').value;
     let payload;
     try {
@@ -315,6 +568,11 @@
       return;
     }
 
+    const recordTitle = payload.title.en || payload.slug;
+    saveButton.disabled = true;
+    saveButton.textContent = payload.status === 'published' ? 'Publishing…' : 'Saving…';
+    status((payload.status === 'published' ? 'Publishing “' : 'Saving “') + recordTitle + '”…', 'info');
+
     const requestOptions = {
       method: id ? 'PUT' : 'POST',
       body: JSON.stringify(payload)
@@ -323,16 +581,22 @@
     request(id ? '/api/admin/content/community/' + encodeURIComponent(id) : '/api/admin/content/community', requestOptions)
       .then((data) => {
         const saved = data.item;
-        const message = saved && saved.status === 'published'
-          ? 'Record saved and published.'
-          : 'Record saved as ' + ((saved && saved.status) || payload.status) + '. Publish it to display it on the community page.';
-        return loadRecords(saved && saved.id).then(() => {
-          if (saved && state.selected && state.selected.id === saved.id) {
-            status(message, 'success');
+        const savedStatus = (saved && saved.status) || payload.status;
+        return loadRecords(saved && saved.id, { showStatus: false }).then((loaded) => {
+          if (!loaded) {
+            status('Your changes were saved, but the records list could not refresh. Reload this page to confirm the latest status.', 'error');
+            return;
           }
+          status(savedStatus === 'published'
+            ? '“' + recordTitle + '” is published and available on the community page.'
+            : '“' + recordTitle + '” was saved as ' + savedStatus + '. It will not appear publicly until published.', 'success');
         });
       })
-      .catch((error) => status(error.message, 'error'));
+      .catch((error) => status(friendlyRequestError(error), 'error'))
+      .finally(() => {
+        saveButton.disabled = false;
+        saveButton.textContent = 'Save record';
+      });
   });
 
   clearForm();

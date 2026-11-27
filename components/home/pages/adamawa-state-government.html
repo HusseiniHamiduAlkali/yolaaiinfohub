@@ -416,7 +416,7 @@ const root=document.documentElement,themeButton=$('#theme');const setT=t=>{const
 let saved;try{saved=localStorage.getItem('yola-theme')}catch(e){}setT(saved||'light');
 themeButton.onclick=()=>{const theme=root.dataset.theme==='dark'?'light':'dark';setT(theme);try{localStorage.setItem('yola-theme',theme)}catch(e){}};
 addEventListener('storage',e=>{if(e.key==='yola-theme')setT(e.newValue||'light')});
-$('#back').onclick=()=>{if(history.length>1&&document.referrer)history.back();else location.href='/'};
+$('#back').onclick=()=>history.length>1?history.back():location.href='/';
 $('#totop').onclick=()=>scrollTo({top:0});
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
 const obs=()=>document.querySelectorAll('.reveal:not(.in)').forEach(el=>io.observe(el));obs();new MutationObserver(obs).observe(document.body,{childList:true,subtree:true});

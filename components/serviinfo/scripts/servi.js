@@ -50,63 +50,107 @@
         if (joinForm) {
             populateCategoryAndAreaDropdowns();
             var success = document.getElementById("joinSuccess");
+            var isSubmitting = false;
+
+            function showJoinMessage(titleText, messageText, isError) {
+                if (!success) return;
+                var icon = success.querySelector("i");
+                var content = success.querySelector("div");
+                if (icon) {
+                    icon.className = isError
+                        ? "fas fa-circle-exclamation"
+                        : "fas fa-circle-check";
+                }
+                if (content) {
+                    var title = document.createElement("strong");
+                    title.textContent = titleText;
+                    var detail = document.createElement("div");
+                    detail.textContent = messageText;
+                    content.replaceChildren(title, detail);
+                }
+                success.classList.toggle("form-error-state", isError);
+                success.setAttribute("role", isError ? "alert" : "status");
+                success.setAttribute("aria-live", isError ? "assertive" : "polite");
+                success.hidden = false;
+                success.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+
             joinForm.addEventListener("submit", async function (e) {
                 e.preventDefault();
                 var valid = true;
+                var firstInvalidField = null;
 
-                joinForm.querySelectorAll("[required]").forEach(function (field) {
+                joinForm.querySelectorAll("input, select, textarea").forEach(function (field) {
                     var wrap = field.closest(".form-field");
                     var err = wrap ? wrap.querySelector(".form-error") : null;
-                    var ok = field.checkValidity() && field.value.trim() !== "";
+                    var ok = field.checkValidity() && (!field.required || field.value.trim() !== "");
                     if (wrap) wrap.classList.toggle("invalid", !ok);
-                    if (err) err.textContent = ok ? "" : (field.validationMessage || "This field is required.");
-                    if (!ok && valid) { field.focus(); }
+                    field.setAttribute("aria-invalid", ok ? "false" : "true");
+                    if (err) err.textContent = ok ? "" : (field.validationMessage || "Please check this field.");
+                    if (!ok && !firstInvalidField) firstInvalidField = field;
                     if (!ok) valid = false;
                 });
 
-                if (!valid) { if (success) success.hidden = true; return; }
+                if (!valid) {
+                    if (success) success.hidden = true;
+                    if (firstInvalidField) firstInvalidField.focus();
+                    return;
+                }
+                if (isSubmitting) return;
+
                 var submitButton = joinForm.querySelector('button[type="submit"]');
                 var apiBase = typeof window.getApiBase === "function" ? window.getApiBase() : (window.API_BASE || window.location.origin);
+                var formData = new FormData(joinForm);
+                function fieldValue(name) {
+                    return String(formData.get(name) || "").trim();
+                }
                 var payload = {
-                    displayName: document.getElementById("fullName").value.trim(),
-                    profession: document.getElementById("profession").value.trim(),
-                    category: document.getElementById("category").value,
-                    area: document.getElementById("area").value,
-                    postcode: document.getElementById("join-postcode").value.trim(),
-                    yearsExperience: Number(document.getElementById("experience").value),
-                    phone: document.getElementById("phone").value.trim(),
-                    email: document.getElementById("email").value.trim(),
-                    price: document.getElementById("price").value.trim(),
-                    skills: document.getElementById("skills").value,
-                    bio: document.getElementById("bio").value.trim()
+                    displayName: fieldValue("fullName"),
+                    profession: fieldValue("profession"),
+                    category: fieldValue("category"),
+                    area: fieldValue("area"),
+                    postcode: fieldValue("postcode"),
+                    yearsExperience: Number(fieldValue("experience")),
+                    phone: fieldValue("phone"),
+                    email: fieldValue("email"),
+                    price: fieldValue("price"),
+                    serviceTags: fieldValue("skills").split(",").map(function (skill) {
+                        return skill.trim();
+                    }).filter(Boolean),
+                    bio: fieldValue("bio")
                 };
-                if (submitButton) submitButton.disabled = true;
+                isSubmitting = true;
+                if (submitButton) {
+                    submitButton.disabled = true;
+                    submitButton.setAttribute("aria-busy", "true");
+                }
                 try {
                     var response = await fetch(apiBase + "/api/content/professionals/submissions", {
                         method: "POST",
+                        credentials: "include",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(payload)
                     });
                     var result = await response.json().catch(function () { return {}; });
                     if (!response.ok) throw new Error(result.error || "Unable to submit your listing.");
-                    if (success) {
-                        var title = document.createElement("strong");
-                        title.textContent = "Listing submitted for review.";
-                        var detail = document.createElement("div");
-                        detail.textContent = result.message || "Our team will review your details and reach out on the number you provided.";
-                        success.replaceChildren(title, detail);
-                        success.hidden = false;
-                        success.scrollIntoView({ behavior: "smooth", block: "center" });
-                    }
+                    showJoinMessage(
+                        "Listing submitted for review.",
+                        result.message || "Our team will review your details and reach out on the number you provided.",
+                        false
+                    );
                     joinForm.reset();
                 } catch (error) {
-                    if (success) {
-                        success.hidden = false;
-                        success.textContent = error.message || "Unable to submit your listing. Please try again.";
-                        success.scrollIntoView({ behavior: "smooth", block: "center" });
-                    }
+                    showJoinMessage(
+                        "Submission could not be sent.",
+                        error.message || "Unable to submit your listing. Please try again.",
+                        true
+                    );
                 } finally {
-                    if (submitButton) submitButton.disabled = false;
+                    isSubmitting = false;
+                    if (submitButton) {
+                        submitButton.disabled = false;
+                        submitButton.removeAttribute("aria-busy");
+                    }
                 }
             });
 
@@ -126,14 +170,18 @@
             }
 
             joinForm.querySelectorAll("input, select, textarea").forEach(function (field) {
-                field.addEventListener("input", function () {
+                function updateFieldValidation() {
                     var wrap = field.closest(".form-field");
-                    if (wrap && wrap.classList.contains("invalid") && field.value.trim() !== "") {
-                        wrap.classList.remove("invalid");
+                    if (wrap && wrap.classList.contains("invalid")) {
+                        var ok = field.checkValidity() && (!field.required || field.value.trim() !== "");
+                        wrap.classList.toggle("invalid", !ok);
+                        field.setAttribute("aria-invalid", ok ? "false" : "true");
                         var err = wrap.querySelector(".form-error");
-                        if (err) err.textContent = "";
+                        if (err) err.textContent = ok ? "" : (field.validationMessage || "Please check this field.");
                     }
-                });
+                }
+                field.addEventListener("input", updateFieldValidation);
+                field.addEventListener("change", updateFieldValidation);
             });
         }
 

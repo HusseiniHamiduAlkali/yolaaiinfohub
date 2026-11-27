@@ -83,7 +83,12 @@ async function loadDatabaseSchools() {
           if (!response.ok) throw new Error('School directory request failed');
           return response.json();
         });
-    if (!Array.isArray(data.items) || !data.items.length) {
+    if (!Array.isArray(data.items)) {
+      throw new Error('School directory returned an invalid response');
+    }
+    if (!data.items.length) {
+      schoolSection.dataset.databaseLoaded = 'true';
+      delete schoolSection.dataset.databaseFetchFailed;
       if (window.setupInlineOfflineCardFallback) {
         window.setupInlineOfflineCardFallback();
       }
@@ -105,6 +110,7 @@ async function loadDatabaseSchools() {
       </article>`).join('');
 
     schoolSection.dataset.databaseLoaded = 'true';
+    delete schoolSection.dataset.databaseFetchFailed;
     if (window.setupInlineOfflineCardFallback) {
       window.setupInlineOfflineCardFallback();
     }
@@ -113,6 +119,7 @@ async function loadDatabaseSchools() {
     }
   } catch (error) {
     console.warn('Database schools unavailable; keeping static school cards:', error);
+    schoolSection.dataset.databaseFetchFailed = 'true';
     if (window.setupInlineOfflineCardFallback) {
       window.setupInlineOfflineCardFallback();
     }

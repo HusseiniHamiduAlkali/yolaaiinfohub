@@ -286,8 +286,8 @@ app.get("/api/admin/stats", auth, (_req, res) => {
 app.post("/api/admin/alerts", auth, (req, res) => {
   const { title, body, level = "info" } = req.body || {};
   if (!title || !body) return res.status(400).json({ error: "title and body are required" });
-  db.prepare("INSERT INTO alerts (title, body, level, at) VALUES (?, ?, ?, ?)").run(title, body, level, nowIso());
-  res.status(201).json({ ok: true });
+  const result = db.prepare("INSERT INTO alerts (title, body, level, at) VALUES (?, ?, ?, ?)").run(title, body, level, nowIso());
+  res.status(201).json({ ok: true, id: result.lastInsertRowid });
 });
 
 app.get("/api/alerts", (_req, res) => {

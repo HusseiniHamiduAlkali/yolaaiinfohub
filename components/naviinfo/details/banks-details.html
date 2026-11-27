@@ -191,7 +191,7 @@ footer.site .cols{grid-template-columns:1.4fr repeat(3,1fr)}
 <div class="mobile-bar">
 <div class="brand-mark">&#127974;</div>
 <div><strong id="mbName">Bank Name</strong><small id="mbType">Banking Institution</small></div>
-<a href="#" class="back">&larr; Back</a>
+<a href="/?section=naviinfo" class="back" onclick="if(history.length>1){event.preventDefault();history.back();}">&larr; Back</a>
 </div>
 
 <header class="corp-head">
@@ -526,4 +526,3 @@ btt.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'
 <script src="/components/naviinfo/details/database-detail.js"></script>
 </body>
 </html>
-

@@ -51,6 +51,10 @@ window.SettingsPage = {
             <div class="settings-item">
               <label class="settings-label"><input type="checkbox" id="notification-push" checked> <span data-i18n="push_notifications">Push Notifications</span></label>
             </div>
+            <div class="settings-item">
+              <label class="settings-label"><input type="checkbox" id="newsletter-opt-in"> <span data-i18n="weekly_newsletter">Weekly announcements newsletter</span></label>
+            </div>
+            <p id="notification-preference-status" class="notification-preference-status" role="status" aria-live="polite"></p>
           </div>
 
 
@@ -234,12 +238,16 @@ async function loadSettingsFromServer() {
       // Apply settings to UI (with null checks)
       const emailNotif = document.getElementById('notification-email');
       const pushNotif = document.getElementById('notification-push');
+      const newsletterOptIn = document.getElementById('newsletter-opt-in');
       
       if (emailNotif && settings.emailNotifications !== undefined) {
         emailNotif.checked = settings.emailNotifications;
       }
       if (pushNotif && settings.pushNotifications !== undefined) {
         pushNotif.checked = settings.pushNotifications;
+      }
+      if (newsletterOptIn) {
+        newsletterOptIn.checked = settings.newsletterOptIn === true;
       }
       
       // Apply dark mode
@@ -299,10 +307,20 @@ async function saveSettingToServer(settingKey, value) {
     
     if (!response.ok) {
       console.error('Failed to save setting to server');
+      return false;
     }
+    return true;
   } catch (error) {
     console.error('Error saving setting to server:', error);
+    return false;
   }
+}
+
+function showNotificationPreferenceStatus(message, isError = false) {
+  const status = document.getElementById('notification-preference-status');
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle('is-error', isError);
 }
 
 function setupServerSettingsListeners() {
@@ -319,13 +337,62 @@ function setupServerSettingsListeners() {
   const pushNotif = document.getElementById('notification-push');
   if (pushNotif) {
     pushNotif.addEventListener('change', async function() {
-      saveSettingToServer('pushNotifications', this.checked);
-      saveAccountPreference('app_push_notifications', this.checked ? 'enabled' : 'disabled');
       if (this.checked) {
-        // Request permission when enabled
-        if (window.NotificationManager) {
-          await window.NotificationManager.requestPermission();
+        this.disabled = true;
+        try {
+          if (!window.NotificationManager) throw new Error('Push notifications are unavailable.');
+          await window.NotificationManager.subscribeToPushNotifications();
+          if (!await saveSettingToServer('pushNotifications', true)) throw new Error('Could not save your push preference.');
+          saveAccountPreference('app_push_notifications', 'enabled');
+          showNotificationPreferenceStatus('Push notifications are enabled.');
+        } catch (error) {
+          this.checked = false;
+          if (window.NotificationManager) {
+            try {
+              await window.NotificationManager.unsubscribeFromPushNotifications();
+            } catch (rollbackError) {
+              console.error('Could not roll back push subscription:', rollbackError);
+            }
+          }
+          await saveSettingToServer('pushNotifications', false);
+          saveAccountPreference('app_push_notifications', 'disabled');
+          showNotificationPreferenceStatus(error.message || 'Could not enable push notifications.', true);
+        } finally {
+          this.disabled = false;
         }
+      } else {
+        this.disabled = true;
+        try {
+          if (window.NotificationManager) await window.NotificationManager.unsubscribeFromPushNotifications();
+          const saved = await saveSettingToServer('pushNotifications', false);
+          if (!saved) throw new Error('Could not save your push preference.');
+          saveAccountPreference('app_push_notifications', 'disabled');
+          showNotificationPreferenceStatus('Push notifications are disabled.');
+        } catch (error) {
+          this.checked = true;
+          showNotificationPreferenceStatus(error.message || 'Could not disable push notifications.', true);
+        } finally {
+          this.disabled = false;
+        }
+      }
+    });
+  }
+
+  const newsletterOptIn = document.getElementById('newsletter-opt-in');
+  if (newsletterOptIn) {
+    newsletterOptIn.addEventListener('change', async function() {
+      this.disabled = true;
+      try {
+        const saved = await saveSettingToServer('newsletterOptIn', this.checked);
+        if (!saved) throw new Error('Could not save your newsletter preference.');
+        showNotificationPreferenceStatus(this.checked
+          ? 'You are subscribed to the weekly announcements newsletter.'
+          : 'You are unsubscribed from the weekly announcements newsletter.');
+      } catch (error) {
+        this.checked = !this.checked;
+        showNotificationPreferenceStatus(error.message || 'Could not save your newsletter preference.', true);
+      } finally {
+        this.disabled = false;
       }
     });
   }

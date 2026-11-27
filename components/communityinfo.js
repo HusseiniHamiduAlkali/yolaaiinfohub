@@ -90,6 +90,7 @@ window.renderSection = function() {
     'community-organisations',
     'activities-programs',
     'health-services',
+    'agric-services',
     'radio-tv-stations',
     'events',
     'sustainable-initiatives'
@@ -111,9 +112,7 @@ window.renderSection = function() {
     return `<img${className ? ` class="${className}"` : ''} src="${escapeHtml(url)}" alt="${escapeHtml(image.alt || record.title || '')}" loading="lazy" />`;
   }
 
-  function recordLink(record, fallbackLabel, category) {
-    const link = Array.isArray(record.links) ? record.links[0] : null;
-    const suppliedUrl = safeContentUrl(link && link.url);
+  function recordLink(record, category) {
     const detailPages = {
       'community-announcements': 'community-announcement-details.html',
       'top-stories': 'news-bulletin-details.html',
@@ -127,54 +126,28 @@ window.renderSection = function() {
     const detailUrl = detailPage
       ? '/components/communityinfo/details/' + detailPage + '?id=' + encodeURIComponent(record.slug || '')
       : '/components/communityinfo/community-content-details.html?slug=' + encodeURIComponent(record.slug || '');
-    const href = detailPage || !suppliedUrl || suppliedUrl === '#' ? detailUrl : suppliedUrl;
-    const label = link && link.label ? link.label : fallbackLabel;
-    return { href: escapeHtml(href), label: escapeHtml(label) };
-  }
-
-  function recordDetailsSummary(record, category) {
-    const groups = {
-      'community-announcements': ['announcement', ['priority', 'issuingDepartment', 'affectedAreas']],
-      'top-stories': ['news', ['section', 'kicker']],
-      'community-organisations': ['organization', ['type', 'acronym', 'foundedYear']],
-      'activities-programs': ['program', ['type', 'schedule', 'venue']],
-      'health-services': ['health', ['providerType', 'hours']],
-      'radio-tv-stations': ['station', ['stationType', 'tagline', 'frequencies']],
-      events: ['event', ['type', 'venue']],
-      'sustainable-initiatives': ['initiative', ['type', 'lead', 'progress']]
-    };
-    const [group, fields] = groups[category] || [];
-    const details = group && record.details && record.details[group];
-    if (!details) return '';
-
-    const values = fields.map((field) => {
-      const value = details[field];
-      if (value === undefined || value === null || value === '') return '';
-      if (field === 'frequencies' && Array.isArray(value)) {
-        return value.map(item => [item.band, item.value].filter(Boolean).join(' ')).filter(Boolean).join(', ');
-      }
-      if (Array.isArray(value)) return value.filter(Boolean).join(', ');
-      if (field === 'progress' && Number.isFinite(Number(value))) return Number(value) + '% complete';
-      if (field === 'foundedYear') return 'Since ' + value;
-      return String(value);
-    }).filter(Boolean);
-
-    return values.length ? `<p class="community-record-meta">${escapeHtml(values.join(' · '))}</p>` : '';
+    return escapeHtml(detailUrl);
   }
 
   function renderCommunityRecord(record, category) {
     const title = escapeHtml(record.title || 'Community update');
     const excerpt = escapeHtml(record.excerpt || record.summary || '');
     const imageMarkup = recordImage(record);
-    const linkLabel = category === 'community-announcements'
-      ? 'More info →'
-      : category === 'top-stories' ? 'Full report →' : 'Learn more →';
-    const link = recordLink(record, linkLabel, category);
+    const link = recordLink(record, category);
     const paragraph = excerpt ? `<p>${excerpt}</p>` : '';
-    const detailSummary = recordDetailsSummary(record, category);
+    // Inline cards use filled buttons only for their visual card variants. The
+    // remaining categories use the shared card-body text-link treatment.
+    const learnMoreClass = ['community-announcements', 'top-stories', 'radio-tv-stations'].includes(category)
+      ? ' class="learn-btn"'
+      : '';
 
     if (category === 'community-announcements') {
-      return `<div class="news-card card-interactive anc">${imageMarkup}${detailSummary}<a class="learn-btn" href="${link.href}">${link.label}</a></div>`;
+      return `
+        <div class="news-card card-interactive anc">
+          ${imageMarkup}
+          <a class="learn-btn" href="${link}">Learn more →</a>
+        </div>
+      `;
     }
 
     if (category === 'top-stories') {
@@ -184,8 +157,7 @@ window.renderSection = function() {
           <div class="content">
             <h3>${title}</h3>
             ${paragraph}
-            ${detailSummary}
-            <a class="learn-btn" href="${link.href}">${link.label}</a>
+            <a${learnMoreClass} href="${link}">Learn more →</a>
           </div>
         </div>
       `;
@@ -198,8 +170,7 @@ window.renderSection = function() {
           <div class="card-body">
             <h3>${title}</h3>
             ${paragraph}
-            ${detailSummary}
-            <a href="${link.href}">${link.label}</a>
+            <a${learnMoreClass} href="${link}">Learn more →</a>
           </div>
         </div>
       `;
@@ -212,8 +183,7 @@ window.renderSection = function() {
           <div class="content">
             <h3>${title}</h3>
             ${paragraph}
-            ${detailSummary}
-            <a class="learn-btn" href="${link.href}">${link.label}</a>
+            <a${learnMoreClass} href="${link}">Learn more →</a>
           </div>
         </article>
       `;
@@ -226,8 +196,7 @@ window.renderSection = function() {
         <div class="card-body">
           <h3>${title}</h3>
           ${paragraph}
-          ${detailSummary}
-          <a href="${link.href}">${link.label}</a>
+          <a${learnMoreClass} href="${link}">Learn more →</a>
         </div>
       </${element}>
     `;
@@ -243,6 +212,13 @@ window.renderSection = function() {
       container.innerHTML = records.map(record => renderCommunityRecord(record, category)).join('');
       section.dataset.databaseLoaded = 'true';
       section.dataset.backendCardsLoaded = 'true';
+      delete section.dataset.databaseFetchFailed;
+    });
+    communityCategories.forEach((category) => {
+      const section = document.querySelector('.section3[data-category="' + category + '"]');
+      if (section && categoryRecords[category] === null) {
+        section.dataset.databaseFetchFailed = 'true';
+      }
     });
     initExpandableCardSections();
     if (window.setupInlineOfflineCardFallback) {

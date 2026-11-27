@@ -19,6 +19,14 @@
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const formatDate = value => value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : 'Never';
   const setNotice = (message, error = false) => { notice.textContent = message; notice.className = `notice${message ? ' show' : ''}${error ? ' error' : ''}`; };
+  const actionError = (error, action) => {
+    if (error.status === 401) return 'Your admin session may have expired. Sign in again, then retry.';
+    if (error.status === 403) return 'Your account does not have permission to ' + action + '.';
+    if (error.status === 404) return 'The selected user could not be found. Refresh the user list and try again.';
+    if (error.status >= 500) return 'The service could not ' + action + ' right now. Please try again shortly.';
+    if (!error.status) return 'Could not connect to the admin service. Check your connection and try again.';
+    return error.message || 'Unable to ' + action + '. Please try again.';
+  };
 
   async function request(path, options = {}) {
     let lastError;
@@ -197,20 +205,36 @@
     if (event.submitter?.value === 'cancel') return;
     event.preventDefault();
     const button = document.getElementById('save-user'); button.disabled = true;
+    setNotice('Saving user access changes…');
     try {
       await request(`/api/admin/dashboard/users/${encodeURIComponent(state.selected.id)}`, {
         method: 'PATCH',
         body: JSON.stringify({ role: document.getElementById('manage-role').value, accountStatus: document.getElementById('manage-status').value })
       });
-      document.getElementById('manage-user').close(); setNotice('User updated.');
-      await Promise.all([loadUsers(), loadSummary()]);
-    } catch (error) { setNotice(error.message, true); }
+      const role = document.getElementById('manage-role').value;
+      const accountStatus = document.getElementById('manage-status').value;
+      document.getElementById('manage-user').close();
+      setNotice('User access updated. Role: ' + role + '; account status: ' + accountStatus + '.');
+      try {
+        await Promise.all([loadUsers(), loadSummary()]);
+      } catch (error) {
+        setNotice('User access was updated, but the dashboard could not refresh. Reload the page to confirm the latest information.', true);
+      }
+    } catch (error) { setNotice(actionError(error, 'update user access'), true); }
     finally { button.disabled = false; }
   });
   document.getElementById('sign-out').addEventListener('click', async () => {
-    try { await request('/api/logout', { method: 'POST' }); }
-    catch (error) { setNotice(error.message, true); }
-    finally { location.href = '/pages/auth.html'; }
+    const button = document.getElementById('sign-out');
+    button.disabled = true;
+    setNotice('Signing out…');
+    try {
+      await request('/api/logout', { method: 'POST' });
+      setNotice('You have been signed out. Taking you to sign in…');
+      location.href = '/pages/auth.html';
+    } catch (error) {
+      setNotice(actionError(error, 'sign out'), true);
+      button.disabled = false;
+    }
   });
 
   const sidebar = document.getElementById('sidebar');

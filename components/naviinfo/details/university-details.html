@@ -26,7 +26,7 @@
           <a class="brand" href="/">
             Yola AI Info Hub
           </a>
-          <a class="back" href="/?section=naviinfo">
+          <a class="back" href="/?section=naviinfo" onclick="if(history.length>1){event.preventDefault();history.back();}">
             ← Education directory
           </a>
         </div>
@@ -670,7 +670,7 @@
           var researchHtml = research.map(function (item) { return '<article class="card"><h3>' + esc(item.title) + '</h3><p>' + esc(item.description) + '</p></article>'; }).join('');
           var partnerHtml = partnerships.map(function (item) { return '<div class="node">' + esc(item.name) + (item.detail ? '<br><small>' + esc(item.detail) + '</small>' : '') + '</div>'; }).join('<i class="connector"></i>');
           var lifeHtml = studentLife.map(function (item) { return '<article' + imageStyle(item.image) + '><h3>' + esc(item.title) + '</h3></article>'; }).join('');
-          document.body.innerHTML = '<header class="hero"' + imageStyle(hero) + '><nav class="top"><div class="shell"><a class="brand" href="/">Yola AI Info Hub</a><a class="back" href="/?section=naviinfo">← Education directory</a></div></nav><div class="shell reveal"><span class="eyebrow">University profile</span><h1>' + title + '</h1><div class="gold-line"></div><p>“' + esc(p.tagline) + '”</p><div class="hero-meta"><span>📍 ' + esc(record.address || record.area || 'Yola, Adamawa State') + '</span><span>Established ' + esc(p.established) + '</span><span>' + esc(p.institutionType) + '</span></div><a class="button gold" href="#contact">Make an enquiry</a></div></header>' +
+          document.body.innerHTML = '<header class="hero"' + imageStyle(hero) + '><nav class="top"><div class="shell"><a class="brand" href="/">Yola AI Info Hub</a><a class="back" href="/?section=naviinfo" onclick="if(history.length>1){event.preventDefault();history.back();}">← Education directory</a></div></nav><div class="shell reveal"><span class="eyebrow">University profile</span><h1>' + title + '</h1><div class="gold-line"></div><p>“' + esc(p.tagline) + '”</p><div class="hero-meta"><span>📍 ' + esc(record.address || record.area || 'Yola, Adamawa State') + '</span><span>Established ' + esc(p.established) + '</span><span>' + esc(p.institutionType) + '</span></div><a class="button gold" href="#contact">Make an enquiry</a></div></header>' +
             '<section class="stats"><div class="shell stat-grid">' + statsHtml + '</div></section><main>' +
             section('', '<div class="shell intro"><div class="photo"' + imageStyle(story.image || hero) + '></div><div class="copy"><span class="eyebrow">Our story</span><h2>' + esc(story.heading) + '</h2><span class="leaf">❦</span>' + list(story.paragraphs).map(function (item) { return '<p>' + esc(item) + '</p>'; }).join('') + '</div></div>') +
             section('faculty', '<div class="shell"><span class="eyebrow">Academic community</span><h2>Faculties and colleges</h2><div class="card-grid">' + facultyHtml + '</div></div>') +

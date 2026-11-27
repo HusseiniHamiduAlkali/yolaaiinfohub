@@ -12,6 +12,16 @@
 
   function writeHistory(records){
     localStorage.setItem(storageKey, JSON.stringify(records));
+    let signedIn = false;
+    try {
+      signedIn = Boolean(
+        window.currentUser?.username ||
+        JSON.parse(localStorage.getItem('currentUser') || 'null')?.username
+      );
+    } catch {
+      signedIn = false;
+    }
+    if (!signedIn) return;
     import('/components/ecoinfo/scripts/accountDataStore.js')
       .then(({ saveAccountData }) => saveAccountData('ai_legacy_history', records))
       .catch(error => console.error('Could not save chat history to the account:', error));

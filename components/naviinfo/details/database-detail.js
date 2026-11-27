@@ -95,6 +95,20 @@
     brand.href = '/';
     var back = make('a', 'record-back', '← NaviInfo directory');
     back.href = '/?section=naviinfo';
+    // Prefer the existing hub entry when this page was opened from it. This
+    // preserves the live SPA page (and its scroll/data state) instead of
+    // navigating to a new copy of index.html.
+    back.addEventListener('click', function (event) {
+      if (history.length <= 1 || !document.referrer) return;
+      try {
+        if (new URL(document.referrer).origin === location.origin) {
+          event.preventDefault();
+          history.back();
+        }
+      } catch (error) {
+        // The link remains a safe fallback for a direct visit.
+      }
+    });
     headerInner.append(brand, back);
     header.appendChild(headerInner);
     root.appendChild(header);

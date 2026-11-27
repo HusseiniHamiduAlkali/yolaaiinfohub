@@ -46,6 +46,17 @@
     node.className = 'status ' + (type || '');
   }
 
+  function friendlyError(error, action) {
+    if (error.status === 401) return 'Your admin session may have expired. Sign in again, then retry.';
+    if (error.status === 403) return 'Your account does not have permission to ' + action + '. Ask an administrator to check your access.';
+    if (error.status === 400) return 'Please review the listing details. ' + error.message;
+    if (error.status === 404) return 'The selected listing could not be found. Refresh the list and try again.';
+    if (error.status === 409) return 'A listing with these details already exists. Review the slug and try again.';
+    if (error.status >= 500) return 'The service could not ' + action + ' right now. Please try again shortly.';
+    if (error instanceof TypeError) return 'Could not connect to the navigation service. Check that the backend is running, then retry.';
+    return error.message || 'Unable to ' + action + '. Please try again.';
+  }
+
   function request(url, options) {
     var candidates = apiBases();
     var index = 0;
@@ -643,7 +654,7 @@
       }
       return loadRecords(summary);
     }).catch(function (error) {
-      status(error.message, 'error');
+      status(friendlyError(error, 'publish the pending listings'), 'error');
     }).finally(function () {
       button.disabled = false;
     });
@@ -660,7 +671,7 @@
     }).then(function (data) {
       return loadRecords(data.message + ' Published: ' + data.published + '. Verification remains unverified.');
     }).catch(function (error) {
-      status(error.message, 'error');
+      status(friendlyError(error, 'publish the demo listings'), 'error');
     }).finally(function () {
       button.disabled = false;
     });
@@ -700,10 +711,14 @@
       method: id ? 'PUT' : 'POST',
       body: JSON.stringify(body)
     }).then(function () {
-      status('Listing saved.', 'success');
-      return loadRecords('Listing saved.');
+      status('Listing saved successfully.', 'success');
+      return loadRecords().then(function () {
+        status('Listing saved successfully.', 'success');
+      }, function () {
+        status('Listing saved, but the listings could not refresh. Reload the page to confirm the latest information.', 'error');
+      });
     }).catch(function (error) {
-      status(error.message, 'error');
+      status(friendlyError(error, id ? 'update this listing' : 'create this listing'), 'error');
     }).finally(function () {
       saveButton.disabled = false;
     });
@@ -749,10 +764,14 @@
     request('/api/admin/content/navigation-places/' + encodeURIComponent(id), { method: 'DELETE' })
       .then(function () {
         clearForm();
-        return loadRecords('Listing deleted.');
+        return loadRecords().then(function () {
+          status('Listing deleted successfully.', 'success');
+        }, function () {
+          status('Listing deleted, but the listings could not refresh. Reload the page to confirm the latest information.', 'error');
+        });
       })
       .catch(function (error) {
-        status(error.message, 'error');
+        status(friendlyError(error, 'delete this listing'), 'error');
       })
       .finally(function () {
         button.disabled = false;

@@ -5,8 +5,16 @@
   const state = document.getElementById('state');
   const params = new URLSearchParams(window.location.search);
   const slug = params.get('slug');
+  const backLink = document.querySelector('.back-link');
   const language = (typeof window.getAppLanguage === 'function' && window.getAppLanguage()) || 'en';
   const apiBase = typeof window.getApiBase === 'function' ? window.getApiBase() : (window.API_BASE || '');
+
+  backLink.addEventListener('click', (event) => {
+    if (window.history.length > 1) {
+      event.preventDefault();
+      window.history.back();
+    }
+  });
 
   function showState(title, message) {
     state.hidden = false;

@@ -190,7 +190,7 @@ function renderDaily(d) {
 
 function renderAlerts(d) {
   const alerts = deriveAlerts(d);
-  $("#alerts").innerHTML = alerts
+  $("#atmosphere-alerts").innerHTML = alerts
     .map(
       (a) => `<div class="banner ${a.level === "danger" ? "banner-danger" : a.level === "info" ? "banner-info" : ""}">
         <span>${a.icon}</span><span><strong>${escapeHtml(a.title)}</strong><br><span class="small">${escapeHtml(a.body)}</span></span>

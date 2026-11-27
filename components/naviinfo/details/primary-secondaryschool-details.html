@@ -20,7 +20,7 @@
         <a href="/">
           Yola AI Info Hub
         </a>
-        <a href="/?section=naviinfo">
+        <a href="/?section=naviinfo" onclick="if(history.length>1){event.preventDefault();history.back();}">
           ← Education directory
         </a>
       </div>
@@ -605,7 +605,7 @@
           var statItems = [['◉', stats.students, 'Students'], ['♢', stats.teachers, 'Teachers'], ['★', stats.years, 'Years of care'], ['⌂', stats.levels, 'School levels']].filter(function (item) { return item[1]; });
           var title = esc(record.displayName || 'School details');
           document.title = (record.displayName || 'School') + ' | School details';
-          document.body.innerHTML = '<header class="top"><div class="wrap"><a href="/">Yola AI Info Hub</a><a href="/?section=naviinfo">← Education directory</a></div></header>' +
+          document.body.innerHTML = '<header class="top"><div class="wrap"><a href="/">Yola AI Info Hub</a><a href="/?section=naviinfo" onclick="if(history.length>1){event.preventDefault();history.back();}">← Education directory</a></div></header>' +
             '<section class="hero"' + heroStyle + '><div class="wrap"><div class="crest">' + esc(profile.crest || (record.displayName || 'SN').split(/\s+/).slice(0, 2).map(function (word) { return word[0]; }).join('').toUpperCase()) + '</div><h1>' + title + '</h1><p>' + esc(profile.tagline || record.description || '') + '</p><span class="school-type">' + esc(profile.schoolType || record.subcategory || record.category || 'School') + '</span></div></section>' +
             '<main class="main"><div class="wrap stat-grid">' + cards(statItems, '', function (item) { return '<article class="stat"><i>' + item[0] + '</i><b>' + esc(item[1]) + '</b><small>' + item[2] + '</small></article>'; }) + '</div>' +
             section('Welcome', '<div class="welcome"><span class="eyebrow">Welcome</span><h2>' + title + '</h2><p>' + esc(record.description || profile.tagline || 'School information is being prepared.') + '</p></div>') +

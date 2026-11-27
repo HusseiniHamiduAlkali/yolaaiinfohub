@@ -46,8 +46,8 @@
 
     <main class="page-content has-contact-bar">
         <nav class="crumbs" aria-label="Breadcrumb">
-            <a href="servi.html">ServiInfo</a> <span aria-hidden="true">/</span>
-            <a href="../templates/servi.html">Home Services</a> <span aria-hidden="true">/</span>
+            <a href="/?section=serviinfo">ServiInfo</a> <span aria-hidden="true">/</span>
+            <a href="/?section=serviinfo">Home Services</a> <span aria-hidden="true">/</span>
             <span>Abubakar Sanusi</span>
         </nav>
 
@@ -297,6 +297,13 @@
                 if (!slug) return;
                 var base = typeof window.getApiBase === 'function' ? window.getApiBase() : (window.API_BASE || 'http://localhost:4000');
                 var main = document.querySelector('.page-content');
+                main.addEventListener('click', function (event) {
+                    var backLink = event.target.closest('.crumbs a');
+                    if (backLink && window.history.length > 1) {
+                        event.preventDefault();
+                        window.history.back();
+                    }
+                });
                 function escapeHtml(value) { return String(value == null ? '' : value).replace(/[&<>'"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[c]; }); }
                 function initials(name) { return String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(function (part) { return part.charAt(0); }).join('').toUpperCase(); }
                 function profileUrl(value) { return '/components/serviinfo/servi-profile.html?slug=' + encodeURIComponent(value); }
@@ -322,7 +329,7 @@
                     document.title = item.displayName + ' | Yola AI Info Hub';
                     var description = document.querySelector('meta[name="description"]');
                     if (description) description.setAttribute('content', (item.bio || item.profession + ' in Yola').slice(0, 160));
-                    main.innerHTML = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/">ServiInfo</a><span aria-hidden="true"> / </span><span>' + escapeHtml(item.displayName) + '</span></nav>' +
+                    main.innerHTML = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/?section=serviinfo">ServiInfo</a><span aria-hidden="true"> / </span><span>' + escapeHtml(item.displayName) + '</span></nav>' +
                         '<div class="profile-layout"><div>' +
                         '<div class="profile-card"><div class="profile-hero"><div class="avatar avatar-lg">' + escapeHtml(initials(item.displayName)) + '</div><div class="pro-id"><h1 class="pro-name">' + escapeHtml(item.displayName) + (item.verificationStatus === 'verified' ? ' <i class="fas fa-circle-check verified" title="Verified professional" aria-label="Verified"></i>' : '') + '</h1><p class="pro-role">' + escapeHtml(item.profession) + ' · ' + escapeHtml(item.category) + '</p><div class="rating-line"><span class="stars" aria-label="' + rating + ' out of 5 stars">' + stars(item.ratingAverage) + '</span><span class="rating-value">' + rating + '</span><span>(' + Number(item.reviewCount || 0) + ' reviews)</span><span class="badge ' + (item.availability === 'available' ? 'badge-open' : 'badge-closed') + '">' + (item.availability === 'available' ? 'Available' : 'Busy') + '</span></div></div></div><div class="pro-meta"><span><i class="fas fa-briefcase" aria-hidden="true"></i> ' + Number(item.yearsExperience || 0) + ' years experience</span><span><i class="fas fa-location-dot" aria-hidden="true"></i> ' + escapeHtml((item.areas || []).join(', ')) + '</span><span><i class="fas fa-naira-sign" aria-hidden="true"></i> ' + escapeHtml(item.pricing && item.pricing.label || 'Contact for price') + '</span>' + (item.languages && item.languages.length ? '<span><i class="fas fa-language" aria-hidden="true"></i> ' + escapeHtml(item.languages.join(', ')) + '</span>' : '') + '</div><div class="tag-row">' + (item.serviceTags || []).map(function (tag) { return '<span class="tag">' + escapeHtml(tag) + '</span>'; }).join('') + '</div></div>' +
                         '<div class="profile-card"><h2>About</h2><p>' + escapeHtml(item.bio || 'This professional has not added a biography yet.') + '</p></div>' +
@@ -339,5 +346,4 @@
         </script>
 </body>
 </html>
-
 

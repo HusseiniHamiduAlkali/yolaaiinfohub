@@ -97,8 +97,55 @@ window.setupInlineOfflineCardFallback = function () {
   let button = existingButtons.shift();
   existingButtons.forEach((duplicate) => duplicate.remove());
 
+  const removeSkeletons = (group) => {
+    Array.from(group.querySelectorAll('.inline-card-skeleton--card'))
+      .forEach((skeleton) => skeleton.remove());
+    const seeAll = group.querySelector('.see-all');
+    if (seeAll && seeAll.classList.contains('inline-card-skeleton--button')) {
+      seeAll.classList.remove('inline-card-skeleton--button');
+      seeAll.disabled = false;
+      seeAll.removeAttribute('aria-hidden');
+    }
+    delete group.dataset.inlineFallbackPending;
+  };
+  const showLoadingSkeletons = (group) => {
+    const container = group.querySelector('.section4-container, .news-cards-container');
+    const cards = Array.from(group.querySelectorAll(cardSelector));
+    if (container) {
+      const skeletons = Array.from(container.querySelectorAll('.inline-card-skeleton--card'));
+      skeletons.slice(cards.length).forEach((skeleton) => skeleton.remove());
+      for (let index = skeletons.length; index < cards.length; index += 1) {
+        const skeleton = document.createElement('div');
+        skeleton.className = 'inline-card-skeleton inline-card-skeleton--card';
+        skeleton.setAttribute('aria-hidden', 'true');
+        container.appendChild(skeleton);
+      }
+    }
+    cards.forEach((card) => {
+      card.hidden = true;
+      card.dataset.inlineFallbackHidden = 'true';
+    });
+    group.dataset.inlineFallbackPending = 'true';
+  };
+  groups.forEach((group) => {
+    if (group.dataset.databaseLoaded === 'true'
+      || group.dataset.apiLoaded === 'true'
+      || group.dataset.backendCardsLoaded === 'true') {
+      removeSkeletons(group);
+    }
+  });
+
+  const loadingGroups = groups
+    .filter((group) => group.dataset.databaseBacked === 'true'
+      && group.dataset.databaseFetchFailed !== 'true'
+      && group.dataset.databaseLoaded !== 'true'
+      && group.dataset.apiLoaded !== 'true'
+      && group.dataset.backendCardsLoaded !== 'true');
+  loadingGroups.forEach(showLoadingSkeletons);
+
   const fallbackGroups = groups
     .filter((group) => group.dataset.databaseBacked === 'true'
+      && group.dataset.databaseFetchFailed === 'true'
       && group.dataset.databaseLoaded !== 'true'
       && group.dataset.apiLoaded !== 'true'
       && group.dataset.backendCardsLoaded !== 'true');
@@ -107,12 +154,18 @@ window.setupInlineOfflineCardFallback = function () {
   const revealCards = () => {
     groups.forEach((group) => {
       const seeAll = group.querySelector('.see-all');
+      const hadSkeletonSeeAll = Boolean(seeAll && seeAll.classList.contains('inline-card-skeleton--button'));
+      const cards = Array.from(group.querySelectorAll(cardSelector));
+      removeSkeletons(group);
+      if (hadSkeletonSeeAll && seeAll) {
+        seeAll.hidden = cards.length <= 3;
+      }
       const expanded = seeAll && (
         seeAll.getAttribute('aria-expanded') === 'true'
         || seeAll.dataset.expanded === 'true'
         || seeAll._naviExpanded === true
       );
-      Array.from(group.querySelectorAll(cardSelector)).forEach((card, index) => {
+      cards.forEach((card, index) => {
         const collapsedBySeeAll = Boolean(seeAll) && !expanded && index >= 3;
         delete card.dataset.inlineFallbackHidden;
         card.hidden = collapsedBySeeAll;
@@ -128,6 +181,17 @@ window.setupInlineOfflineCardFallback = function () {
     if (button) button.remove();
     return;
   }
+
+  fallbackGroups.forEach((group) => {
+    showLoadingSkeletons(group);
+    const seeAll = group.querySelector('.see-all');
+    if (seeAll) {
+      seeAll.hidden = false;
+      seeAll.disabled = true;
+      seeAll.setAttribute('aria-hidden', 'true');
+      seeAll.classList.add('inline-card-skeleton--button');
+    }
+  });
 
   if (!button) {
     button = document.createElement('button');

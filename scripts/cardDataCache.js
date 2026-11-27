@@ -2,6 +2,10 @@
   'use strict';
 
   var retryDelayMs = 30000;
+  // Directory cards remain valid for this browser tab. Returning from a detail
+  // or other page should reuse the data already fetched, rather than start a
+  // new batch of database requests.
+  var sessionCacheTtlMs = Infinity;
   var requests = Object.create(null);
   var preloadPromise = null;
 
@@ -28,10 +32,51 @@
     });
   }
 
-  function requestJson(key, fetcher) {
+  function readSessionCache(key) {
+    try {
+      var serialized = window.sessionStorage.getItem('yola-card-cache:' + key);
+      if (!serialized) return null;
+      var cached = JSON.parse(serialized);
+      if (!cached || !Number.isFinite(cached.savedAt)) {
+        window.sessionStorage.removeItem('yola-card-cache:' + key);
+        return null;
+      }
+      var age = Date.now() - cached.savedAt;
+      if (!cached.payload || !Array.isArray(cached.payload.items) || age < 0 || age > sessionCacheTtlMs) {
+        window.sessionStorage.removeItem('yola-card-cache:' + key);
+        return null;
+      }
+      return cached.payload;
+    } catch (error) {
+      console.warn('Could not read the session card cache for ' + key + ':', error);
+      return null;
+    }
+  }
+
+  function writeSessionCache(key, payload) {
+    try {
+      window.sessionStorage.setItem('yola-card-cache:' + key, JSON.stringify({
+        savedAt: Date.now(),
+        payload: payload
+      }));
+    } catch (error) {
+      console.warn('Could not save the session card cache for ' + key + ':', error);
+    }
+  }
+
+  function requestJson(key, fetcher, persistSession) {
     var entry = requests[key];
     if (entry && (entry.failedAt === null || Date.now() - entry.failedAt < retryDelayMs)) {
       return entry.promise;
+    }
+
+    if (persistSession) {
+      var cachedPayload = readSessionCache(key);
+      if (cachedPayload) {
+        entry = { failedAt: null, promise: Promise.resolve(cachedPayload) };
+        requests[key] = entry;
+        return entry.promise;
+      }
     }
 
     entry = { failedAt: null, promise: null };
@@ -39,6 +84,7 @@
       if (!payload || !Array.isArray(payload.items)) {
         throw new Error('Card list response is invalid for ' + key);
       }
+      if (persistSession) writeSessionCache(key, payload);
       return payload;
     }).catch(function (error) {
       entry.failedAt = Date.now();
@@ -70,32 +116,32 @@
         }).catch(tryNext);
       }
       return tryNext();
-    });
+    }, true);
   }
 
   function professionals() {
     return requestJson('professionals', function () {
       return fetchJson(apiBase() + '/api/content/professionals?limit=200');
-    });
+    }, true);
   }
 
   function schools(language) {
     var selectedLanguage = language || 'en';
     return requestJson('schools:' + selectedLanguage, function () {
       return fetchJson(apiBase() + '/api/content/schools?language=' + encodeURIComponent(selectedLanguage));
-    });
+    }, true);
   }
 
   function community(type) {
     return requestJson('community:' + type, function () {
       return fetchJson(apiBase() + '/api/content/community?type=' + encodeURIComponent(type) + '&limit=10');
-    });
+    }, true);
   }
 
   function communityCategory(category) {
     return requestJson('community-category:' + category, function () {
       return fetchJson(apiBase() + '/api/content/community?category=' + encodeURIComponent(category) + '&limit=50');
-    });
+    }, true);
   }
 
   function preload() {
@@ -134,13 +180,4 @@
     preload: preload
   };
 
-  document.addEventListener('DOMContentLoaded', preload, { once: true });
-  document.addEventListener('languageChanged', function (event) {
-    var language = event.detail && event.detail.language;
-    if (language) {
-      schools(language).catch(function (error) {
-        console.warn('EduInfo card preload failed for the selected language:', error);
-      });
-    }
-  });
 }());

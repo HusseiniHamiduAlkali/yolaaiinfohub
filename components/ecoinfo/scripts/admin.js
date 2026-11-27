@@ -25,6 +25,7 @@ async function loadReports() {
   }
   renderStats();
   renderTable();
+  return true;
 }
 
 /* ---------------- rendering ---------------- */
@@ -377,6 +378,9 @@ function setRecordsWithSettings(records) {
 async function deleteSelectedContent() {
   const record = selectedRecord();
   if (!record || !window.confirm(`Delete "${record.name || record.label || record.title || record.id}"?`)) return;
+  const deleteButton = $("#delete-content-record");
+  deleteButton.disabled = true;
+  setContentStatus("Deleting EcoInfo record…");
   const records = contentRecords(contentState.data, contentState.collection);
   records.splice(contentState.selectedIndex, 1);
   contentState.data = setRecordsWithSettings(records);
@@ -393,6 +397,8 @@ async function deleteSelectedContent() {
     setContentStatus(err.message || "Unable to delete this record.", "error");
     toast(err.message || "Unable to delete this record.", "err");
     renderContentEditor();
+  } finally {
+    deleteButton.disabled = !selectedRecord();
   }
 }
 
@@ -506,12 +512,24 @@ async function save(r, extra) {
     officerNote: $("#d-note").value.trim(),
     ...extra,
   };
+  const saveButton = $("#save-detail");
+  const resolveButton = $("#resolve-detail");
+  const isResolving = extra.status === "resolved";
+  saveButton.disabled = true;
+  resolveButton.disabled = true;
+  if (isResolving) resolveButton.textContent = "Updating…";
+  else saveButton.textContent = "Saving…";
+  toast(isResolving ? "Marking report as resolved…" : "Saving report update…");
   try {
     const updated = await api.updateReport(r.id, patch);
     Object.assign(r, updated);
   } catch (err) {
-    toast(err.message, "err");
-    return;
+    toast(err.message || "The report update could not be saved. Please try again.", "err");
+    saveButton.disabled = false;
+    resolveButton.disabled = false;
+    saveButton.textContent = "Save update";
+    resolveButton.textContent = "Mark resolved";
+    return false;
   }
   toast(`${r.code} updated → ${r.status}`);
   renderStats();
@@ -524,7 +542,18 @@ async function save(r, extra) {
 $("#f-status")?.addEventListener("change", (e) => { filters.status = e.target.value; renderTable(); });
 $("#f-severity")?.addEventListener("change", (e) => { filters.severity = e.target.value; renderTable(); });
 $("#f-q")?.addEventListener("input", (e) => { filters.q = e.target.value; renderTable(); });
-$("#refresh")?.addEventListener("click", loadReports);
+$("#refresh")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = "Refreshing…";
+  try {
+    const loaded = await loadReports();
+    if (loaded) toast("EcoInfo reports refreshed.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Refresh reports";
+  }
+});
 
 $("#export")?.addEventListener("click", () => {
   const rows = filtered();
@@ -536,18 +565,65 @@ $("#export")?.addEventListener("click", () => {
   a.download = `ecoinfo-reports-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
+  toast("Filtered EcoInfo report downloaded.");
 });
 
 $("#alert-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const payload = { title: $("#a-title").value.trim(), body: $("#a-body").value.trim(), level: $("#a-level").value };
   if (!payload.title || !payload.body) return toast("Title and message are required.", "err");
+  const button = e.currentTarget.querySelector('button[type="submit"]');
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = "Publishing alert…";
+  toast("Publishing EcoInfo alert…");
   try {
     await api.publishAlert(payload);
-    toast("Alert published to the community page.");
+    const hostname = window.location.hostname || "localhost";
+    const isLocalHost = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1"
+      || hostname.startsWith("192.168.") || hostname.startsWith("10.");
+    const mainApiBase = String(
+      window.MAIN_API_BASE
+      || (/netlify\.app|yolaaiinfohub/i.test(hostname)
+        ? "https://yolaaiinfohub-authentication.onrender.com"
+        : isLocalHost
+          ? `${window.location.protocol}//${hostname === "::1" ? "[::1]" : hostname}:4000`
+          : window.location.origin)
+    ).replace(/\/$/, "");
+    const notificationResponse = await fetch(`${mainApiBase}/api/admin/notifications`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        title: payload.title,
+        body: payload.body,
+        url: "/index.html?section=ecoinfo",
+        category: "EcoInfo",
+      }),
+    });
+    const notification = await notificationResponse.json().catch(() => ({}));
+    if (!notificationResponse.ok) {
+      toast(`EcoInfo alert was saved, but notifications were not sent: ${notification.error || "notification service unavailable"}`, "err");
+      return;
+    }
+    const push = notification.push;
+    if (notification.alreadyPublished) {
+      toast("This EcoInfo alert is already in the notification inboxes.");
+    } else if (push?.skipped) {
+      toast("EcoInfo alert published. In-app notifications are available; Web Push is not configured.");
+    } else if (push?.error || push?.failed) {
+      toast(`EcoInfo alert published to in-app notifications, but ${push.failed || 0} push deliveries failed.`, "err");
+    } else {
+      toast(`EcoInfo alert published to in-app notifications. Push sent to ${push?.sent || 0} subscriptions.`);
+    }
   } catch (err) {
-    toast(err.message || "Unable to publish alert. The EcoInfo service may be unavailable.", "err");
+    toast(err instanceof TypeError
+      ? "Could not connect to the EcoInfo service. Check your connection and retry."
+      : err.message || "EcoInfo alert could not be published.", "err");
     return;
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
   }
   e.target.reset();
 });

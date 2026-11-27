@@ -21,6 +21,7 @@ const communityCategoriesSource = fs.readFileSync(path.join(__dirname, '../serve
 const communityDetailsDirectory = path.join(__dirname, '../components/communityinfo/details');
 const adminHtml = fs.readFileSync(path.join(__dirname, '../components/admin/admin-community.html'), 'utf8');
 const adminSource = fs.readFileSync(path.join(__dirname, '../components/admin/admin-community.js'), 'utf8');
+const newsBulletinHtml = fs.readFileSync(path.join(communityDetailsDirectory, 'news-bulletin-details.html'), 'utf8');
 const {
   extractCommunityInlineRecords,
   extractCommunityDetailRecords
@@ -39,12 +40,24 @@ const communityCategories = [
   'community-organisations',
   'activities-programs',
   'health-services',
+  'agric-services',
   'radio-tv-stations',
   'events',
   'sustainable-initiatives'
 ];
 
 function makeSection(category, cards) {
+  const container = {
+    children: [],
+    querySelectorAll(selector) {
+      return selector === '.inline-card-skeleton--card' ? this.children : [];
+    },
+    appendChild(child) {
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    }
+  };
   const section = {
     dataset: { category, databaseBacked: 'true' },
     cards: cards.map(card => Object.assign({
@@ -61,11 +74,64 @@ function makeSection(category, cards) {
       }
     }, card)),
     seeAll: null,
-    querySelector(selector) { return selector === '.see-all' ? this.seeAll : null; },
-    querySelectorAll() { return this.cards; },
+    container,
+    children: [],
+    querySelector(selector) {
+      if (selector === '.see-all') return this.seeAll;
+      if (selector === '.section4-container, .news-cards-container') return this.container;
+      return null;
+    },
+    querySelectorAll(selector) {
+      if (selector === '.inline-card-skeleton--card') return this.container.children;
+      return this.cards;
+    },
+    appendChild(child) {
+      child.parentNode = this;
+      this.children.push(child);
+      return child;
+    },
     parentNode: null
   };
   return section;
+}
+
+function makeFakeElement() {
+  const attributes = {};
+  const listeners = {};
+  const classNames = new Set();
+  const element = {
+    dataset: {},
+    style: {},
+    hidden: false,
+    disabled: false,
+    setAttribute(name, value) { attributes[name] = String(value); },
+    getAttribute(name) { return Object.prototype.hasOwnProperty.call(attributes, name) ? attributes[name] : null; },
+    removeAttribute(name) { delete attributes[name]; },
+    addEventListener(name, callback) { listeners[name] = callback; },
+    click() { if (listeners.click) listeners.click(); },
+    remove() {
+      if (this.parentNode && this.parentNode.children) {
+        this.parentNode.children = this.parentNode.children.filter(child => child !== this);
+      }
+    }
+  };
+  Object.defineProperty(element, 'className', {
+    get() { return Array.from(classNames).join(' '); },
+    set(value) {
+      classNames.clear();
+      String(value).split(/\s+/).filter(Boolean).forEach(name => classNames.add(name));
+    }
+  });
+  element.classList = {
+    add(name) { classNames.add(name); },
+    remove(name) { classNames.delete(name); },
+    contains(name) { return classNames.has(name); },
+    toggle(name, enabled) {
+      if (enabled) classNames.add(name);
+      else classNames.delete(name);
+    }
+  };
+  return element;
 }
 
 function makePageSection(groups) {
@@ -102,17 +168,8 @@ function runOfflineFallback(sections, isOnline = true, unrelatedSections = []) {
       return id === 'main-content' ? pageSection : null;
     },
     createElement(tagName) {
-      assert.equal(tagName, 'button');
-      const listeners = {};
-      return {
-        dataset: {},
-        style: {},
-        hidden: false,
-        remove() {},
-        setAttribute(name, value) { this[name] = value; },
-        addEventListener(name, callback) { listeners[name] = callback; },
-        click() { listeners.click(); }
-      };
+      assert.ok(['button', 'div'].includes(tagName));
+      return makeFakeElement();
     }
   };
   const window = { location: { hostname: 'localhost' } };
@@ -171,7 +228,8 @@ async function renderDatabaseCommunityCards() {
       details: {
         organization: { type: 'Youth Development NGO', acronym: 'AYV', foundedYear: 2014 },
         station: { stationType: 'State Radio & TV', frequencies: [{ band: 'FM', value: '95.5' }] },
-        initiative: { type: 'Clean Energy', lead: 'YEDC', progress: 88 }
+        initiative: { type: 'Clean Energy', lead: 'YEDC', progress: 88 },
+        agriculturalService: { serviceType: 'Extension', provider: 'IITA', services: ['Farmer training'] }
       },
       links: [{ label: 'Read more →', url: 'javascript:alert(1)' }]
     };
@@ -186,6 +244,9 @@ test('database fallback cards stay hidden online until the shared inline-card co
   const announcements = makeSection('News', [{ hidden: false }, { hidden: false }]);
   const bulletins = makeSection('News', [{ hidden: false }]);
   const organizations = makeSection('Organisations', [{ hidden: false }]);
+  [announcements, bulletins, organizations].forEach(section => {
+    section.dataset.databaseFetchFailed = 'true';
+  });
   const database = makeSection('Database', [{ hidden: true }]);
   database.dataset.databaseLoaded = 'true';
 
@@ -212,14 +273,60 @@ test('database fallback cards stay hidden online until the shared inline-card co
   assert.equal(pageSection.buttons[0].hidden, true);
 });
 
+test('database-backed card and See all positions show skeletons until inline fallback is selected', () => {
+  const section = makeSection('Community', Array.from({ length: 5 }, () => ({ hidden: false })));
+  section.dataset.databaseFetchFailed = 'true';
+  section.seeAll = makeFakeElement();
+  section.seeAll.setAttribute('aria-expanded', 'false');
+  const { pageSection, setup } = runOfflineFallback([section]);
+
+  assert.equal(section.container.children.length, 5, 'each hidden inline card should have a matching skeleton');
+  assert.equal(section.dataset.inlineFallbackPending, 'true');
+  assert.ok(section.cards.every(card => card.hidden));
+  assert.ok(section.seeAll.classList.contains('inline-card-skeleton--button'));
+  assert.equal(section.seeAll.disabled, true);
+  assert.equal(pageSection.buttons[0].textContent, 'Show inline cards');
+
+  setup();
+  assert.equal(section.container.children.length, 5, 'refreshing fallback state should not duplicate skeletons');
+
+  pageSection.buttons[0].click();
+  assert.equal(section.container.children.length, 0, 'revealing local cards should remove their skeletons');
+  assert.equal(section.dataset.inlineFallbackPending, undefined);
+  assert.ok(!section.seeAll.classList.contains('inline-card-skeleton--button'));
+  assert.equal(section.seeAll.disabled, false);
+  assert.deepEqual(section.cards.map(card => card.hidden), [false, false, false, true, true]);
+});
+
+test('database-backed loading keeps skeletons visible without a control until failure or success', () => {
+  const section = makeSection('Database', [{ hidden: false }, { hidden: false }]);
+  section.seeAll = makeFakeElement();
+  const { pageSection, setup } = runOfflineFallback([section]);
+
+  assert.equal(pageSection.buttons.length, 0, 'pending database requests should not show the inline-card control');
+  assert.equal(section.container.children.length, 2, 'pending database requests should show loading skeletons');
+  assert.ok(section.cards.every(card => card.hidden), 'pending database requests should hide fallback cards under the skeletons');
+
+  section.dataset.databaseFetchFailed = 'true';
+  setup();
+  assert.equal(pageSection.buttons.length, 1, 'a failed database request should show the inline-card control');
+  assert.equal(section.container.children.length, 2);
+
+  section.dataset.apiLoaded = 'true';
+  setup();
+
+  assert.equal(section.container.children.length, 0);
+  assert.equal(section.dataset.inlineFallbackPending, undefined);
+  assert.ok(!section.seeAll.classList.contains('inline-card-skeleton--button'));
+  assert.equal(section.seeAll.disabled, false);
+  assert.equal(pageSection.buttons.length, 0);
+});
+
 test('fallback reveal keeps See all groups collapsed to three until their own control expands them', () => {
   const section = makeSection('Community', Array.from({ length: 5 }, () => ({ hidden: false })));
-  let expanded = 'false';
-  section.seeAll = {
-    dataset: {},
-    getAttribute(name) { return name === 'aria-expanded' ? expanded : null; },
-    setAttribute(name, value) { if (name === 'aria-expanded') expanded = value; }
-  };
+  section.dataset.databaseFetchFailed = 'true';
+  section.seeAll = makeFakeElement();
+  section.seeAll.setAttribute('aria-expanded', 'false');
   const { pageSection, setup } = runOfflineFallback([section]);
 
   assert.ok(section.cards.every(card => card.hidden));
@@ -445,6 +552,7 @@ test('static-only groups stay visible and successful backend loads remove the fa
   const staticSection = makeSection('Static', [{ hidden: false }]);
   staticSection.dataset.databaseBacked = 'false';
   const pendingSection = makeSection('Pending', [{ hidden: false }]);
+  pendingSection.dataset.databaseFetchFailed = 'true';
   const { pageSection, setup } = runOfflineFallback([staticSection, pendingSection]);
 
   assert.equal(staticSection.cards[0].hidden, false);
@@ -459,6 +567,8 @@ test('static-only groups stay visible and successful backend loads remove the fa
 test('one template control only reveals cards inside its own template', () => {
   const firstGroup = makeSection('First', [{ hidden: false }]);
   const secondGroup = makeSection('Second', [{ hidden: false }]);
+  firstGroup.dataset.databaseFetchFailed = 'true';
+  secondGroup.dataset.databaseFetchFailed = 'true';
   const otherTemplateGroup = makeSection('Other template', [{ hidden: false }]);
   const otherTemplate = makePageSection([otherTemplateGroup]);
   const { pageSection } = runOfflineFallback([firstGroup, secondGroup], true, [otherTemplate]);
@@ -515,9 +625,11 @@ test('database-backed template loaders refresh fallback state when records load'
   assert.match(naviSource, /group\.dataset\.databaseBacked = 'true'/);
   assert.match(naviDirectorySource, /group\.dataset\.apiLoaded = 'true'/);
   assert.match(naviDirectorySource, /window\.setupInlineOfflineCardFallback\(\)/);
+  assert.match(naviSource, /initExpandableCardSections\(\);\s*if \(window\.setupInlineOfflineCardFallback\)\s*\{\s*window\.setupInlineOfflineCardFallback\(\)/);
   assert.match(serviSource, /group\.dataset\.databaseBacked = 'true'/);
   assert.match(serviDirectorySource, /group\.dataset\.apiLoaded = 'true'/);
   assert.match(serviDirectorySource, /window\.setupInlineOfflineCardFallback\(\)/);
+  assert.match(serviSource, /if \(window\.initServiFilters\) window\.initServiFilters\(\);\s*if \(window\.setupInlineOfflineCardFallback\)/);
 });
 
 test('empty database lists clear template cards after a successful request so deleted records stay deleted', async () => {
@@ -600,14 +712,14 @@ test('community admin saves and selects new records with an explicit publish sta
   assert.equal(new Set(ids).size, ids.length, 'admin page element IDs must be unique');
   assert.match(adminHtml, /<select id="record-status">/);
   assert.match(adminSource, /document\.getElementById\('record-status'\)\.value === 'published'/);
-  assert.match(adminSource, /loadRecords\(saved && saved\.id\)/);
+  assert.match(adminSource, /loadRecords\(saved && saved\.id(?:, \{ showStatus: false \})?\)/);
   assert.match(adminHtml, /<select id="category-filter"/);
   assert.match(adminSource, /request\(id \? '\/api\/admin\/content\/community\//);
   assert.match(adminSource, /method: id \? 'PUT' : 'POST'/);
   assert.match(adminSource, /method: 'DELETE'/);
 });
 
-test('all eight community categories have a matching filter, section, admin option, and API category', () => {
+test('all nine community categories have a matching filter, section, admin option, and API category', () => {
   for (const category of communityCategories) {
     assert.match(communityTemplate, new RegExp(`<button[^>]+data-filter="${category}"`));
     assert.match(communityTemplate, new RegExp(`<div class="section3" data-category="${category}">`));
@@ -629,15 +741,16 @@ test('all existing inline community cards import once with their original data a
     return result;
   }, {});
 
-  assert.equal(records.length, 67);
+  assert.equal(records.length, 79);
   assert.deepEqual(counts, {
     'community-announcements': 10,
     'top-stories': 9,
-    'community-organisations': 15,
+    'community-organisations': 21,
     'activities-programs': 9,
     'health-services': 3,
+    'agric-services': 3,
     events: 6,
-    'sustainable-initiatives': 6,
+    'sustainable-initiatives': 9,
     'radio-tv-stations': 9
   });
   assert.equal(records[0].image.url, '../Data/Images/news/a.jpg');
@@ -645,15 +758,37 @@ test('all existing inline community cards import once with their original data a
   assert.equal(records[10].title.en, 'Nigerian govt commissions LCNG fuelling station in Yola, 1st in Northeast');
   assert.equal(records[10].excerpt.en.startsWith('The Nigerian government has commissioned'), true);
   assert.equal(records[10].links[0].label, 'Full report →');
+  const titlesFor = category => records.filter(record => record.category === category).map(record => record.title.en);
+  assert.ok([
+    'All Farmers Association of Nigeria (AFAN)',
+    'Rice farmers association of Nigeria Adamawa state chapter, Yola.',
+    'Small-scale Women Farmers Organisation in Nigeria (SWOFON), Yola.',
+    'Himma Youth Farmers Association of Nigeria (HYFAN), Yola Chapter.',
+    'Smallholder farmers association of Nigeria Adamawa state chapter, Yola.',
+    'Fisheries Society Of Nigeria (FISON), Yola.'
+  ].every(title => titlesFor('community-organisations').includes(title)));
+  assert.ok([
+    'Distribiution Of Farm Inputs To Residents By The Executive Governor',
+    "'Every Home A Garden' - Movement By The First Lady.",
+    'Climate-smart Seed Production Training'
+  ].every(title => titlesFor('sustainable-initiatives').includes(title)));
+  assert.deepEqual(titlesFor('agric-services'), [
+    'IITA - The International Institute Of Tropical Agriculture, Training Scheme.',
+    'ACRESAL Agro-Climatic Resilience In Semi-Arid Landscapes.',
+    'Raw Materials Research And Development Council, Yola.'
+  ]);
   assert.deepEqual(records.filter(record => record.category === 'top-stories').map(record => record.sortOrder), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.equal(new Set(records.map(record => record.slug)).size, records.length);
 });
 
-test('database records use the original card layout for each of the eight categories', async () => {
+test('database records use the original card layout for each of the nine categories', async () => {
   const rendered = await renderDatabaseCommunityCards();
   const htmlFor = category => rendered.get(category).container.innerHTML;
 
   assert.match(htmlFor('community-announcements'), /class="news-card card-interactive anc"/);
+  assert.doesNotMatch(htmlFor('community-announcements'), /<h3>/);
+  assert.doesNotMatch(htmlFor('community-announcements'), /<p>/);
+  assert.doesNotMatch(htmlFor('community-announcements'), /<div class="content">/);
   assert.match(htmlFor('community-announcements'), /class="learn-btn"/);
   assert.match(htmlFor('top-stories'), /class="news-card card-interactive"/);
   assert.match(htmlFor('top-stories'), /<div class="content">/);
@@ -662,9 +797,25 @@ test('database records use the original card layout for each of the eight catego
   assert.match(htmlFor('community-organisations'), /cycle-img-placeholder/);
   assert.match(htmlFor('activities-programs'), /<div class="section4">/);
   assert.match(htmlFor('health-services'), /<article class="section4">/);
+  assert.match(htmlFor('agric-services'), /href="\/components\/communityinfo\/community-content-details\.html\?slug=test-agric-services"/);
   assert.match(htmlFor('radio-tv-stations'), /class="section4 card-floating"/);
   assert.match(htmlFor('events'), /<div class="section4">/);
   assert.match(htmlFor('sustainable-initiatives'), /<div class="section4">/);
+  const buttonCategories = new Set(['community-announcements', 'top-stories', 'radio-tv-stations']);
+  for (const category of communityCategories) {
+    if (category !== 'community-announcements') {
+      assert.match(htmlFor(category), /<h3>Test &lt;Community&gt; Card<\/h3>/, category + ' should render its database title');
+      assert.match(htmlFor(category), /<p>A sample community card\.<\/p>/, category + ' should render its database excerpt');
+    }
+    const learnMoreLink = /<a(?: class="learn-btn")? href="[^"]+">Learn more →<\/a>/;
+    assert.match(htmlFor(category), learnMoreLink, category + ' should render its Learn more link');
+    if (buttonCategories.has(category)) {
+      assert.match(htmlFor(category), /<a class="learn-btn" href="[^"]+">Learn more →<\/a>/);
+    } else {
+      assert.doesNotMatch(htmlFor(category), /<a class="learn-btn" href="[^"]+">Learn more →<\/a>/);
+    }
+    assert.match(htmlFor(category), /(?:\?id=|[?&]slug=)test-/);
+  }
   assert.match(htmlFor('community-announcements'), /href="\/components\/communityinfo\/details\/community-announcement-details\.html\?id=test-community-announcements"/);
   assert.match(htmlFor('top-stories'), /href="\/components\/communityinfo\/details\/news-bulletin-details\.html\?id=test-top-stories"/);
   assert.match(htmlFor('community-organisations'), /href="\/components\/communityinfo\/details\/community-organizations\.html\?id=test-community-organisations"/);
@@ -673,9 +824,10 @@ test('database records use the original card layout for each of the eight catego
   assert.match(htmlFor('events'), /href="\/components\/communityinfo\/details\/events-in-yola\.html\?id=test-events"/);
   assert.match(htmlFor('sustainable-initiatives'), /href="\/components\/communityinfo\/details\/sustainable-initiatives\.html\?id=test-sustainable-initiatives"/);
   assert.match(htmlFor('health-services'), /href="\/components\/communityinfo\/community-content-details\.html\?slug=test-health-services"/);
-  assert.match(htmlFor('community-organisations'), /Youth Development NGO · AYV · Since 2014/);
-  assert.match(htmlFor('radio-tv-stations'), /State Radio &amp; TV · FM 95\.5/);
-  assert.match(htmlFor('sustainable-initiatives'), /Clean Energy · YEDC · 88% complete/);
+  for (const category of communityCategories) {
+    assert.doesNotMatch(htmlFor(category), /community-record-meta/);
+    assert.doesNotMatch(htmlFor(category), /Youth Development NGO|State Radio|Clean Energy|Farmer training/);
+  }
   assert.doesNotMatch(htmlFor('top-stories'), /href="javascript:/);
   assert.ok(Array.from(rendered.values()).every(({ section }) => section.dataset.databaseLoaded === 'true'));
 });
@@ -695,17 +847,49 @@ test('community detail pages resolve from CommunityInfo and load category record
     const html = fs.readFileSync(path.join(communityDetailsDirectory, file), 'utf8');
     assert.match(html, new RegExp("loadCommunityRecordsFromDatabase\\('" + category + "'"));
     assert.match(html, /\/api\/content\/community\?category=/);
+    assert.match(html, /<script src="\.\.\/\.\.\/\.\.\/scripts\/apiConfig\.js"><\/script>/);
     assert.match(html, /item\.details/);
     assert.match(html, /const RECORDS=\{\};/);
     assert.doesNotMatch(html, /components\/naviinfo\/details\/community-detail/);
   }
 
+  const announcements = fs.readFileSync(path.join(communityDetailsDirectory, 'community-announcement-details.html'), 'utf8');
+  assert.match(announcements, /<a class="call" href="\?id=\$\{encodeURIComponent\(k\)\}">Learn more<\/a>/);
+  assert.match(announcements, /\(PRIO\[x\.priority\]\|\|PRIO\.routine\)\[0\]/);
+
+  const announcementHtml = fs.readFileSync(path.join(communityDetailsDirectory, 'community-announcement-details.html'), 'utf8');
+  const imageUrlFunction = announcementHtml.match(/function resolveAnnouncementImageUrl\(id,w=1600\)\{[\s\S]*?\n\}/);
+  assert.ok(imageUrlFunction, 'announcement details should resolve local image paths');
+  const resolveAnnouncementImageUrl = vm.runInNewContext('(' + imageUrlFunction[0].replace(/^function /, 'function ') + ')');
+  assert.equal(resolveAnnouncementImageUrl('../Data/Images/news/j.jpg'), '/Data/Images/news/j.jpg');
+  assert.equal(resolveAnnouncementImageUrl('Data/Images/news/j.jpg'), '/Data/Images/news/j.jpg');
+  assert.equal(resolveAnnouncementImageUrl('photo-id'), 'https://images.unsplash.com/photo-id?auto=format&fit=crop&w=1600&q=75');
+  const adaptAnnouncement = announcementHtml.match(/function adaptCommunityRecord\(item\)\{[\s\S]*?\n\}/);
+  assert.ok(adaptAnnouncement, 'announcement details should adapt record contacts');
+  const adaptCommunityRecord = vm.runInNewContext('(' + adaptAnnouncement[0].replace(/^function /, 'function ') + ')', { IMG: {} });
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(adaptCommunityRecord({
+      slug: 'contact-fallback',
+      contact: { phone: '+234 800 123 4567', email: 'help@example.test', website: 'https://example.test' }
+    }).contacts)),
+    [{ name: 'General enquiries', role: '', phone: '+234 800 123 4567', email: 'help@example.test', website: 'https://example.test', wa: false }]
+  );
+  assert.match(announcementHtml, /\$\{r\.contacts\.length\?`<section class="card reveal"><h2>.*?Helplines/s);
+
   const detailRecords = extractCommunityDetailRecords();
   assert.equal(detailRecords.length, 21);
   assert.ok(detailRecords.every(record => record.status === 'draft' && !record.published));
+  assert.ok(detailRecords.every(record => record.tags.includes('demo-seed')));
   detailRecords.forEach(record => {
     const group = COMMUNITY_DETAIL_GROUPS[record.category];
     assert.ok(record.details[group]);
+    COMMUNITY_DETAIL_FIELDS[group].forEach(field => {
+      const value = record.details[group][field];
+      assert.notEqual(value, undefined, record.slug + ' should include ' + group + '.' + field);
+      assert.notEqual(value, null, record.slug + ' should include ' + group + '.' + field);
+      assert.notEqual(value, '', record.slug + ' should include ' + group + '.' + field);
+      if (Array.isArray(value)) assert.ok(value.length, record.slug + ' should include ' + group + '.' + field);
+    });
     assert.doesNotThrow(() => normalizeCommunityDetails(record.category, record.details));
     assert.equal(new CommunityContent(record).validateSync(), undefined, record.slug + ' should cast to the database schema');
   });
@@ -714,6 +898,24 @@ test('community detail pages resolve from CommunityInfo and load category record
   assert.match(adminHtml, /id="category-details"/);
   assert.match(adminSource, /details,/);
   assert.match(adminSource, /item\.details/);
+  assert.match(adminHtml, /id="category-details" class="detail-editor"/);
+  assert.doesNotMatch(adminHtml, /Category-specific details \(JSON\)/);
+  assert.match(adminSource, /function renderCategoryDetails\(details\)/);
+  assert.match(adminSource, /function readCategoryDetails\(\)/);
+  assert.match(adminSource, /data-detail-add/);
+  assert.match(adminSource, /data-detail-remove/);
+  assert.match(adminSource, /beforeImage: 'Before photo URL'/);
+  assert.match(adminHtml, /id="related-links-list"/);
+  assert.match(adminHtml, /id="add-related-link"/);
+  assert.doesNotMatch(adminHtml, /Related links \(JSON\)/);
+  assert.match(adminSource, /function renderRelatedLinks\(links = \[\]\)/);
+  assert.match(adminSource, /function readRelatedLinks\(\)/);
+  assert.match(adminSource, /links: readRelatedLinks\(\)/);
+  assert.match(adminHtml, /id="save-record"/);
+  assert.match(adminSource, /saveButton\.disabled = true/);
+  assert.match(adminSource, /Publishing “/);
+  assert.match(adminSource, /is published and available on the community page/);
+  assert.match(adminSource, /Could not connect to the community service/);
 });
 
 test('category-specific community fields are modeled, validated, and serialized by their matching detail group', () => {
@@ -742,7 +944,13 @@ test('category-specific community fields are modeled, validated, and serialized 
         /Unknown .* field/
       );
       assert.equal(
-        normalizeCommunityDetails(category, { [group]: { [field]: [Object.fromEntries(fields.map(key => [key, 'value']))] } })[group][field].length,
+        normalizeCommunityDetails(category, {
+          [group]: {
+            [field]: [group === 'news' && field === 'bodyBlocks'
+              ? { type: 'p', text: 'Article text', detail: '' }
+              : Object.fromEntries(fields.map(key => [key, 'value']))]
+          }
+        })[group][field].length,
         1
       );
     }
@@ -752,6 +960,67 @@ test('category-specific community fields are modeled, validated, and serialized 
       /must use the/
     );
   }
+});
+
+test('news bulletins support validated rich article blocks in admin and public detail pages', () => {
+  const blocks = [
+    { type: 'p', text: 'Opening paragraph', detail: '' },
+    { type: 'h3', text: 'A section heading', detail: '' },
+    { type: 'quote', text: 'A reported quote', detail: 'Community source' },
+    { type: 'stat', text: '35%', detail: 'year-on-year increase' }
+  ];
+  assert.equal(COMMUNITY_DETAIL_FIELDS.news.includes('verified'), true);
+  assert.deepEqual(
+    normalizeCommunityDetails('top-stories', { news: { bodyBlocks: blocks } }).news.bodyBlocks,
+    blocks
+  );
+  assert.throws(
+    () => normalizeCommunityDetails('top-stories', { news: { bodyBlocks: [{ type: 'video', text: 'Unsupported' }] } }),
+    /type must be p, h3, quote, or stat/
+  );
+  assert.throws(
+    () => normalizeCommunityDetails('top-stories', { news: { bodyBlocks: [{ type: 'p', text: ' ' }] } }),
+    /text is required/
+  );
+
+  const record = new CommunityContent({
+    contentType: 'news',
+    category: 'top-stories',
+    slug: 'rich-news-blocks',
+    title: { en: 'Rich news blocks' },
+    details: { news: { bodyBlocks: blocks } }
+  });
+  assert.equal(record.validateSync(), undefined);
+  assert.match(adminSource, /bodyBlocks: \['type', 'text', 'detail'\]/);
+  assert.match(adminSource, /Pull quote/);
+  assert.match(adminSource, /Statistic/);
+  assert.match(adminHtml, /plain-text fallback/);
+
+  const adapterSource = newsBulletinHtml.match(/function adaptCommunityRecord\(item\)\{[\s\S]*?\n\}/);
+  assert.ok(adapterSource, 'bulletin details should adapt database content');
+  const adaptCommunityRecord = vm.runInNewContext('(' + adapterSource[0].replace(/^function /, 'function ') + ')');
+  const adapted = adaptCommunityRecord({
+    title: 'Rich news blocks',
+    body: 'Legacy paragraph',
+    publishedAt: '2026-11-25T10:00:00.000Z',
+    image: { url: '/bulletin.jpg', alt: 'Town hall', caption: 'Residents at a meeting', credit: 'Community Desk' },
+    details: { news: { readMinutes: 7, bodyBlocks: blocks } }
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(adapted.body)), blocks.map(({ type, text, detail }) => [type, text, detail]));
+  assert.equal(adapted.readMinutes, 7);
+  assert.equal(adapted.author.verified, true);
+  assert.equal(adapted.imageAlt, 'Town hall');
+  assert.equal(adapted.imageCaption, 'Residents at a meeting');
+  assert.equal(adapted.credit, 'Community Desk');
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(adaptCommunityRecord({
+      body: 'Legacy paragraph',
+      image: {},
+      details: { news: {} }
+    }).body)),
+    [['p', 'Legacy paragraph']]
+  );
+  assert.match(newsBulletinHtml, /r\.readMinutes\|\|Math\.max/);
 });
 
 test('new community records default to published without changing the existing-record status control', () => {

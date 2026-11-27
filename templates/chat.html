@@ -487,6 +487,25 @@ html[data-theme="dark"] .compose-btn:hover { color: var(--saffron); }
   box-shadow: var(--shadow-pop);
   animation: toast-in 0.2s ease;
 }
+.quota-retry {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.quota-retry p { margin: 0 0 8px; }
+.quota-retry-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.quota-retry select, .quota-retry button {
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.quota-retry button { cursor: pointer; background: var(--adire); color: #fff; }
 @keyframes toast-in {
   from { opacity: 0; transform: translate(-50%, 8px); }
   to { opacity: 1; transform: translate(-50%, 0); }
@@ -557,7 +576,7 @@ html[data-theme="dark"] .thread-list::-webkit-scrollbar-thumb { background: rgba
           <img src="../Data/Images/22222.jpeg" alt="" class="brand-logo" />
           <div>
             <div class="brand-name">My Yola AI Chat</div>
-            <div class="brand-sub">Your local chat companion</div>
+            <div class="brand-sub">Your chats sync with your account</div>
           </div>
         </div>
         <button class="icon-btn sidebar-close" id="sidebar-close" title="Close sidebar" aria-label="Close sidebar">✕</button>
@@ -598,13 +617,27 @@ html[data-theme="dark"] .thread-list::-webkit-scrollbar-thumb { background: rgba
           <div class="model-switch">
             <label for="model-select" class="model-label">Model</label>
             <select id="model-select" class="model-select">
-              <option value="openai/gpt-4o">GPT-4o</option>
+              <!--<option value="openai/gpt-4o">GPT-4o</option>
               <option value="openai/gpt-4o-mini">GPT-4o Mini</option>
-              <option value="openai/gpt-4.1">GPT-4.1</option>
-              <option value="google/gemini-3.6-flash">Gemini 3.6 Flash</option>
+              <option value="openai/gpt-4.1">GPT-4.1</option>-->
+              <option value="google/gemini-3.6-flash">Gemini 3.6 Flash (default)</option>
               <option value="google/gemini-3.5-flash">Gemini 3.5 Flash</option>
               <option value="google/gemini-3.5-flash-lite">Gemini 3.5 Flash Lite</option>
               <option value="google/gemini-3.1-flash-lite">Gemini 3.1 Flash Lite</option>
+              <optgroup label="OpenRouter models">
+                <option value="openrouter/free">OpenRouter Model (chooses best available)</option>
+                <option value="nvidia/nemotron-3.5-lightning:free">NVIDIA Nemotron 3.5 Lightning</option>
+                <!--<option value="nvidia/nemotron-3.5-super-vl:free">NVIDIA Nemotron 3.5 Super VL</option>-->
+                <!--<option value="nvidia/nemotron-3-ultra-550b-a55b:free">NVIDIA Nemotron 3 Ultra</option>-->
+                <option value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free">NVIDIA Nemotron 3 Nano Omni</option>
+                <option value="google/gemma-4-26b-a4b-it:free">Google Gemma 4 26B</option>
+                <!--<option value="google/gemma-4-31b-it:free">Google Gemma 4 31B</option>-->
+                <!--<option value="inclusionai/ling-3.2-flash:free">InclusionAI Ling 3.2 Flash</option>-->
+                <option value="baidu/ernie-5.5-flash-preview:free">Baidu ERNIE 5.5 Flash Preview</option>
+                <option value="liquid/lfm-3-1.7b:free">Liquid LFM3 1.7B</option>
+                <!--<option value="particle-ai/particle-1:free">Particle AI 1</option>-->
+                <option value="recursive/flint-v1.0:free">Recursive Flint</option>
+              </optgroup>
             </select>
           </div>
 
@@ -722,5 +755,3 @@ html[data-theme="dark"] .thread-list::-webkit-scrollbar-thumb { background: rgba
   <script src="/components/AI/chatHandler.js?v=20260920-live-audio-fallback" defer></script>
 </body>
 </html>
-
-

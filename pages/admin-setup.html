@@ -66,13 +66,27 @@
         values.termsAccepted = true;
         var button = form.querySelector('button');
         button.disabled = true;
+        button.textContent = 'Creating administrator…';
         status.className = 'show';
         status.textContent = 'Creating administrator account...';
         fetch(apiBase + '/api/admin/setup-first-admin', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-content-admin-secret': secret }, body: JSON.stringify(values) })
-          .then(function (response) { return response.json().then(function (data) { if (!response.ok) throw new Error(data.error || 'Setup failed'); return data; }); })
+          .catch(function (error) {
+            if (error instanceof TypeError) throw new Error('Could not connect to the admin service. Check that the backend is running, then try again.');
+            throw error;
+          })
+          .then(function (response) { return response.json().catch(function () { return {}; }).then(function (data) { if (!response.ok) { var requestError = new Error(data.error || 'Setup failed'); requestError.status = response.status; throw requestError; } return data; }); })
           .then(function (data) { status.textContent = data.message + ' You can now return to sign in.'; form.reset(); })
-          .catch(function (error) { status.className = 'show error'; status.textContent = error.message; })
-          .finally(function () { button.disabled = false; });
+          .catch(function (error) {
+            status.className = 'show error';
+            status.textContent = error.status === 401 || error.status === 403
+              ? 'The setup secret or account details could not be verified. Check them and try again.'
+              : error.status === 409
+                ? 'An administrator already exists. Sign in with an administrator account instead.'
+                : error.status >= 500
+                  ? 'The service could not create the administrator account right now. Please try again shortly.'
+                  : error.message || 'Unable to create the administrator account. Check the form and try again.';
+          })
+          .finally(function () { button.disabled = false; button.textContent = 'Create administrator'; });
       });
     }());
   </script>

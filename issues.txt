@@ -13,6 +13,7 @@ other place categories like :
 
 
 
+implement landing page 
 
 
 
@@ -26,7 +27,12 @@ other place categories like :
 
 
 
+NEXT MOVE
 
+languge coverage,
+SSO and Phone login
+Volunteering
+Premium account
 
 
 

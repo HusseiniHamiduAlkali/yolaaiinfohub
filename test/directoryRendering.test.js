@@ -142,15 +142,18 @@ function runServi(fetch, cardDataCache) {
   };
 }
 
-test('NaviInfo keeps static cards when its directory request fails', async () => {
-  const { load, container } = runNavi(async () => { throw new Error('offline'); });
+test('NaviInfo keeps static cards and marks database fetch failures', async () => {
+  const { load, container, group, getFallbackRefreshes } = runNavi(async () => { throw new Error('offline'); });
 
   assert.equal(await load(), false);
   assert.equal(container.innerHTML, 'STATIC NAVI CARD');
+  assert.equal(group.dataset.databaseFetchFailed, 'true');
+  assert.equal(getFallbackRefreshes(), 1);
 
   const invalid = runNavi(async () => response(true, {}));
   assert.equal(await invalid.load(), false);
   assert.equal(invalid.container.innerHTML, 'STATIC NAVI CARD');
+  assert.equal(invalid.group.dataset.databaseFetchFailed, 'true');
 });
 
 test('NaviInfo replaces static cards with database results, including an empty result', async () => {
@@ -370,19 +373,21 @@ test('Community news stays outside See all and supports click-to-reveal inline c
   assert.ok(offlineFunction, 'offline card fallback initializer should exist');
 
   function makeSection(category, isNews) {
-    const card = { hidden: false, dataset: {} };
+    const card = { hidden: false, dataset: {}, remove() {} };
     const container = {
       parentNode: {
         insertBefore(button) { section.button = button; }
       }
     };
     const section = {
-      dataset: { category, databaseBacked: 'true' },
+      dataset: { category, databaseBacked: 'true', databaseFetchFailed: 'true' },
       lastElementChild: container,
       querySelector(selector) {
         return isNews && selector === '.news-cards-container' ? container : null;
       },
-      querySelectorAll() { return [card]; }
+      querySelectorAll(selector) {
+        return selector === '.inline-card-skeleton--card' ? [] : [card];
+      }
     };
     return { section, card };
   }
@@ -474,13 +479,14 @@ test('transport detail page is standalone, database-backed, and used by every st
   }
 });
 
-test('ServiInfo keeps static cards when its directory request fails', async () => {
-  const { load, containers, errorState } = runServi(async () => { throw new Error('offline'); });
+test('ServiInfo keeps static cards and marks database fetch failures', async () => {
+  const { load, containers, errorState, groups } = runServi(async () => { throw new Error('offline'); });
 
   assert.equal(await load(), false);
   assert.equal(containers[0].innerHTML, 'STATIC PLUMBING CARD');
   assert.equal(containers[1].innerHTML, 'STATIC ELECTRICAL CARD');
   assert.equal(errorState.hidden, false);
+  assert.ok(groups.every(group => group.dataset.databaseFetchFailed === 'true'));
 
   const invalid = runServi(async () => response(true, {}));
   assert.equal(await invalid.load(), false);
@@ -522,6 +528,7 @@ test('ServiInfo replaces static cards with database results, including an empty 
   assert.equal(loaded.containers[1].innerHTML, '');
   assert.equal(loaded.directory.dataset.apiLoaded, 'true');
   assert.ok(loaded.groups.every(group => group.dataset.apiLoaded === 'true'));
+  assert.ok(loaded.groups.every(group => group.dataset.databaseFetchFailed === undefined));
   assert.equal(loaded.getFallbackRefreshes(), 1, 'successful directory loads should refresh the fallback control');
 
   const empty = runServi(async () => response(true, { items: [] }));

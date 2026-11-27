@@ -7,40 +7,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#2196F3">
   <meta name="description" content="Your trusted AI assistant for information about Yola, Adamawa State. Get instant answers about education, agriculture, healthcare, navigation, community, environment, and services.">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
   <link rel="manifest" href="manifest.json">
-  <!--<link rel="icon" type="image/jpg" href="Data/Images/jippujam.jpg" style="overflow: hidden;object-fit: fill;width: 100%;height: 100%; border-radius:15px;"/>-->
-  <!--<link rel="icon" type="image/jpg" href="Data/Images/jippujam.jpg"/>
-  <link rel="apple-touch-icon" href="Data/Images/jippujam.jpg">-->
   <link rel="icon" type="image/png" href="favicon.png"/>
   <link rel="apple-touch-icon" href="favicon.png"/>
   <title>Yola AI Info Hub</title>
   <link rel="stylesheet" href="styles/global.css" crossorigin="anonymous">
-  <link rel="stylesheet" href="/components/ecoinfo/styles/eco.css">
   <link rel="stylesheet" href="styles/navbar.css">
   <link rel="stylesheet" href="styles/home.css">
   <link rel="stylesheet" href="styles/dark-mode.css">
-  <link rel="stylesheet" href="components/naviinfo/styles/naviinfo.css">
-  <link rel="stylesheet" href="styles/naviinfo.css">
-  <link rel="stylesheet" href="styles/communityinfo.css">
-  <link rel="stylesheet" href="styles/mediinfo.css">
-  <link rel="stylesheet" href="styles/ecoinfo.css">
   <link rel="stylesheet" href="styles/auth.css">
-  <link rel="stylesheet" href="/components/naviinfo/styles/maps.css">
-  <link rel="stylesheet" href="styles/servi.css">
-  <link rel="stylesheet" href="/components/naviinfo/styles/yola-maps.css">
-  <link rel="stylesheet" href="/components/dealzinfo/public/css/dealz.css">
   <link rel="stylesheet" href="fontawesome/css/all.min.css">
-
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!--<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="/pages/styles/pages.css">-->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="/components/ecoinfo/styles/aetherflow.css">
-
+  <link rel="preload" as="image" href="Data/Images/home/gemini-palace3.webp" type="image/webp" fetchpriority="high">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"></noscript>
 </head>
 <body>
   <div id="navbar"></div>
@@ -100,8 +81,6 @@
     })();
   </script>
         
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.11.0/dist/tf.min.js" defer onerror="console.debug('TensorFlow loaded (source map warnings are expected and safe)')"></script>
-  <script src="/components/ecoinfo/scripts/aetherflow.js"></script>
   <script src="scripts/i18n.js" defer></script>
   <script src="scripts/learnmore-links.js?t=20260308" defer></script>
   <script src="scripts/dark-mode.js?t=20260308" defer></script>
@@ -111,40 +90,84 @@
   <script src="components/AI/chatHistoryManager.js?t=20260308" defer></script>
   <script src="components/AI/chatHandler.js?t=20260308" defer></script>
   <script src="scripts/searchHandler.js?t=20260308" defer></script>
-  <script src="components/AI/voiceCallHandler.js" defer></script>
-  <script src="scripts/settings.js?t=20260308" defer></script>
-  <script src="components/home.js?t=20260308" defer></script>
-  <script src="components/eduinfo.js?t=20260308" defer></script>
-  <script src="components/agroinfo.js?t=20260308" defer></script>
-  <script src="components/mediinfo.js?t=20260308" defer></script>
-  
-  <script src="components/weatherinfo.js.js"></script>
-  <script src="components/dealzinfo.js"></script>
-  <script src="components/naviinfo.js?t=20260308" defer></script>
-  <script src="components/ecoinfo.js?t=20260308" defer></script>
-  <script src="components/serviinfo.js?t=20260308" defer></script>
-  <script src="components/communityinfo.js?t=20260308" defer></script>
+  <script src="components/AI/voiceCallHandler.js?t=20261126" defer></script>
+  <script src="scripts/settings.js?t=20261121" defer></script>
   <script src="components/naviinfo/scripts/naviDirectory.js?t=20261115" defer></script>
-  <script src="scripts/details-navigation.js?t=20260308" defer></script>
+  <script src="scripts/details-navigation.js?t=20261126" defer></script>
   <script src="scripts/scrollControls.js" defer></script>
   <script src="Data/NaviInfo/place-coordinates.js"></script>
   <script src="pages/scripts/pages.js"></script>
   <script src="components/serviinfo/scripts/serviDirectory.js"></script>
   <script src="components/serviinfo/scripts/serviFiltersHandler.js"></script>
-  <script src=""></script>
   <script src="app.js?t=20261115" defer></script>
   
   <script src="scripts/apiConfig.js"></script>
-  <script src="scripts/cardDataCache.js?t=20261115"></script>
+  <script src="scripts/cardDataCache.js?t=20261126"></script>
   <script src="scripts/googleMaps.js"></script>
 
 
   <script>
     // Section loader for auth and main pages
+    const sectionStyles = {
+      naviinfo: [
+        '/components/naviinfo/styles/naviinfo.css',
+        '/styles/naviinfo.css',
+        '/components/naviinfo/styles/maps.css',
+        '/components/naviinfo/styles/yola-maps.css'
+      ],
+      communityinfo: ['/styles/communityinfo.css'],
+      ecoinfo: [
+        '/components/ecoinfo/styles/eco.css',
+        '/styles/ecoinfo.css',
+        '/components/ecoinfo/styles/aetherflow.css'
+      ],
+      serviinfo: ['/styles/servi.css'],
+      dealzinfo: ['/components/dealzinfo/public/css/dealz.css']
+    };
+    const sectionStylesheets = new Map();
+
+    function ensureSectionStyles(section) {
+      const styles = sectionStyles[section] || [];
+      return Promise.all(styles.map(href => {
+        const absoluteHref = new URL(href, document.baseURI).href;
+        if (sectionStylesheets.has(absoluteHref)) return sectionStylesheets.get(absoluteHref);
+
+        const existingLink = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+          .find(link => link.href === absoluteHref);
+        if (existingLink) return Promise.resolve();
+
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        const loading = new Promise((resolve, reject) => {
+          link.onload = resolve;
+          link.onerror = () => {
+            const error = new Error('Failed to load section stylesheet: ' + href);
+            console.error(error);
+            reject(error);
+          };
+        });
+        sectionStylesheets.set(absoluteHref, loading);
+        document.head.appendChild(link);
+        return loading;
+      }));
+    }
+
     // Internal loader that actually performs the section load. Returns a Promise.
     window.__performLoadSection = function(section, navigationId) {
       const isCurrentNavigation = () => navigationId == null || navigationId === window.__sectionNavigationId;
       if (!isCurrentNavigation()) return Promise.resolve();
+      window.currentSection = String(section || 'home').toLowerCase();
+      window.highlightActiveNav?.(window.currentSection);
+      const stylesPromise = ensureSectionStyles(section);
+      return stylesPromise.then(() => {
+        if (!isCurrentNavigation()) return;
+        return performLoadSectionContent(section, navigationId);
+      });
+    };
+
+    function performLoadSectionContent(section, navigationId) {
+      const isCurrentNavigation = () => navigationId == null || navigationId === window.__sectionNavigationId;
       if (typeof section === 'string') {
         window.currentSection = section.toLowerCase();
       }
@@ -231,8 +254,8 @@
   }
 
   const script = document.createElement('script');
-  // Add a small cache-buster to force re-execution when needed (helps restore)
-  script.src = baseSrc + '?_r=' + Date.now();
+  // Keep the stable URL cacheable; remove the script element before reloading it.
+  script.src = baseSrc;
         script.setAttribute('data-section-script', 'true');
         script.onload = () => {
           if (!isCurrentNavigation()) {
@@ -280,7 +303,7 @@
       } else {
         return promise;
       }
-    };
+    }
 
     // User navigation takes precedence over a pending section restore.
     window.__sectionLoadPromises = window.__sectionLoadPromises || {};
@@ -288,6 +311,8 @@
     window.__sectionNavigationId = window.__sectionNavigationId || 0;
     window.loadSection = function(section){
       const normalizedSection = String(section || 'home').toLowerCase();
+      window.currentSection = normalizedSection;
+      window.highlightActiveNav?.(normalizedSection);
       if (window.__sectionLoadPromises[normalizedSection] &&
           window.__sectionLoadNavigationIds[normalizedSection] === window.__sectionNavigationId &&
           !window.__restoringSection) {
@@ -319,27 +344,11 @@
       });
       return promise;
     };
-    // CHECK AUTH STATUS FIRST, THEN RENDER NAVBAR ONCE
-    // This ensures navbar displays correct logged-in state on initial page load
-    // Also purge any old storage keys previously used by the navbar
+    // Render the navbar before the authentication network request completes.
+    window.__deferNavbarAuthCheck = true;
     try { localStorage.removeItem('currentSection'); } catch(e){}
 
     (async function initNavbarWithAuth() {
-      // Determine API base
-      const API_BASE = window.API_BASE || window.__API_BASE__ || window.API_BASE_PROD_URL || window.BACKEND_URL || window.BACK_END_URL || window.__APP_API_BASE__ || (function() {
-        try {
-          const host = window.location.hostname;
-          if (!host || host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.startsWith('192.') || host.startsWith('10.')) {
-            return `http://${host || 'localhost'}:4000`;
-          }
-          return 'https://yolaaiinfohub-authentication.onrender.com';
-        } catch (e) {
-          return 'http://localhost:4000';
-        }
-      })();
-      
-      // Try to get current user from backend, but preserve a recently signed-in user from storage
-      let userFromBackend = null;
       let storedUser = null;
       try {
         const storedUserRaw = localStorage.getItem('currentUser');
@@ -348,57 +357,12 @@
           if (storedUser && storedUser.username) {
             window.currentUser = storedUser;
             window.__lastUser = storedUser;
-            userFromBackend = storedUser;
           }
         }
       } catch (e) {
         console.warn('Could not restore stored user for navbar bootstrap:', e);
       }
 
-      try {
-        const response = await fetch(`${API_BASE}/api/me`, {
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' }
-        });
-        
-        if (response.ok) {
-          try {
-            const data = await response.json();
-            if (data && data.loggedIn && data.username) {
-              userFromBackend = {
-                username: data.username,
-                name: data.name || data.username,
-                email: data.email || '',
-                phone: data.phone || '',
-                state: data.state || '',
-                lga: data.lga || '',
-                address: data.address || '',
-                profilePicture: data.profilePicture || null,
-                avatar: data.avatar || null
-              };
-              // Update global state before rendering navbar (no persistent cache)
-              window.currentUser = userFromBackend;
-              window.__lastUser = userFromBackend;
-            }
-          } catch (parseError) {
-            console.error('Failed to parse /api/me response:', parseError);
-          }
-        } else if (storedUser && storedUser.username) {
-          window.currentUser = storedUser;
-          window.__lastUser = storedUser;
-          userFromBackend = storedUser;
-        }
-      } catch (fetchError) {
-        // Network error - continue with the locally stored user if present
-        console.warn('Auth check via /api/me failed:', fetchError);
-        if (storedUser && storedUser.username) {
-          window.currentUser = storedUser;
-          window.__lastUser = storedUser;
-          userFromBackend = storedUser;
-        }
-      }
-      
-      // NOW render navbar with the correct auth state
       // Wait a tick for scripts to load if needed
       if (!window.Navbar) {
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -540,7 +504,7 @@
   </script>
 
   <!-- PWA and Notifications Scripts -->
-  <script src="scripts/notifications.js?t=20260308"></script>
+  <script src="scripts/notifications.js?t=20261123a"></script>
   <script src="scripts/pwa-installer.js?t=20260308"></script>
   
   <!-- Service Worker Registration -->
@@ -552,10 +516,6 @@
           .then(registration => {
             console.log('Service Worker registered successfully:', registration);
             
-            // Check for updates periodically
-            setInterval(() => {
-              registration.update();
-            }, 60000); // Check every minute
           })
           .catch(err => {
             console.warn('Service Worker registration failed:', err);

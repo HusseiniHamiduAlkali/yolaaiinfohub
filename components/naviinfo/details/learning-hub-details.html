@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/components/naviinfo/details/details-layout.css">
 </head>
 <body>
-<nav class="nav"><div class="wrap"><a href="/">Yola AI Info Hub</a><a href="/?section=naviinfo">Back to Knowledge directory</a></div></nav>
+<nav class="nav"><div class="wrap"><a href="/">Yola AI Info Hub</a><a href="/?section=naviinfo" onclick="if(history.length>1){event.preventDefault();history.back();}">Back to Knowledge directory</a></div></nav>
 <div id="state" class="state">Loading learning hub details...</div>
 <div id="page" hidden>
 <header class="hero"><div class="wrap"><span id="type" class="type"></span><h1 id="name"></h1><p id="tagline"></p></div></header>

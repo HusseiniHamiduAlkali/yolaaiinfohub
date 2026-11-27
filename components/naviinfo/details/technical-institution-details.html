@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/components/naviinfo/details/details-layout.css">
 </head>
 <body>
-  <header class="top"><a href="/">Yola AI Info Hub</a><a href="/?section=naviinfo">Back to Education directory</a></header>
+  <header class="top"><a href="/">Yola AI Info Hub</a><a href="/?section=naviinfo" onclick="if(history.length>1){event.preventDefault();history.back();}">Back to Education directory</a></header>
   <div id="page-state" class="state">Loading institution details...</div>
   <div id="page" hidden>
     <header class="hero"><div class="hero-inner"><span id="institution-type" class="eyebrow"></span><h1 id="hero-name"></h1><p id="hero-tagline"></p><a class="action" href="#contact">Contact institution</a></div></header>

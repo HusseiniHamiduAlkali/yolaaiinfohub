@@ -164,6 +164,11 @@ async function initializeApp() {
     if (!window.currentUser && !window.__lastUser) {
       window.updateAuthUI(null);
     }
+  } finally {
+    if (window.__deferNavbarAuthCheck) {
+      window.__deferNavbarAuthCheck = false;
+      window.__navbarAuthResolved = true;
+    }
   }
 
     // Determine the section to load based on the URL path

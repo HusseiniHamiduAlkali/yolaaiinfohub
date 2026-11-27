@@ -1,5 +1,67 @@
-.second-hero { margin-top: 200px !important; padding: 0 !important;}
+.second-hero { margin-top: 200px !important; padding: 0 !important; border-radius: 3rem;}
 .second-container {border-radius: 22px; padding: 3rem;}
 /*.second-container {margin-bottom: 35px; justify-items: center; justify-self: center; text-align: center; border-radius: 22px; padding: 3rem !important }*/
 .second-container > h2 { color: #f3ecec !important;}    
 .second-container > p {font-size: clamp(16px, 1.6vw, 15px) !important;}
+
+/* EcoInfo collection schedule */
+.ecoinfo-page .table-wrap,
+body:has(.schedule-page) .table-wrap {
+  margin-top: 18px;
+  overflow-x: auto;
+  border: 1px solid rgba(21, 79, 61, 0.13);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(21, 79, 61, 0.08);
+}
+
+.ecoinfo-page .table-wrap table,
+body:has(.schedule-page) .table-wrap table,
+.table-wrap:has(#all-zones) table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.table-wrap:has(#all-zones) th,
+.table-wrap:has(#all-zones) td {
+  padding: 15px 16px;
+  border-right: 1px solid rgba(21, 79, 61, 0.09);
+  border-bottom: 1px solid rgba(21, 79, 61, 0.09);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table-wrap:has(#all-zones) th {
+  background: #174f3d;
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+
+.table-wrap:has(#all-zones) th:first-child { border-top-left-radius: 17px; }
+.table-wrap:has(#all-zones) th:last-child { border-top-right-radius: 17px; }
+.table-wrap:has(#all-zones) th:last-child,
+.table-wrap:has(#all-zones) td:last-child { border-right: 0; }
+.table-wrap:has(#all-zones) tbody tr:last-child td { border-bottom: 0; }
+.table-wrap:has(#all-zones) tbody tr:nth-child(even) td { background: #fbfaf4; }
+.table-wrap:has(#all-zones) tbody tr:hover td { background: #edf7f1; }
+.table-wrap:has(#all-zones) tbody td:first-child strong { color: #174f3d; }
+.table-wrap:has(#all-zones) td:not(:first-child) { font-size: 0.92rem; }
+.table-wrap:has(#all-zones) .small { line-height: 1.35; }
+
+@media (max-width: 640px) {
+  .table-wrap:has(#all-zones) {
+    margin-inline: -8px;
+    border-radius: 12px;
+  }
+
+  .table-wrap:has(#all-zones) th,
+  .table-wrap:has(#all-zones) td {
+    padding: 12px 10px;
+  }
+}

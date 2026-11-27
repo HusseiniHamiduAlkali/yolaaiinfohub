@@ -97,6 +97,7 @@ header.hero{padding:56px 0 64px}header.hero .wrap{position:relative;z-index:1}
 .notice-photo figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 8px;font-size:12px;color:#f5f0e0;background:linear-gradient(transparent,rgba(0,0,0,.7))}
 @media print{.hubbar,.hero-bg{display:none!important}}
 </style>
+<script src="../../../scripts/apiConfig.js"></script>
 </head>
 <body>
 <div id="progress"></div>
@@ -107,14 +108,19 @@ header.hero{padding:56px 0 64px}header.hero .wrap{position:relative;z-index:1}
   <button class="icon-btn" id="fsUp" aria-label="Larger text">A+</button>
   <button class="icon-btn" id="theme" aria-label="Toggle dark mode"><i class="fa-solid fa-moon"></i></button>
 </div></nav>
-<div class="hubbar"><div class="wrap"><a href="community-announcement-details.html" class=""><i class="fa-solid fa-bullhorn"></i>Announcements</a><a href="news-bulletin-details.html" class="on"><i class="fa-solid fa-newspaper"></i>News</a><a href="community-organizations.html" class=""><i class="fa-solid fa-people-group"></i>Organizations</a><a href="community-programs.html" class=""><i class="fa-solid fa-chalkboard-user"></i>Programs</a><a href="sustainable-initiatives.html" class=""><i class="fa-solid fa-seedling"></i>Sustainability</a><a href="events-in-yola.html" class=""><i class="fa-solid fa-calendar-days"></i>Events</a><a href="radio-tv-stations.html" class=""><i class="fa-solid fa-tower-broadcast"></i>Radio & TV</a></div></div>
+<!--<div class="hubbar"><div class="wrap"><a href="community-announcement-details.html" class=""><i class="fa-solid fa-bullhorn"></i>Announcements</a><a href="news-bulletin-details.html" class="on"><i class="fa-solid fa-newspaper"></i>News</a><a href="community-organizations.html" class=""><i class="fa-solid fa-people-group"></i>Organizations</a><a href="community-programs.html" class=""><i class="fa-solid fa-chalkboard-user"></i>Programs</a><a href="sustainable-initiatives.html" class=""><i class="fa-solid fa-seedling"></i>Sustainability</a><a href="events-in-yola.html" class=""><i class="fa-solid fa-calendar-days"></i>Events</a><a href="radio-tv-stations.html" class=""><i class="fa-solid fa-tower-broadcast"></i>Radio & TV</a></div></div>-->
 <div id="app"></div>
 <div class="lightbox" id="lightbox"><img alt=""></div>
 <div class="toast" id="toast"></div>
 
 <script>
 /* ===== DATA: replace with fetch('/api/news/'+id) ===== */
-const U=(id,w=1600)=>/^(https?:\/\/|\/|Data\/)/i.test(String(id||''))?String(id):`https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=75`;
+const U=(id,w=1600)=>{
+ const source=String(id||'').trim();
+ if(/^(https?:\/\/|\/)/i.test(source))return source;
+ if(source.includes('/'))return new URL(source,location.origin+'/').href;
+ return `https://images.unsplash.com/${source}?auto=format&fit=crop&w=${w}&q=75`;
+};
 const RECORDS={};
 const $=s=>document.querySelector(s);
 const fmt=d=>new Date(d).toLocaleString('en-NG',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -146,10 +152,12 @@ function adaptCommunityRecord(item){
  return{
   category:details.section||(item.tags||[]).find(tag=>tag!==item.category)||'Community news',
   kicker:details.kicker||'',title:item.title||'',deck:item.excerpt||item.summary||'',
-  author:{name:authorName,desk:details.authorDesk||'',avatar:details.authorAvatar||image,bio:details.authorBio||'',beat:details.authorBeat||details.section||'Community',email:details.authorEmail||'',x:details.authorSocial||''},
-  published:item.publishedAt,updated:details.updatedAt||item.publishedAt,views:Number(details.views)||0,likes:Number(details.likes)||0,
-  image,credit:(item.image&&item.image.credit)||'',
-  takeaways:details.takeaways||[],body:String(item.body||'').split(/\n{2,}/).filter(Boolean).map(paragraph=>['p',paragraph]),
+  author:{name:authorName,desk:details.authorDesk||'',avatar:details.authorAvatar||image,bio:details.authorBio||'',beat:details.authorBeat||details.section||'Community',email:details.authorEmail||'',x:details.authorSocial||'',verified:details.verified!==false},
+  published:item.publishedAt,updated:details.updatedAt||item.publishedAt,readMinutes:Number(details.readMinutes)||0,views:Number(details.views)||0,likes:Number(details.likes)||0,
+  image,imageAlt:(item.image&&item.image.alt)||item.title||'',imageCaption:(item.image&&item.image.caption)||'',credit:(item.image&&item.image.credit)||'',
+  takeaways:details.takeaways||[],body:Array.isArray(details.bodyBlocks)&&details.bodyBlocks.length
+   ?details.bodyBlocks.map(block=>[block.type,block.text,block.detail||''])
+   :String(item.body||'').split(/\n{2,}/).filter(Boolean).map(paragraph=>['p',paragraph]),
   tags:(item.tags||[]).filter(tag=>tag!==item.category)
  };
 }
@@ -162,7 +170,7 @@ function notFound(){
 function hydrate(r,id){
  document.title=r.title+' | Yola AI Info Hub';
  const words=r.body.map(b=>b[1]).join(' ').split(/\s+/).length+r.deck.split(/\s+/).length;
- const mins=Math.max(2,Math.round(words/200)+1);
+ const mins=r.readMinutes||Math.max(2,Math.round(words/200)+1);
  let firstDone=false;
  const bodyHtml=r.body.map(([t,a,b])=>{
   if(t==='p'){const c=firstDone?'':' class="first"';firstDone=true;return `<p${c}>${a}</p>`}
@@ -178,18 +186,18 @@ function hydrate(r,id){
   <header>
    <div class="kicker"><span class="chip">${r.category}</span><span class="kick">${r.kicker}</span></div>
    <h1>${r.title}</h1><p class="deck">${r.deck}</p>
-   <div class="byline"><img class="avatar" src="${r.author.avatar}" alt="${r.author.name}">
-    <div class="who"><strong>${r.author.name}</strong>${r.author.desk} · <span class="verified"><i class="fa-solid fa-circle-check"></i> Verified reporting</span></div>
+   <div class="byline"><img class="avatar" src="${U(r.author.avatar)}" alt="${r.author.name}">
+    <div class="who"><strong>${r.author.name}</strong>${r.author.desk}${r.author.verified?' · <span class="verified"><i class="fa-solid fa-circle-check"></i> Verified reporting</span>':''}</div>
     <div class="stats"><span><i class="fa-regular fa-calendar"></i> ${fmt(r.published)}</span><span><i class="fa-solid fa-rotate"></i> Updated ${fmt(r.updated)}</span><span><i class="fa-regular fa-clock"></i> ${mins} min read</span><span><i class="fa-regular fa-eye"></i> <b id="views">${r.views.toLocaleString()}</b> views</span></div>
    </div>
   </header>
  </div>
- <div class="wrap wide" style="max-width:960px"><figure class="reveal"><img class="heroimg" id="hero" src="${r.image}" alt="${r.title}"><figcaption><span>${r.credit}</span><span>${new Date(r.published).toLocaleDateString('en-NG',{day:'numeric',month:'long',year:'numeric'})} · <i class="fa-solid fa-expand"></i> Tap to enlarge</span></figcaption></figure></div>
+ <div class="wrap wide" style="max-width:960px"><figure class="reveal"><img class="heroimg" id="hero" src="${U(r.image)}" alt="${r.imageAlt}"><figcaption><span>${r.imageCaption}</span><span>${r.credit}</span><span>${new Date(r.published).toLocaleDateString('en-NG',{day:'numeric',month:'long',year:'numeric'})} · <i class="fa-solid fa-expand"></i> Tap to enlarge</span></figcaption></figure></div>
  <div class="wrap">
   <aside class="takeaways reveal"><h2><i class="fa-solid fa-bolt"></i> Key Takeaways</h2><ul>${r.takeaways.map(t=>`<li>${t}</li>`).join('')}</ul></aside>
   <div class="prose">${bodyHtml}</div>
   <div class="tags">${r.tags.map(t=>`<a class="tag" href="#">#${t}</a>`).join('')}</div>
-  <div class="author reveal"><img src="${r.author.avatar}" alt="${r.author.name}"><div><small>${r.author.beat} beat</small><h3 style="font-family:'Playfair Display',serif">${r.author.name}</h3><p>${r.author.bio}</p><div class="socials"><a href="mailto:${r.author.email}"><i class="fa-regular fa-envelope"></i> ${r.author.email}</a><a href="https://x.com/${r.author.x.slice(1)}" target="_blank" rel="noopener"><i class="fa-brands fa-x-twitter"></i> ${r.author.x}</a></div></div></div>
+  <div class="author reveal"><img src="${U(r.author.avatar)}" alt="${r.author.name}"><div><small>${r.author.beat} beat</small><h3 style="font-family:'Playfair Display',serif">${r.author.name}</h3><p>${r.author.bio}</p><div class="socials"><a href="mailto:${r.author.email}"><i class="fa-regular fa-envelope"></i> ${r.author.email}</a><a href="https://x.com/${r.author.x.slice(1)}" target="_blank" rel="noopener"><i class="fa-brands fa-x-twitter"></i> ${r.author.x}</a></div></div></div>
   <div class="engage no-print">
    <button id="like" class="${liked?'liked':''}" aria-label="Mark helpful"><i class="fa-${liked?'solid':'regular'} fa-heart"></i> <span id="likes">${r.likes+(liked?1:0)}</span></button>
    <a href="https://wa.me/?text=${tt}%20${url}" target="_blank" rel="noopener" aria-label="Share on WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
@@ -200,7 +208,7 @@ function hydrate(r,id){
   </div>
  </div></article>
  <div class="wrap wide"><h2 class="section-title">Related Stories & Recent Bulletins</h2>
-  <div class="related">${related.map(([k,x])=>`<a class="rel reveal" href="?id=${k}"><img src="${x.image.replace('w=1600','w=600')}" alt="" loading="lazy"><div><small>${x.category}</small><h3>${x.title}</h3></div></a>`).join('')}</div></div>
+  <div class="related">${related.map(([k,x])=>`<a class="rel reveal" href="?id=${k}"><img src="${U(x.image.replace('w=1600','w=600'))}" alt="" loading="lazy"><div><small>${x.category}</small><h3>${x.title}</h3></div></a>`).join('')}</div></div>
  <footer>© Yola AI Info Hub · News & Bulletins · Sample data for demonstration</footer>`;
  // view counter (live simulation)
  let v=r.views+1;$('#views').textContent=v.toLocaleString();
@@ -208,7 +216,7 @@ function hydrate(r,id){
  $('#like').onclick=function(){const on=!this.classList.contains('liked');this.classList.toggle('liked',on);localStorage.setItem(likedKey,on?'1':'0');this.querySelector('i').className=`fa-${on?'solid':'regular'} fa-heart`;$('#likes').textContent=r.likes+(on?1:0);if(on)toast('Thanks for your feedback!')};
  $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href)}catch(e){}toast('Link copied to clipboard')};
  $('#printBtn').onclick=()=>window.print();
- const lb=$('#lightbox');$('#hero').onclick=()=>{lb.querySelector('img').src=r.image;lb.classList.add('open')};lb.onclick=()=>lb.classList.remove('open');
+ const lb=$('#lightbox');$('#hero').onclick=()=>{lb.querySelector('img').src=U(r.image);lb.classList.add('open')};lb.onclick=()=>lb.classList.remove('open');
  document.addEventListener('keydown',e=>{if(e.key==='Escape')lb.classList.remove('open')});
  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
 }
@@ -218,7 +226,7 @@ loadCommunityRecordsFromDatabase('top-stories',id,adaptCommunityRecord,hydrate,n
 window.addEventListener('scroll',()=>{const h=document.documentElement;$('#progress').style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100||0)+'%'},{passive:true});
 let fs=parseInt(localStorage.getItem('yola-fs')||'19');const applyFs=()=>{document.documentElement.style.setProperty('--fs',fs+'px');localStorage.setItem('yola-fs',fs)};applyFs();
 $('#fsUp').onclick=()=>{fs=Math.min(26,fs+1);applyFs()};$('#fsDown').onclick=()=>{fs=Math.max(15,fs-1);applyFs()};
-$('#back').onclick=()=>{if(history.length>1&&document.referrer)history.back();else location.href='/'};
+$('#back').onclick=()=>history.length>1?history.back():location.href='/';
 const setIcon=()=>$('#theme').innerHTML=`<i class="fa-solid ${document.documentElement.classList.contains('dark')?'fa-sun':'fa-moon'}"></i>`;setIcon();
 $('#theme').onclick=()=>{const d=document.documentElement.classList.toggle('dark');localStorage.setItem('yola-theme',d?'dark':'light');setIcon()};
 </script>

@@ -341,6 +341,31 @@ const COMMUNITY_DETAIL_RECORDS = [
           "Commissioning targeted for Q1 2027",
           "New diversion routes cut peak delays by 20 minutes"
         ],
+        "bodyBlocks": [
+          {
+            "type": "p",
+            "text": "Construction crews working around the clock at the Jimeta roundabout have pushed the state's flagship interchange project past the 70 percent mark, according to the Adamawa State Ministry of Works. The structure is designed to ease chronic congestion along the Yola–Jimeta corridor."
+          },
+          {
+            "type": "h3",
+            "text": "Ahead of schedule"
+          },
+          {
+            "type": "p",
+            "text": "Engineers credit the progress to the completion of all twelve pier foundations before the rainy season. Deck-beam installation began in October."
+          },
+          {
+            "type": "quote",
+            "text": "This is not just a bridge — it reconnects Jimeta's commercial heart with the rest of the state.",
+            "detail": "Engr. Musa Adamu, Project Director"
+          },
+          {
+            "type": "stat",
+            "text": "20 min",
+            "detail": "average reduction in peak-hour delays since new diversions opened"
+          }
+        ],
+        "verified": true,
         "readMinutes": 2,
         "views": 4821,
         "likes": 312,
@@ -400,6 +425,31 @@ const COMMUNITY_DETAIL_RECORDS = [
           "Free 12-week bootcamps in software, data and design",
           "Seed grants of up to ₦5 million for student startups"
         ],
+        "bodyBlocks": [
+          {
+            "type": "p",
+            "text": "Modibbo Adama University, Yola, has opened a new innovation hub that university officials describe as the largest of its kind in the North-East. The centre will run cohort-based programmes open to students from any institution in Adamawa State."
+          },
+          {
+            "type": "h3",
+            "text": "Built for founders"
+          },
+          {
+            "type": "p",
+            "text": "Beyond training, the hub houses an incubation floor where selected teams receive mentoring from industry partners and access to cloud credits."
+          },
+          {
+            "type": "quote",
+            "text": "Talent here has always been abundant. What was missing was the space and the tools.",
+            "detail": "Vice-Chancellor, MAU Yola"
+          },
+          {
+            "type": "stat",
+            "text": "2,000",
+            "detail": "students expected to complete bootcamps in the first year"
+          }
+        ],
+        "verified": true,
         "readMinutes": 2,
         "views": 7310,
         "likes": 598,
@@ -459,6 +509,31 @@ const COMMUNITY_DETAIL_RECORDS = [
           "Three new warehouses opened in Girei and Numan",
           "Farmers report 15% higher farm-gate prices"
         ],
+        "bodyBlocks": [
+          {
+            "type": "p",
+            "text": "Grain traders moving produce through Yola recorded their strongest season in five years, according to figures from the state Ministry of Agriculture. Maize, sorghum and rice dominate the volumes."
+          },
+          {
+            "type": "h3",
+            "text": "Storage changes the game"
+          },
+          {
+            "type": "p",
+            "text": "New warehouses have reduced post-harvest losses, allowing farmers to hold stock until prices improve rather than selling at harvest."
+          },
+          {
+            "type": "quote",
+            "text": "For the first time, I sold my maize when I wanted to — not when I had to.",
+            "detail": "Hajiya Zainab, farmer, Girei"
+          },
+          {
+            "type": "stat",
+            "text": "35%",
+            "detail": "year-on-year growth in grain export volumes"
+          }
+        ],
+        "verified": true,
         "readMinutes": 2,
         "views": 3195,
         "likes": 204,
@@ -1538,6 +1613,7 @@ const COMMUNITY_DETAIL_RECORDS = [
       "event": {
         "type": "Culture & Trade",
         "startDate": "2026-12-12T09:00:00",
+        "endDate": "2026-12-14",
         "durationDays": 3,
         "venue": "Mahmud Ribadu Square, Jimeta",
         "price": "Free",
@@ -1662,6 +1738,7 @@ const COMMUNITY_DETAIL_RECORDS = [
       "event": {
         "type": "Technology",
         "startDate": "2026-11-28T09:00:00",
+        "endDate": "2026-11-29",
         "durationDays": 2,
         "venue": "MAU Yola Auditorium, Girei Road",
         "price": "₦2,000",
@@ -1768,6 +1845,7 @@ const COMMUNITY_DETAIL_RECORDS = [
       "event": {
         "type": "History & Heritage",
         "startDate": "2027-01-17T16:00:00",
+        "endDate": "2027-01-17",
         "durationDays": 1,
         "venue": "Lamido's Palace, Yola Town",
         "price": "Free (RSVP)",

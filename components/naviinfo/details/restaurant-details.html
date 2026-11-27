@@ -424,7 +424,7 @@ footer a:hover,.footer-col a:hover{color:var(--gold-light)}
       <a href="#visit" class="btn btn-gold">Reserve a Table</a>
       <a href="#menu" class="btn btn-outline">Explore Menu</a>
     </div>
-    <a href="/?section=naviinfo" class="hero-back" id="backToNavi">&larr; Back to NaviInfo</a>
+    <a href="/?section=naviinfo" class="hero-back" id="backToNavi" onclick="if(history.length>1){event.preventDefault();history.back();}">&larr; Back to NaviInfo</a>
   </div>
   <div class="scroll-indicator">
     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>

@@ -55,7 +55,7 @@
             <div>
             <span class="eyebrow">ServiInfo · For professionals</span>
             <h1 class="hero-title">Get found by people who need your skill</h1>
-            <p class="hero-subtitle">Listing on ServiInfo is free. Add your trade, areas you cover and your price range — residents across Yola can then find, compare and call you directly.</p>
+            <p class="hero-subtitle">Listing on ServiInfo is free. Add your business or professional name, trade and coverage areas — residents across Yola can then find, compare and contact you directly.</p>
             </div>
         </div>
     </header>
@@ -63,7 +63,7 @@
     <main class="page-content">
         <section class="mobile-intro" aria-label="Introduction">
             <h1 class="mobile-title">Join ServiInfo</h1>
-            <p class="lead">Listing is free. Add your trade, coverage areas and price range so residents across Yola can find and call you directly.</p>
+            <p class="lead">Listing is free. Add your business or professional name, trade and coverage areas so residents across Yola can find and contact you directly.</p>
         </section>
 
         <section class="section" aria-labelledby="benefits-heading">
@@ -89,13 +89,14 @@
                 <form id="joinForm" novalidate>
                     <div class="form-grid">
                         <div class="form-field">
-                            <label for="fullName">Full name</label>
-                            <input type="text" id="fullName" name="fullName" required placeholder="e.g. Abubakar Sanusi">
+                            <label for="fullName">Business / professional name</label>
+                            <input type="text" id="fullName" name="fullName" maxlength="160" required placeholder="e.g. Sanusi Plumbing or Abubakar Sanusi">
+                            <span class="form-hint">Enter the name customers should see on your public listing.</span>
                             <span class="form-error"></span>
                         </div>
                         <div class="form-field">
                             <label for="profession">Profession / trade</label>
-                            <input type="text" id="profession" name="profession" required placeholder="e.g. Master Plumber">
+                            <input type="text" id="profession" name="profession" maxlength="160" required placeholder="e.g. Plumber, tailor or caterer">
                             <span class="form-error"></span>
                         </div>
                         <div class="form-field">
@@ -136,8 +137,8 @@
                             <span class="form-error"></span>
                         </div>
                         <div class="form-field">
-                            <label for="price">Typical price range</label>
-                            <input type="text" id="price" name="price" required placeholder="e.g. N5,000 - N25,000">
+                            <label for="price">Typical price range <span class="form-hint">(optional)</span></label>
+                            <input type="text" id="price" name="price" placeholder="e.g. N5,000 - N25,000 or contact for price">
                             <span class="form-error"></span>
                         </div>
                         <div class="form-field span-2">
@@ -147,20 +148,20 @@
                         </div>
                         <div class="form-field span-2">
                             <label for="bio">About your work</label>
-                            <textarea id="bio" name="bio" required placeholder="Describe your experience, the kind of jobs you handle and what makes your service reliable."></textarea>
+                            <textarea id="bio" name="bio" maxlength="3000" required placeholder="Describe your experience, the kind of jobs you handle and what makes your service reliable."></textarea>
                             <span class="form-error"></span>
                         </div>
                     </div>
 
                     <div class="form-actions">
                         <button type="submit" class="btn btn-primary">Submit listing</button>
-                        <a href="servi.html" class="btn btn-secondary">Back to directory</a>
+                        <a href="/?section=serviinfo" class="btn btn-secondary" onclick="if(history.length>1){event.preventDefault();history.back();}">Back to directory</a>
                     </div>
 
                     <p class="form-hint" style="margin-top:12px">By submitting you agree that the details above may be shown publicly on ServiInfo. We review every listing before it goes live.</p>
                 </form>
 
-                <div class="form-success" id="joinSuccess" hidden role="status">
+                <div class="form-success" id="joinSuccess" hidden role="status" aria-live="polite">
                     <i class="fas fa-circle-check" aria-hidden="true"></i>
                     <div>
                         <strong>Listing received.</strong>

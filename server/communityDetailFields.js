@@ -4,6 +4,7 @@ const COMMUNITY_DETAIL_GROUPS = Object.freeze({
   'community-organisations': 'organization',
   'activities-programs': 'program',
   'health-services': 'health',
+  'agric-services': 'agriculturalService',
   'radio-tv-stations': 'station',
   events: 'event',
   'sustainable-initiatives': 'initiative'
@@ -11,10 +12,11 @@ const COMMUNITY_DETAIL_GROUPS = Object.freeze({
 
 const COMMUNITY_DETAIL_FIELDS = Object.freeze({
   announcement: ['priority', 'issuingDepartment', 'reference', 'validFrom', 'validTo', 'affectedAreas', 'verified', 'keyPoints', 'actions', 'attachments', 'contactPoints'],
-  news: ['section', 'kicker', 'updatedAt', 'takeaways', 'readMinutes', 'views', 'likes', 'authorDesk', 'authorAvatar', 'authorBio', 'authorBeat', 'authorEmail', 'authorSocial'],
+  news: ['section', 'kicker', 'updatedAt', 'takeaways', 'bodyBlocks', 'readMinutes', 'views', 'likes', 'verified', 'authorDesk', 'authorAvatar', 'authorBio', 'authorBeat', 'authorEmail', 'authorSocial'],
   organization: ['acronym', 'type', 'foundedYear', 'registration', 'mission', 'about', 'focus', 'leaders', 'impact', 'hours'],
   program: ['type', 'host', 'lead', 'startDate', 'duration', 'schedule', 'venue', 'fee', 'ageRange', 'seats', 'filled', 'curriculum', 'eligibility', 'mentors'],
   health: ['providerType', 'services', 'hours', 'emergencyPhone', 'eligibility', 'facilities'],
+  agriculturalService: ['serviceType', 'provider', 'services', 'coverage', 'hours', 'eligibility'],
   station: ['stationType', 'establishedYear', 'tagline', 'frequencies', 'schedule', 'presenters', 'coverage', 'contactLines'],
   event: ['type', 'startDate', 'endDate', 'durationDays', 'venue', 'price', 'host', 'agenda', 'speakers', 'faq'],
   initiative: ['type', 'lead', 'sdgs', 'progress', 'kpis', 'targets', 'phases', 'partners', 'beforeImage', 'afterImage']
@@ -28,7 +30,10 @@ const COMMUNITY_DETAIL_ARRAY_FIELDS = Object.freeze({
     attachments: ['name', 'type', 'size', 'url'],
     contactPoints: ['name', 'role', 'phone', 'whatsapp']
   },
-  news: { takeaways: 'string' },
+  news: {
+    takeaways: 'string',
+    bodyBlocks: ['type', 'text', 'detail']
+  },
   organization: {
     about: 'string',
     focus: ['icon', 'label'],
@@ -41,6 +46,7 @@ const COMMUNITY_DETAIL_ARRAY_FIELDS = Object.freeze({
     mentors: ['name', 'role', 'image']
   },
   health: { services: 'string', facilities: 'string' },
+  agriculturalService: { services: 'string', coverage: 'string' },
   station: {
     frequencies: ['band', 'value'],
     schedule: ['time', 'title', 'language'],
@@ -103,6 +109,14 @@ function normalizeCommunityDetails(category, value) {
       const unknownItemFields = Object.keys(item).filter(key => !itemFields.includes(key));
       if (unknownItemFields.length) {
         throw new Error('Unknown ' + group + '.' + field + ' field: ' + unknownItemFields.join(', '));
+      }
+      if (group === 'news' && field === 'bodyBlocks') {
+        if (!['p', 'h3', 'quote', 'stat'].includes(item.type)) {
+          throw new Error('news.bodyBlocks[' + index + '].type must be p, h3, quote, or stat');
+        }
+        if (typeof item.text !== 'string' || !item.text.trim()) {
+          throw new Error('news.bodyBlocks[' + index + '].text is required');
+        }
       }
     });
   });

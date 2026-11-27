@@ -26,13 +26,34 @@ function setStatus(message, type = "") {
 }
 
 async function run(action, success) {
+  setStatus("Saving your changes…");
   try {
     await action();
-    if (success) toast(success);
+  } catch (error) {
+    const message = error.status === 401
+      ? "Your admin session may have expired. Sign in again, then retry."
+      : error.status === 403
+        ? "Your account does not have permission to make that change."
+        : error.status >= 500
+          ? "The DealzInfo service could not save your changes right now. Please try again shortly."
+          : error instanceof TypeError
+            ? "Could not connect to the DealzInfo service. Check your connection and retry."
+            : error.message || "Unable to save your changes. Please try again.";
+    setStatus(message, "error");
+    toast(message, "error");
+    if (error.status === 401) init();
+    return;
+  }
+
+  const message = success || "Changes saved successfully.";
+  setStatus(message, "success");
+  toast(message);
+  try {
     await renderTab();
   } catch (error) {
-    toast(error.message, "error");
-    if (error.status === 401) init();
+    const refreshMessage = message + " However, the page could not refresh. Reload it to confirm the latest information.";
+    setStatus(refreshMessage, "error");
+    toast(refreshMessage, "error");
   }
 }
 

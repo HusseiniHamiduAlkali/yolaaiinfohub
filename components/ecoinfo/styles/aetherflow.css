@@ -159,7 +159,8 @@
 .temp-val {
     font-size: 3.5rem;
     font-weight: 700;
-    font-family: var(--font-display);
+    /*font-family: var(--font-display);*/
+    font-family: "Fraunces", ui-serif, Georgia, serif;
     color: var(--emerald-700);
     line-height: 1;
 }

@@ -110,6 +110,9 @@ window.renderSection = function() {
       const naviDirectoryLoad = window.loadNaviDirectory ? window.loadNaviDirectory() : Promise.resolve(false);
       return naviDirectoryLoad.then(function () {
         initExpandableCardSections();
+        if (window.setupInlineOfflineCardFallback) {
+          window.setupInlineOfflineCardFallback();
+        }
       if (typeof window.initializeSearchHandlers === 'function') window.initializeSearchHandlers();
       if (typeof window.initYolaGoogleMap === 'function') window.initYolaGoogleMap();
 

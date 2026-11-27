@@ -338,7 +338,7 @@ a.card:hover,
   border-radius: 999px;
   margin: 0.5rem 0 0.9rem;
 }
-
+/*
 .hero {
   position: relative;
   display: grid;
@@ -379,6 +379,7 @@ a.card:hover,
   gap: 0.75rem;
   align-content: end;
 }
+*/
 .mini-metric {
   background: rgba(255,255,255,0.08);
   border: 1px solid rgba(255,255,255,0.12);
@@ -407,6 +408,7 @@ a.card:hover,
   margin-top: 0.2rem;
   opacity: 0.8;
 }
+/*
 .hero .eyebrow {
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -420,7 +422,7 @@ a.card:hover,
   opacity: 0.88;
   font-size: 1.03rem;
 }
-
+*/
 .gold-text {
   background-image: var(--gradient-gold);
   -webkit-background-clip: text;

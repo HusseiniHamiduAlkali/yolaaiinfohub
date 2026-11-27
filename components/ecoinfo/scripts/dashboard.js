@@ -41,7 +41,7 @@ async function loadWeather() {
       </div>`;
 
     const alerts = deriveAlerts(data);
-    $("#alerts").innerHTML = alerts
+    $("#dashboard-alerts").innerHTML = alerts
       .map(
         (a) => `<div class="banner ${a.level === "danger" ? "banner-danger" : a.level === "info" ? "banner-info" : ""}">
           <span>${a.icon}</span><span><strong>${escapeHtml(a.title)}</strong> — ${escapeHtml(a.body)}</span></div>`,
@@ -85,13 +85,14 @@ function loadActivity() {
     .sort((a, b) => new Date(b.at) - new Date(a.at))
     .slice(0, 5);
   $("#activity").innerHTML = items.length
-    ? items
+    ? `<div class="activity-grid">${items
         .map(
-          (i) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">
-            <span>${escapeHtml(i.text)}</span>
-            <span class="small muted">${escapeHtml(i.tag)} · ${timeAgo(i.at)}</span></div>`,
+          (i) => `<article class="activity-card">
+            <span class="activity-description">${escapeHtml(i.text)}</span>
+            <span class="activity-meta small muted">${escapeHtml(i.tag)} · ${timeAgo(i.at)}</span>
+          </article>`,
         )
-        .join("")
+        .join("")}</div>`
     : '<p class="muted small">Nothing yet. Classify an item or file a report to get started.</p>';
 }
 window.addEventListener("yola-account-data-restored", loadActivity);
