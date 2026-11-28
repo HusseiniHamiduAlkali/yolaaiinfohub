@@ -45,6 +45,9 @@
     .related-links { grid-column: 1 / -1; margin: 0; padding: 12px; border: 1px solid rgba(18,42,39,.12); border-radius: 10px; }
     .related-links legend { padding: 0 6px; color: #064e3b; font-size: 13px; font-weight: 700; }
     .related-links-help { margin: 0 0 10px; color: #5e6d6a; font-size: 12px; }
+    .image-gallery-editor { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 12px; border: 1px solid rgba(18,42,39,.12); border-radius: 10px; }
+    .image-gallery-editor legend { padding: 0 6px; color: #064e3b; font-size: 13px; font-weight: 700; }
+    .image-gallery-help { margin: 0 0 10px; color: #5e6d6a; font-size: 12px; }
     .detail-editor input[type="checkbox"] { width: 20px; min-height: 20px; }
     .status { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; font-size: 13px; display: none; }
     .status.success { display: block; background: #ebf9f1; color: #0d5d41; }
@@ -118,9 +121,17 @@
             <label>Source<input id="source" placeholder="Yola Town Hall" /></label>
             <label>Author<input id="author" placeholder="Yola AI Info Hub" /></label>
             <label>Image URL<input id="image-url" placeholder="Data/Images/bulletins/example.jpg" /></label>
+            <label>Upload main image<input id="image-upload" type="file" accept="image/jpeg,image/png,image/webp" /></label>
             <label>Image alt text<input id="image-alt" placeholder="Community meeting in Yola" /></label>
             <label>Image caption<input id="image-caption" placeholder="Local community meeting" /></label>
             <label>Image credit<input id="image-credit" placeholder="Adamawa State Govt" /></label>
+            <fieldset class="image-gallery-editor">
+              <legend>Additional detail images</legend>
+              <p class="image-gallery-help">Add optional images shown on the detail page alongside the main image.</p>
+              <label class="detail-field">Upload additional images<input id="gallery-images-upload" type="file" accept="image/jpeg,image/png,image/webp" multiple /></label>
+              <div id="image-gallery-list" class="detail-array-list"></div>
+              <button id="add-gallery-image" class="button detail-add" type="button">Add image</button>
+            </fieldset>
             <label>Status<select id="record-status">
               <option value="published" selected>Published</option>
               <option value="draft">Draft</option>

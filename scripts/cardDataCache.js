@@ -132,15 +132,17 @@
     }, true);
   }
 
-  function community(type) {
-    return requestJson('community:' + type, function () {
-      return fetchJson(apiBase() + '/api/content/community?type=' + encodeURIComponent(type) + '&limit=10');
+  function community(type, language) {
+    var selectedLanguage = language || (typeof window.getAppLanguage === 'function' ? window.getAppLanguage() : 'en');
+    return requestJson('community:' + type + ':' + selectedLanguage, function () {
+      return fetchJson(apiBase() + '/api/content/community?type=' + encodeURIComponent(type) + '&limit=10&language=' + encodeURIComponent(selectedLanguage));
     }, true);
   }
 
-  function communityCategory(category) {
-    return requestJson('community-category:' + category, function () {
-      return fetchJson(apiBase() + '/api/content/community?category=' + encodeURIComponent(category) + '&limit=50');
+  function communityCategory(category, language) {
+    var selectedLanguage = language || (typeof window.getAppLanguage === 'function' ? window.getAppLanguage() : 'en');
+    return requestJson('community-category:' + category + ':' + selectedLanguage, function () {
+      return fetchJson(apiBase() + '/api/content/community?category=' + encodeURIComponent(category) + '&limit=50&language=' + encodeURIComponent(selectedLanguage));
     }, true);
   }
 

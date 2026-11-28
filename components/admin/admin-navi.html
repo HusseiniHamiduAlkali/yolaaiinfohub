@@ -85,9 +85,13 @@
             <label>Email<input id="email" type="email"></label>
             <label>Website<input id="website" type="url"></label>
             <label>Primary image URL/path<input id="image" placeholder="Data/Images/transport/example.jpg"></label>
+            <label>Upload primary image<input id="image-upload" type="file" accept="image/jpeg,image/png,image/webp"></label>
             <label>Hero image URL/path<input id="hero-image" placeholder="Data/Images/transport/hero.jpg"></label>
+            <label>Upload hero image<input id="hero-image-upload" type="file" accept="image/jpeg,image/png,image/webp"></label>
             <label>Gallery image URLs<input id="gallery-images" placeholder="https://..., https://..."></label>
+            <label>Upload gallery images<input id="gallery-images-upload" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
             <label>Gallery captions<input id="gallery-captions" placeholder="Store front, lounge bar, chef plating"></label>
+            <div class="wide image-upload-preview" id="image-upload-preview" hidden></div>
             <label>Latitude<input id="lat" type="number" step="any"></label>
             <label>Longitude<input id="lng" type="number" step="any"></label>
             <label>Moderation status<select id="record-status"><option>draft</option><option>pending</option><option>published</option><option>rejected</option><option>suspended</option></select></label>

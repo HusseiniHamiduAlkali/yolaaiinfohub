@@ -266,6 +266,22 @@
     });
   }
 
+  function uploadImage(file) {
+    const formData = new FormData();
+    formData.append('image', file);
+    formData.append('scope', 'community');
+    return fetch(apiBase() + '/api/admin/uploads/image', { method: 'POST', credentials: 'include', body: formData })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const error = new Error(payload.error || 'Image upload failed.');
+          error.status = response.status;
+          throw error;
+        }
+        return payload;
+      });
+  }
+
   function escapeHtml(value) {
     return String(value || '').replace(/[&<>"']/g, (char) => ({
       '&': '&amp;',
@@ -317,6 +333,30 @@
     }));
   }
 
+  function renderGallery(images = []) {
+    const container = document.getElementById('image-gallery-list');
+    const entries = Array.isArray(images) ? images : [];
+    const rows = Array.from({ length: Math.max(2, entries.length) }, (_, index) => {
+      const image = entries[index] || {};
+      return '<div class="detail-array-row" data-gallery-image-row><div class="detail-array-fields">' +
+        '<label class="detail-field">Image URL<input type="text" data-gallery-field="url" value="' + escapeHtml(image.url) + '" placeholder="Data/Images/community/example.jpg" /></label>' +
+        '<label class="detail-field">Alt text<input type="text" data-gallery-field="alt" value="' + escapeHtml(image.alt) + '" /></label>' +
+        '<label class="detail-field">Caption<input type="text" data-gallery-field="caption" value="' + escapeHtml(image.caption) + '" /></label>' +
+        '<label class="detail-field">Credit<input type="text" data-gallery-field="credit" value="' + escapeHtml(image.credit) + '" /></label>' +
+        '</div><button class="button button-danger detail-remove" type="button" data-gallery-image-remove aria-label="Remove detail image ' + (index + 1) + '">Remove</button></div>';
+    }).join('');
+    container.innerHTML = rows;
+  }
+
+  function readGallery() {
+    return Array.from(document.querySelectorAll('[data-gallery-image-row]')).map((row) => ({
+      url: row.querySelector('[data-gallery-field="url"]').value.trim(),
+      alt: row.querySelector('[data-gallery-field="alt"]').value.trim(),
+      caption: row.querySelector('[data-gallery-field="caption"]').value.trim(),
+      credit: row.querySelector('[data-gallery-field="credit"]').value.trim()
+    })).filter(image => image.url || image.alt || image.caption || image.credit);
+  }
+
   function formPayload() {
     const details = readCategoryDetails();
 
@@ -341,6 +381,7 @@
         caption: { en: document.getElementById('image-caption').value.trim() },
         credit: document.getElementById('image-credit').value.trim()
       },
+      gallery: readGallery(),
       source: document.getElementById('source').value.trim(),
       author: document.getElementById('author').value.trim(),
       tags,
@@ -407,6 +448,7 @@
     document.getElementById('category').value = 'community-announcements';
     document.getElementById('location-state').value = 'Adamawa';
     document.getElementById('location-lga').value = 'Yola';
+    renderGallery();
     renderRelatedLinks();
     renderCategoryDetails();
   }
@@ -428,6 +470,7 @@
     setValue('image-alt', item.image && item.image.alt ? item.image.alt : '');
     setValue('image-caption', item.image && item.image.caption ? item.image.caption : '');
     setValue('image-credit', item.image && item.image.credit ? item.image.credit : '');
+    renderGallery(item.gallery);
     setValue('record-status', item.status || 'draft');
     setValue('published-at', item.publishedAt || '');
     setValue('event-date', item.eventDate || '');
@@ -483,6 +526,41 @@
     renderRelatedLinks([...readRelatedLinks(), { label: '', url: '' }]);
     const rows = document.querySelectorAll('[data-related-link-row]');
     rows[rows.length - 1].querySelector('[data-related-link-label]').focus();
+  });
+  document.getElementById('add-gallery-image').addEventListener('click', () => {
+    renderGallery([...readGallery(), {}]);
+    const rows = document.querySelectorAll('[data-gallery-image-row]');
+    rows[rows.length - 1].querySelector('[data-gallery-field="url"]').focus();
+  });
+  document.getElementById('image-upload').addEventListener('change', (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    event.target.disabled = true;
+    status('Uploading main image…', 'info');
+    uploadImage(file).then((uploaded) => {
+      document.getElementById('image-url').value = uploaded.url;
+      status('Image uploaded. Save the record to publish the change.', 'success');
+    }).catch((error) => status(friendlyRequestError(error), 'error'))
+      .finally(() => { event.target.value = ''; event.target.disabled = false; });
+  });
+  document.getElementById('gallery-images-upload').addEventListener('change', (event) => {
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    event.target.disabled = true;
+    status('Uploading ' + files.length + ' gallery images…', 'info');
+    Promise.all(files.map(uploadImage)).then((uploads) => {
+      renderGallery(readGallery().concat(uploads.map((upload) => ({ url: upload.url, alt: '', caption: '', credit: '' }))));
+      status(uploads.length + ' gallery images uploaded. Save the record to publish the change.', 'success');
+    }).catch((error) => status(friendlyRequestError(error), 'error'))
+      .finally(() => { event.target.value = ''; event.target.disabled = false; });
+  });
+  document.getElementById('image-gallery-list').addEventListener('click', (event) => {
+    const removeButton = event.target.closest('[data-gallery-image-remove]');
+    if (!removeButton) return;
+    const row = removeButton.closest('[data-gallery-image-row]');
+    if (!row) return;
+    row.remove();
+    renderGallery(readGallery());
   });
   document.getElementById('related-links-list').addEventListener('click', (event) => {
     const removeButton = event.target.closest('[data-related-link-remove]');

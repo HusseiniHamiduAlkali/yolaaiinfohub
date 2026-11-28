@@ -78,6 +78,8 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:40px 0;margin
 
 </style>
 <script src="../../../scripts/apiConfig.js"></script>
+<link rel="stylesheet" href="../../../styles/community-image-gallery.css">
+<script src="../community-image-gallery.js"></script>
 </head>
 <body>
 <nav><div class="wrap">
@@ -133,7 +135,8 @@ function render(r,id){
 
 function loadCommunityRecordsFromDatabase(category,requestedId,adapt,afterLoad,notFound){
  const apiBase=String((typeof window.getApiBase==='function'?window.getApiBase():window.API_BASE)||'').replace(/\/$/,'');
- fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50',{credentials:'include'})
+ const language=typeof window.getAppLanguage==='function'?window.getAppLanguage():(localStorage.getItem('appLanguage')||'en');
+ fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50&language='+encodeURIComponent(language),{credentials:'include'})
   .then(response=>{if(!response.ok)throw new Error('Unable to load community records ('+response.status+').');return response.json()})
   .then(payload=>{
    if(!Array.isArray(payload.items))throw new Error('The community records response is invalid.');
@@ -162,7 +165,7 @@ function adaptCommunityRecord(item){
   title:item.title||'',cat:details.type||'',start:details.startDate||item.eventDate||item.publishedAt,
   days:Number(details.durationDays)||Math.max(groupedAgenda.length,1),
   venue:details.venue||(item.location&&item.location.name)||'',q:(item.location&&item.location.address)||details.venue||'Yola',
-  img:(item.image&&item.image.url)||'',price:details.price||'',org:details.host||'',
+  img:(item.image&&item.image.url)||'',gallery:Array.isArray(item.gallery)?item.gallery:[],price:details.price||'',org:details.host||'',
   about:item.excerpt||item.summary||'',agenda:groupedAgenda.length?groupedAgenda:[[]],
   speakers:(details.speakers||[]).map(entry=>[entry.name,entry.role,entry.image]),
   faq:(details.faq||[]).map(entry=>[entry.question,entry.answer])
@@ -173,6 +176,8 @@ function boot(fallback){
  const requestedId=new URLSearchParams(location.search).get('id')||fallback;
  loadCommunityRecordsFromDatabase('events',requestedId,adaptCommunityRecord,(record,id)=>{
   document.title=(record.name||record.title)+' | Yola AI Info Hub';render(record,id);observe();
+  const gallery=window.createCommunityImageGallery(record.gallery,U);
+  if(gallery)$('#app').appendChild(gallery);
  },notFound);
 }
 

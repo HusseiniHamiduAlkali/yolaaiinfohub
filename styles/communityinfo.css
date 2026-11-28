@@ -34,7 +34,8 @@
 
 .news-card h3 {
     margin: 0;
-    color: var(--emerald-800);
+    /*color: var(--emerald-800);*/
+    color: #09644e;
     font-size: 20px;
     line-height: 1.3;
 }

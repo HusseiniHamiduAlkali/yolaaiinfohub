@@ -32,6 +32,7 @@ const validator = require('express-validator');
 const helmet = require('helmet');
 const fetch = require('node-fetch');
 const fileUpload = require('express-fileupload');
+const sharp = require('sharp');
 const WebSocket = require('ws');
 const { WebSocketServer } = WebSocket;
 const {
@@ -73,6 +74,7 @@ const NavigationPlace = require('./server/navigationPlaceModel');
 const nipostRouter = require('./server/nipostProxy');
 const { PROFILE_FIELDS, detailProfileType } = require('./server/navigationProfileTypes');
 const { categories: professionalCategories, areas: professionalAreas, normalizeArea, slugify } = require('./server/professionalTaxonomy');
+const { isConfigured: isCloudinaryConfigured, uploadImage: uploadCloudinaryImage } = require('./server/cloudinary');
 const {
   getEcoInfoContent,
   isEcoInfoContentCollection,
@@ -743,10 +745,13 @@ app.post('/api/voice-call', async (req, res) => {
 
 app.post('/api/translate', async (req, res) => {
   try {
-    const { text, sourceLanguage = 'en', targetLanguage = 'ar' } = req.body || {};
-    const inputText = String(text || '').trim();
+    const { text, texts, sourceLanguage = 'en', targetLanguage = 'ar' } = req.body || {};
+    const inputTexts = Array.isArray(texts)
+      ? texts.map(value => String(value || '').trim()).filter(Boolean).slice(0, 60)
+      : [String(text || '').trim()].filter(Boolean);
+    const inputText = inputTexts[0] || '';
 
-    if (!inputText) {
+    if (!inputTexts.length) {
       return res.status(400).json({ error: 'Missing text' });
     }
 
@@ -763,7 +768,10 @@ app.post('/api/translate', async (req, res) => {
       targetLanguage === 'ig' ? 'Igbo' :
       targetLanguage === 'pcm' ? 'Nigerian Pidgin' : 'English';
 
-    const prompt = `Translate the following text from ${sourceLanguage || 'English'} to ${targetLabel}. Return only the translated text and preserve the meaning. Do not add any explanation or notes.\n\n${inputText}`;
+    const batchMode = Array.isArray(texts);
+    const prompt = batchMode
+      ? `Translate each JSON array item from ${sourceLanguage || 'English'} to ${targetLabel}. Preserve names, numbers, URLs, and meaning. Return only a valid JSON array of translated strings in exactly the same order.\n\n${JSON.stringify(inputTexts)}`
+      : `Translate the following text from ${sourceLanguage || 'English'} to ${targetLabel}. Return only the translated text and preserve the meaning. Do not add any explanation or notes.\n\n${inputText}`;
     const translationModel = process.env.GEMINI_DEFAULT_MODEL || process.env.DEFAULT_CHAT_MODEL || 'gemini-3.6-flash';
 
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${translationModel}:generateContent?key=${API_KEY}`, {
@@ -783,6 +791,15 @@ app.post('/api/translate', async (req, res) => {
     }
 
     const translatedText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    if (batchMode) {
+      let translatedTexts = [];
+      try {
+        const json = translatedText.replace(/^```json\s*|\s*```$/g, '');
+        const parsed = JSON.parse(json);
+        if (Array.isArray(parsed) && parsed.length === inputTexts.length) translatedTexts = parsed.map(value => String(value || '').trim());
+      } catch (_error) {}
+      return res.json({ translatedTexts: translatedTexts.length ? translatedTexts : inputTexts });
+    }
     return res.json({ translatedText: translatedText || inputText });
   } catch (error) {
     console.error('Translation route error:', error);
@@ -2268,9 +2285,26 @@ function normalizeLocalizedObject(value, fallback = '') {
 }
 
 function getCommunityLocalizedValue(value, language = 'en') {
+  // Legacy records used plain English strings. Treat them as English instead of
+  // dropping them from a localized response while records are being migrated.
+  if (typeof value === 'string') return value.trim();
   if (!value || typeof value !== 'object') return '';
   const preferred = value[language] || value.en || Object.values(value).find(Boolean) || '';
   return String(preferred || '').trim();
+}
+
+const LOCALIZED_LANGUAGE_KEYS = new Set(['en', 'ha', 'ff', 'yo', 'ig', 'pcm', 'ar', 'fr']);
+
+function localizeCommunityDetails(value, language = 'en') {
+  if (Array.isArray(value)) return value.map(item => localizeCommunityDetails(item, language));
+  if (!value || typeof value !== 'object' || value instanceof Date) return value;
+  const keys = Object.keys(value);
+  // Only resolve an object when it is a language map; ordinary objects such as
+  // contact/location data must keep their structure.
+  if (keys.some(key => LOCALIZED_LANGUAGE_KEYS.has(key))) {
+    return getCommunityLocalizedValue(value, language);
+  }
+  return Object.fromEntries(keys.map(key => [key, localizeCommunityDetails(value[key], language)]));
 }
 
 function normalizeCommunityImage(value = {}) {
@@ -2280,7 +2314,7 @@ function normalizeCommunityImage(value = {}) {
 
   return {
     url: String(value.url || value.src || '').trim(),
-    alt: String(value.alt || '').trim(),
+    alt: normalizeLocalizedObject(value.alt || ''),
     caption: normalizeLocalizedObject(value.caption || value.description || ''),
     credit: String(value.credit || '').trim(),
     width: value.width !== undefined && value.width !== null && value.width !== '' ? Number(value.width) : null,
@@ -2294,7 +2328,7 @@ function serializeCommunityContent(item, language = 'en') {
   const category = resolveLegacyCommunityCategory(raw.category, raw) || raw.category || 'community-announcements';
   const gallery = Array.isArray(raw.gallery) ? raw.gallery.map(entry => ({
     url: entry?.url || '',
-    alt: entry?.alt || '',
+    alt: getCommunityLocalizedValue(entry?.alt, language),
     caption: getCommunityLocalizedValue(entry?.caption, language),
     credit: entry?.credit || '',
     width: entry?.width || null,
@@ -2311,7 +2345,7 @@ function serializeCommunityContent(item, language = 'en') {
     body: getCommunityLocalizedValue(raw.body, language),
     image: {
       url: image.url || '',
-      alt: image.alt || '',
+      alt: getCommunityLocalizedValue(image.alt, language),
       caption: getCommunityLocalizedValue(image.caption, language),
       credit: image.credit || '',
       width: image.width || null,
@@ -2330,8 +2364,11 @@ function serializeCommunityContent(item, language = 'en') {
     expiresAt: raw.expiresAt ? new Date(raw.expiresAt).toISOString() : null,
     location: raw.location || {},
     contact: raw.contact || {},
-    details: raw.details || {},
-    links: raw.links || [],
+    details: localizeCommunityDetails(raw.details || {}, language),
+    links: (raw.links || []).map(link => ({
+      ...link,
+      label: getCommunityLocalizedValue(link.label, language)
+    })),
     published: Boolean(raw.published),
     status: raw.status || (raw.published ? 'published' : 'draft'),
     sortOrder: raw.sortOrder || 0
@@ -2384,9 +2421,9 @@ function normalizeCommunityPayload(body = {}) {
   payload.tags = Array.isArray(payload.tags) ? payload.tags.map(tag => String(tag).trim()).filter(Boolean) : [];
   payload.audience = Array.isArray(payload.audience) ? payload.audience.map(item => String(item).trim()).filter(Boolean) : [];
   payload.links = Array.isArray(payload.links) ? payload.links.map(link => ({
-    label: String(link?.label || '').trim(),
+    label: normalizeLocalizedObject(link?.label || ''),
     url: String(link?.url || '').trim()
-  })).filter(link => link.label || link.url) : [];
+  })).filter(link => Object.keys(link.label).length || link.url) : [];
 
   payload.location = {
     name: String(payload.location?.name || '').trim(),
@@ -2456,6 +2493,39 @@ function requireContentAdmin(req, res, next) {
     res.status(500).json({ error: 'Unable to verify administrator access' });
   });
 }
+
+const ADMIN_IMAGE_UPLOAD_SCOPES = new Set(['navi', 'community', 'servi', 'schools']);
+const ADMIN_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ADMIN_IMAGE_FORMATS = new Set(['jpeg', 'png', 'webp']);
+const MAX_ADMIN_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_ADMIN_IMAGE_PIXELS = 25_000_000;
+
+app.post('/api/admin/uploads/image', requireContentAdmin, async (req, res) => {
+  try {
+    if (!isCloudinaryConfigured()) return res.status(503).json({ error: 'Image uploads are not configured yet. Add the Cloudinary backend environment variables and restart the service.' });
+    const image = req.files?.image;
+    const scope = String(req.body?.scope || '').trim().toLowerCase();
+    if (!image || Array.isArray(image)) return res.status(400).json({ error: 'Choose one image file to upload.' });
+    if (!ADMIN_IMAGE_UPLOAD_SCOPES.has(scope)) return res.status(400).json({ error: 'Invalid image upload location.' });
+    if (image.size > MAX_ADMIN_IMAGE_BYTES) return res.status(400).json({ error: 'Image must be 5 MB or smaller.' });
+    if (!ADMIN_IMAGE_MIME_TYPES.has(String(image.mimetype || '').toLowerCase())) return res.status(400).json({ error: 'Use a JPEG, PNG, or WebP image.' });
+    let metadata;
+    try { metadata = await sharp(image.data, { limitInputPixels: MAX_ADMIN_IMAGE_PIXELS }).metadata(); }
+    catch (_error) { return res.status(400).json({ error: 'The uploaded file is not a valid image.' }); }
+    if (!ADMIN_IMAGE_FORMATS.has(metadata.format) || !metadata.width || !metadata.height) return res.status(400).json({ error: 'Use a valid JPEG, PNG, or WebP image.' });
+    if (metadata.width * metadata.height > MAX_ADMIN_IMAGE_PIXELS) return res.status(400).json({ error: 'Image dimensions are too large.' });
+    const optimizedImage = await sharp(image.data, { limitInputPixels: MAX_ADMIN_IMAGE_PIXELS }).rotate().resize({ width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    const uploaded = await uploadCloudinaryImage(optimizedImage, {
+      resource_type: 'image', folder: `yola-ai-info/${scope}`,
+      public_id: `${Date.now()}-${crypto.randomBytes(8).toString('hex')}`,
+      overwrite: false, format: 'webp', tags: ['yola-ai-info', scope]
+    });
+    return res.status(201).json({ url: uploaded.secure_url, publicId: uploaded.public_id, width: uploaded.width, height: uploaded.height, format: uploaded.format });
+  } catch (error) {
+    console.error('Admin image upload error:', error);
+    return res.status(500).json({ error: 'The image could not be uploaded. Please try again.' });
+  }
+});
 
 // The established administrator accounts in this application use both `admin`
 // and `content-admin`. Keep the dashboard aligned with that existing access
@@ -5599,6 +5669,34 @@ app.use('/api/dealz', (req, res, next) => {
 app.use('/api/nipost', nipostRouter);
 
 const dealzPublicDir = path.join(__dirname, 'components', 'dealzinfo', 'public');
+app.use((req, res, next) => {
+  if (req.method !== 'GET') return next();
+  let requested;
+  try {
+    if (req.path === '/dealzinfo' || req.path === '/dealzinfo/') {
+      requested = path.join(dealzPublicDir, 'index.html');
+    } else if (req.path.startsWith('/dealzinfo/')) {
+      let relative = decodeURIComponent(req.path.slice('/dealzinfo'.length));
+      if (!/\.html?$/i.test(relative)) relative += '.html';
+      requested = path.resolve(dealzPublicDir, '.' + relative);
+    } else if (/\.html?$/i.test(req.path)) {
+      requested = path.resolve(__dirname, '.' + decodeURIComponent(req.path));
+    } else {
+      return next();
+    }
+  } catch (_error) {
+    return next();
+  }
+  if (!requested.startsWith(__dirname + path.sep) || !fs.existsSync(requested) || !fs.statSync(requested).isFile()) return next();
+  fs.readFile(requested, 'utf8', (error, html) => {
+    if (error || /\/scripts\/i18n\.js/.test(html)) return next();
+    const loader = '<script src="/scripts/i18n.js"></script>';
+    const output = /<\/body>/i.test(html)
+      ? html.replace(/<\/body>/i, `  ${loader}\n</body>`)
+      : `${html}\n${loader}`;
+    res.type('html').send(output);
+  });
+});
 app.use('/dealzinfo', express.static(dealzPublicDir, { extensions: ['html'] }));
 app.use(express.static(__dirname));
 app.get('/', (req, res) => {

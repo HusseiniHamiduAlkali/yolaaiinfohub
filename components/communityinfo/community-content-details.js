@@ -87,6 +87,8 @@
     }
 
     renderBody(record.body || record.excerpt || record.summary || '');
+    const gallery = window.createCommunityImageGallery(record.gallery, safeLink);
+    if (gallery) article.querySelector('.article-content').appendChild(gallery);
 
     const tags = Array.isArray(record.tags) ? record.tags.filter(Boolean) : [];
     const tagsSection = document.getElementById('tags-section');

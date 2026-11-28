@@ -83,6 +83,52 @@
     return tryNext();
   }
 
+  function uploadAdminImage(file) {
+    var candidates = apiBases();
+    var index = 0;
+    function tryNext(lastError) {
+      if (index >= candidates.length) return Promise.reject(lastError || new Error('Image upload service is unavailable.'));
+      var formData = new FormData();
+      formData.append('image', file);
+      formData.append('scope', 'navi');
+      return fetch(candidates[index++] + '/api/admin/uploads/image', { method: 'POST', credentials: 'include', body: formData })
+        .then(function (response) {
+          return response.json().catch(function () { return {}; }).then(function (data) {
+            if (response.ok) return data;
+            var error = new Error(data.error || 'Image upload failed.');
+            error.stopRetry = response.status >= 400 && response.status < 500;
+            throw error;
+          });
+        }).catch(function (error) { return error.stopRetry ? Promise.reject(error) : tryNext(error); });
+    }
+    return tryNext();
+  }
+
+  function showImageUploadPreview(urls) {
+    var preview = $('image-upload-preview');
+    if (!preview) return;
+    var validUrls = (urls || []).filter(Boolean);
+    preview.innerHTML = validUrls.map(function (url) { return '<img src="' + escapeHtml(url) + '" alt="Uploaded image preview">'; }).join('');
+    preview.hidden = !validUrls.length;
+  }
+
+  function attachImageUploader(inputId, onUploaded, multiple) {
+    var input = $(inputId);
+    if (!input) return;
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      if (!files.length) return;
+      input.disabled = true;
+      status('Uploading ' + (multiple ? files.length + ' images' : 'image') + '…', 'info');
+      Promise.all(files.map(uploadAdminImage)).then(function (uploads) {
+        onUploaded(uploads);
+        showImageUploadPreview(uploads.map(function (upload) { return upload.url; }));
+        status((multiple ? uploads.length + ' images were' : 'Image was') + ' uploaded. Save the listing to publish the change.', 'success');
+      }).catch(function (error) { status(error.message || 'Image upload failed.', 'error'); })
+        .finally(function () { input.value = ''; input.disabled = false; });
+    });
+  }
+
   function populateCategoryOptions() {
     var field = $('category');
     if (!field) return;
@@ -777,6 +823,12 @@
         button.disabled = false;
       });
   });
+
+  attachImageUploader('image-upload', function (uploads) { $('image').value = uploads[0].url; });
+  attachImageUploader('hero-image-upload', function (uploads) { $('hero-image').value = uploads[0].url; });
+  attachImageUploader('gallery-images-upload', function (uploads) {
+    $('gallery-images').value = splitList($('gallery-images').value).concat(uploads.map(function (upload) { return upload.url; })).join(', ');
+  }, true);
 
   if (window.NipostPostcode) {
     window.NipostPostcode.attach($('postcode'), $('postcode-suggestions'), {

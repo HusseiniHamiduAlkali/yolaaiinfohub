@@ -11,6 +11,35 @@
   <link rel="icon" type="image/png" href="favicon.png"/>
   <link rel="apple-touch-icon" href="favicon.png"/>
   <title>Yola AI Info Hub</title>
+  <script>
+    // Keep the startup experience for a new tab and an explicit browser refresh,
+    // but do not replay it when returning to the app from one of its pages.
+    (function () {
+      const startupKey = 'yola-ai-info-hub:startup-seen';
+      let isReload = false;
+
+      try {
+        const navigation = performance.getEntriesByType('navigation')[0];
+        isReload = navigation ? navigation.type === 'reload' : performance.navigation.type === 1;
+      } catch (error) {
+        // If Navigation Timing is unavailable, treating this as a first visit is
+        // the safest fallback.
+      }
+
+      try {
+        const hasStarted = sessionStorage.getItem(startupKey) === 'true';
+        window.__showAppPreloader = isReload || !hasStarted;
+        sessionStorage.setItem(startupKey, 'true');
+      } catch (error) {
+        window.__showAppPreloader = true;
+      }
+
+      if (!window.__showAppPreloader) {
+        document.documentElement.classList.add('app-preloader-skipped');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="styles/preloader.css">
   <link rel="stylesheet" href="styles/global.css" crossorigin="anonymous">
   <link rel="stylesheet" href="styles/navbar.css">
   <link rel="stylesheet" href="styles/home.css">
@@ -21,9 +50,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="image" href="Data/Images/home/gemini-palace3.webp" type="image/webp" fetchpriority="high">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="components/naviinfo/styles/maps.css">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"></noscript>
+  <script src="Assets/lottie.min.js" defer></script>
+  <script src="scripts/app-preloader.js" defer></script>
+  <noscript><style>.app-preloader { display: none !important; }</style></noscript>
 </head>
 <body>
+  <div id="app-preloader" class="app-preloader" role="status" aria-live="polite">
+    <div id="app-preloader-animation" class="app-preloader__animation" aria-hidden="true"></div>
+  </div>
   <div id="navbar"></div>
   <div id="main-content">
   <div id="ecoinfo-content"></div>
@@ -97,6 +133,7 @@
   <script src="scripts/scrollControls.js" defer></script>
   <script src="Data/NaviInfo/place-coordinates.js"></script>
   <script src="pages/scripts/pages.js"></script>
+  <script src="components/serviinfo/scripts/serviAvailability.js"></script>
   <script src="components/serviinfo/scripts/serviDirectory.js"></script>
   <script src="components/serviinfo/scripts/serviFiltersHandler.js"></script>
   <script src="app.js?t=20261115" defer></script>
@@ -394,6 +431,7 @@
         window.__restoringSection = true;
         console.log('Restoring section:', pendingSection);
         const restoreLoadPromise = window.__performLoadSection(pendingSection, restoreNavigationId);
+        window.__initialAppSectionReady = restoreLoadPromise;
         window.__activeRestoreLoad = restoreLoadPromise;
         restoreLoadPromise.then(async ()=>{
           if (window.__activeRestoreLoad === restoreLoadPromise) window.__activeRestoreLoad = null;
@@ -498,7 +536,7 @@
       } else {
         const initialSection = requestedSection || 'home';
         console.log('No pending section detected, loading section via else block:', initialSection);
-        window.loadSection(initialSection);
+        window.__initialAppSectionReady = window.loadSection(initialSection);
       }
     })();
   </script>

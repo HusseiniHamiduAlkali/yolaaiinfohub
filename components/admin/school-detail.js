@@ -14,7 +14,7 @@
 
   function renderSchool(school, language) {
     document.documentElement.lang = language;
-    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dir = 'ltr';
     document.title = `${school.title} | Yola AI Info Hub`;
     detailRoot.innerHTML = `
       <a class="back-button" href="index.html">Back to Education</a>

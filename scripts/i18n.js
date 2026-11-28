@@ -2,6 +2,9 @@
 (function(){
   const STORAGE_KEY = 'appLanguage';
   const defaultLang = 'en';
+  const inlineOriginalText = new WeakMap();
+  const inlineTranslatedLanguage = new WeakMap();
+  let inlineTranslationTimer = null;
 
   const translations = {
     en: {
@@ -768,6 +771,10 @@
       Navi_section4_p_59: 'Infrastructure development project to improve traffic flow at busy intersection.',
       Navi_section4_h3_60: 'Roundabout Maishanu Jimeta, Yola.',
       Navi_section4_p_60: 'Major traffic circle connecting multiple main roads in Jimeta area.',
+      Navi_section4_p_61: 'Islamic worship and community center serving residents in the Dodore area of Yola.',
+      Navi_section4_p_62: 'Local mosque providing daily prayers and a place for community worship in Jimeta.',
+      Navi_section4_p_63: 'Community masjid supporting daily worship and religious gatherings for residents of Yola.',
+      Navi_section4_p_64: 'Community library offering a quiet place for reading, study, and access to learning resources.',
 
 
 
@@ -6728,6 +6735,312 @@
     }
   };
 
+  const inlineTextTranslations = {
+    'Professional': { ha: 'Kwararre', ff: 'Kariɗo', yo: 'Onímọ̀ṣẹ́', ig: 'Ọkachamara', pcm: 'Professional', ar: 'محترف', fr: 'Professionnel' },
+    'Services': { ha: 'Ayyuka', ff: 'Sarwiisaji', yo: 'Iṣẹ́', ig: 'Ọrụ', pcm: 'Services', ar: 'الخدمات', fr: 'Services' },
+    'Community Announcements': { ha: 'Sanarwar al’umma', ff: 'Tintine renndo', yo: 'Àwọn ìkéde àwùjọ', ig: 'Ọkwa obodo', pcm: 'Community announcements', ar: 'إعلانات المجتمع', fr: 'Annonces communautaires' },
+    'Plumber, tailor, tutor, mechanic...': { ha: 'Mafita, mai ɗinka, malami, makanik...', ff: 'Plombier, sufarɗo, jannginoowo, mekanik...', yo: 'Atúnṣe omi, oníṣọ, olùkọ́, mekáníìkì...', ig: 'Onye ọkpọkọ, onye akwa, onye nkuzi, onye igwe...', pcm: 'Plumber, tailor, tutor, mechanic...', ar: 'سباك، خياط، مدرس، ميكانيكي...', fr: 'Plombier, couturier, tuteur, mécanicien...' },
+    'All areas in Yola': { ha: 'Dukkan yankunan Yola', ff: 'Nokkuuji Yola fof', yo: 'Gbogbo agbègbè ní Yola', ig: 'Mpaghara niile na Yola', pcm: 'All areas in Yola', ar: 'جميع مناطق يولا', fr: 'Tous les quartiers de Yola' },
+    'Professionals': { ha: 'Kwararru', ff: 'Golleetoɓe', yo: 'Àwọn onímọ̀ṣẹ́', ig: 'Ndị ọkachamara', pcm: 'Professionals', ar: 'المحترفون', fr: 'Professionnels' },
+    'Verified': { ha: 'An tantance', ff: 'Teeŋtinaama', yo: 'Ti jẹrisi', ig: 'Enyochala', pcm: 'Verified', ar: 'موثّق', fr: 'Vérifié' },
+    'Categories': { ha: 'Rukuni', ff: 'Fedde', yo: 'Àwọn ẹ̀ka', ig: 'Ụdị', pcm: 'Categories', ar: 'الفئات', fr: 'Catégories' },
+    'Reviews': { ha: 'Sharhi', ff: 'Ɓenniti', yo: 'Àwọn àgbéyẹ̀wò', ig: 'Nlebanya', pcm: 'Reviews', ar: 'التقييمات', fr: 'Avis' },
+    'Community picks': { ha: 'Zaɓukan al’umma', ff: 'Cuɓe renndo', yo: 'Àwọn ìyan àwùjọ', ig: 'Nhọrọ obodo', pcm: 'Community picks', ar: 'اختيارات المجتمع', fr: 'Sélections communautaires' },
+    'Top rated this month': { ha: 'Mafi daraja a wannan watan', ff: 'Cupciɗɗi lewru nduu', yo: 'Àwọn tó ga jùlọ ní oṣù yìí', ig: 'Ndị kacha elu n’onwa a', pcm: 'Top rated this month', ar: 'الأعلى تقييماً هذا الشهر', fr: 'Les mieux notés ce mois-ci' },
+    'Simple process': { ha: 'Hanyar sauƙi', ff: 'Laawol weeɓɗo', yo: 'Ọ̀nà tó rọrùn', ig: 'Ụzọ dị mfe', pcm: 'Simple process', ar: 'عملية بسيطة', fr: 'Processus simple' },
+    'How ServiInfo works': { ha: 'Yadda ServiInfo ke aiki', ff: 'No ServiInfo golloo', yo: 'Bí ServiInfo ṣe ń ṣiṣẹ́', ig: 'Kedu ka ServiInfo si arụ ọrụ', pcm: 'How ServiInfo works', ar: 'كيف يعمل ServiInfo', fr: 'Comment fonctionne ServiInfo' },
+    'Compare': { ha: 'Kwanta', ff: 'Yerondir', yo: 'Ṣe àfiwé', ig: 'Tụlee', pcm: 'Compare', ar: 'قارن', fr: 'Comparer' },
+    'Connect': { ha: 'Tuntuɓa', ff: 'Jokkondir', yo: 'Sopọ̀', ig: 'Jikọọ', pcm: 'Connect', ar: 'تواصل', fr: 'Contacter' },
+    'Why ServiInfo': { ha: 'Me yasa ServiInfo', ff: 'Hol ko waɗi ServiInfo', yo: 'Kí nìdí ServiInfo?', ig: 'Gịnị mere ServiInfo', pcm: 'Why ServiInfo', ar: 'لماذا ServiInfo', fr: 'Pourquoi ServiInfo' },
+    'Built for trust': { ha: 'An gina don amana', ff: 'Mahaaama ngam koolal', yo: 'A kọ́ fún ìgbẹ́kẹ̀lé', ig: 'Ewurula maka ntụkwasị obi', pcm: 'Built for trust', ar: 'مصمم للثقة', fr: 'Conçu pour la confiance' },
+    'Join ServiInfo': { ha: 'Shiga ServiInfo', ff: 'Naatu ServiInfo', yo: 'Darapọ̀ mọ́ ServiInfo', ig: 'Sonye na ServiInfo', pcm: 'Join ServiInfo', ar: 'انضم إلى ServiInfo', fr: 'Rejoindre ServiInfo' },
+    'Report a listing': { ha: 'Yi rahoton jerin bayanai', ff: 'Hollu ngol doggol', yo: 'Fi àkójọ kan rọròyìn', ig: 'Kọọ akụkọ ndepụta', pcm: 'Report a listing', ar: 'الإبلاغ عن إدراج', fr: 'Signaler une annonce' },
+    'Map features': { ha: 'Fasalin taswira', ff: 'Fannuji kartal', yo: 'Àwọn ẹ̀ya máàpù', ig: 'Atụmatụ maapụ', pcm: 'Map features', ar: 'ميزات الخريطة', fr: 'Fonctionnalités de la carte' },
+    'Smart search': { ha: 'Bincike mai wayo', ff: 'Yiylugol caruuɗo', yo: 'Ìwádìí ọlọ́gbọ́n', ig: 'Chọgharị smart', pcm: 'Smart search', ar: 'بحث ذكي', fr: 'Recherche intelligente' },
+    'Type-ahead suggestions for addresses, businesses and landmarks anywhere on the map.': { ha: 'Shawarwari yayin rubutu don adireshi, kasuwanci da shahararrun wurare a duk taswirar.', ff: 'Cinndeeji tawi a winndii ngam ñiiɓirɗe, jaayndiiji e nokkuuji e kartal fof.', yo: 'Àwọn ìmọ̀ràn tí ó ń farahàn nígbà ìkàwò fún àdírẹ́sì, ilé-iṣẹ́ àti àwọn àmì ọ̀nà níbí gbogbo lórí máàpù.', ig: 'Mmasị na-egosi mgbe ị na-ede maka adreesị, azụmahịa na ebe ama na maapụ niile.', pcm: 'Suggestions as you type for addresses, businesses and landmarks anywhere on the map.', ar: 'اقتراحات أثناء الكتابة للعناوين والشركات والمعالم في أي مكان على الخريطة.', fr: 'Suggestions automatiques pour les adresses, commerces et lieux remarquables sur la carte.' },
+    'Turn-by-turn routes': { ha: 'Hanyoyi mataki-mataki', ff: 'Laabi kala fannde', yo: 'Àwọn ọ̀nà ìgbésẹ̀-ọ̀sẹ̀', ig: 'Ụzọ nzọụkwụ n’usoro', pcm: 'Turn-by-turn routes', ar: 'مسارات بالتفصيل', fr: 'Itinéraires guidés étape par étape' },
+    'Drive, walk, cycle or ride transit with distance, duration and full step list.': { ha: 'Tuka, tafiya da ƙafa, kekewa ko sufuri tare da nisa, lokaci da cikakken jerin matakai.', ff: 'Jah, yah, walke walla joɓe e ceŋgal, masa e dumɗe fof.', yo: 'Wakọ̀, rìn, gùn kẹ̀kẹ́ tàbí wọ ọkọ̀ pẹ̀lú ìjìnnà, àkókò àti gbogbo ìgbésẹ̀.', ig: 'Kwụ ọkwọ ụgbọ ala, gawa ije, jiri igwe ma ọ bụ ụgbọ njem, nwere anya, oge na ụzọ niile.', pcm: 'Drive, walk, cycle or ride transit with distance, duration and full step list.', ar: 'قُدْ أو امشِ أو ركِب الدراجة أو وسيلة النقل مع المسافة والمدة والقائمة الكاملة للخطوات.', fr: 'Conduisez, marchez, pédalez ou utilisez les transports avec distance, durée et liste complète des étapes.' },
+    'Nearby categories': { ha: 'Rukunan da ke kusa', ff: 'Fedde caka', yo: 'Àwọn ẹ̀ka tó súnmọ́', ig: 'Ụdị dị nso', pcm: 'Nearby categories', ar: 'الفئات القريبة', fr: 'Catégories à proximité' },
+    'One tap to reveal restaurants, fuel stations, pharmacies, hospitals and more.': { ha: 'Danna sau ɗaya don nuna restoranti, tashoshin mai, kantin magani, asibitoci da ƙari.', ff: 'Fiiɓre ndee ngam hollude nokkuuji ñaamdu, gas, leɗɗe e likitaaji e goɗɗe.', yo: 'Tẹ̀ẹ́ kan láti fihàn àwọn ilé onjẹ, ibùdó epo, iléògùn, ilé-iwòsàn àti bẹ́ẹ̀ bẹ́ẹ̀ lọ.', ig: 'Pịa otu oge iji gosi ụlọ oriri, ọdụ mmanụ, ụlọ ahịa ọgwụ, ụlọ ọgwụ na ndị ọzọ.', pcm: 'One tap to show restaurants, fuel stations, pharmacies, hospitals and more.', ar: 'اضغط مرة واحدة لإظهار المطاعم ومحطات الوقود والصيدليات والمستشفيات والمزيد.', fr: 'Un seul tap pour afficher restaurants, stations-service, pharmacies, hôpitaux et autres.' },
+    'Place details': { ha: 'Cikakken bayanan wuri', ff: 'Humpito nokku', yo: 'Àlàyé ibi', ig: 'Ihe gbasara ebe', pcm: 'Place details', ar: 'تفاصيل المكان', fr: 'Détails du lieu' },
+    'Ratings, opening status, phone and website for the place you selected.': { ha: 'Ɗaukar daraja, yanayin buɗewa, waya da yanar gizo na wurin da ka zaɓa.', ff: 'Kuuɗe, nguurɗe, noddirgol e geese nokku ɗu a suɓii.', yo: 'Àwọn ìdájú, ipo ìṣí, fóònù àti ojú-òpó fún ibi tí o yan.', ig: 'Ntụle, ọnọdụ mmepe, ekwentị na webụsaịtị maka ebe ị họọrọ.', pcm: 'Ratings, opening status, phone and website for the place wey you select.', ar: 'التقييمات وحالة الفتح والهاتف والموقع الإلكتروني للمكان الذي اخترته.', fr: 'Notes, statut d’ouverture, téléphone et site Web du lieu sélectionné.' },
+    'Spotted something wrong?': { ha: 'Ka ga wani abu da bai dace ba?', ff: 'A yiyii huunde bonɗe?', yo: 'Ṣé o rí ohun kan tí kò tọ́?', ig: 'Hụrụ ihe na-adịghị mma?', pcm: 'You spot something wrong?', ar: 'هل لاحظت شيئًا خاطئًا؟', fr: 'Quelque chose semble incorrect ?' },
+    'If a place is missing, closed or listed incorrectly, let us know and we’ll update it.': { ha: 'Idan wuri bai ganu ba, an rufe shi ko an sa daidai ba, sanar da mu mu sabunta shi.', ff: 'So nokku saahii, uddiima walla winnditaama no wooɗaani, wiy-min ngam min hesɗitin ndee.', yo: 'Tí ibi kan kò sí, ti padé tàbí a kọ́ nítọ́lọ́tọ́, sọ fún wa kí a ṣe àtúnṣe rẹ̀.', ig: 'Ọ bụrụ na ebe achọtaghị, mechiri ma ọ bụ depụtara ya nke na-ezighị ezi, gwa anyị ka anyị melite ya.', pcm: 'If place dey missing, close or listed wrongly, tell us make we update am.', ar: 'إذا كان مكان مفقوداً أو مغلقاً أو مدرجاً بشكل غير صحيح، أخبرنا وسنقوم بتحديثه.', fr: 'Si un lieu manque, est fermé ou mal référencé, prévenez-nous et nous le mettrons à jour.' },
+    'Report a place': { ha: 'Yi rahoton wuri', ff: 'Hollu nokku', yo: 'Fi ibi kan rọròyìn', ig: 'Kọọ ebe', pcm: 'Report a place', ar: 'الإبلاغ عن مكان', fr: 'Signaler un lieu' },
+    'Know your air. Sort your waste.<br>Clean up your ward.': { ha: 'San iska. Ware shara.\nTsaftace unguwarku.', ff: 'Anndu henndu maa. Suɓo nyoore maa.\nLaɓɓin neɗɗo maa.', yo: 'Mọ afẹfẹ rẹ. Tọ ìdọ̀tí rẹ lẹ́sẹẹsẹ.\nNu gbogbo agbègbè rẹ mọ.', ig: 'Matara ikuku gị. Kee ahịhịa gị iche.\nSachapụ mpaghara gị.', pcm: 'Know your air. Sort your waste.\nClean up your ward.', ar: 'اعرف هواءك. فرّز نفاياتك.\nنظف حيك.', fr: 'Connaissez votre air. Triez vos déchets.\nNettoyez votre quartier.' },
+    'Know your air. Sort your waste.': { ha: 'San iska. Ware shara.', ff: 'Anndu henndu maa. Suɓo nyoore maa.', yo: 'Mọ afẹfẹ rẹ. Tọ ìdọ̀tí rẹ lẹ́sẹẹsẹ.', ig: 'Matara ikuku gị. Kee ahịhịa gị iche.', pcm: 'Know your air. Sort your waste.', ar: 'اعرف هواءك. فرّز نفاياتك.', fr: 'Connaissez votre air. Triez vos déchets.' },
+    'Clean up your ward.': { ha: 'Tsaftace unguwarku.', ff: 'Laɓɓin neɗɗo maa.', yo: 'Nu gbogbo agbègbè rẹ mọ.', ig: 'Sachapụ mpaghara gị.', pcm: 'Clean up your ward.', ar: 'نظف حيك.', fr: 'Nettoyez votre quartier.' },
+    'EcoInfo brings live atmospheric conditions, AI-powered waste guidance and community clean-up tracking into one calm, fast dashboard built for Yola.': { ha: 'EcoInfo tana kawo ainihin yanayin sararin samaniya, jagorar shara ta AI da bin diddigin tsaftace al’umma a dashboard ɗaya mai sauri da lafiya an gina dominku Yola.', ff: 'EcoInfo adda maa daande henndu, ballal nyoore AI e rewindagol laɓɓinde renndo e dashboard gooto weeɓɗo mahaaama e Yola.', yo: 'EcoInfo mú ìpò afẹfẹ ohun ààyè, ìtọ́sọ́nà ìdọ̀tí AI àti àkíyèsí ìmọ̀tótó àwùjọ papọ̀ sínú pánẹ́ẹ̀lì kan tó rọrùn tó sì yára tí a kọ́ fún Yola.', ig: 'EcoInfo na-eweta ọnọdụ ikuku ozugbo, ntụziaka mkpofu AI na nsuso nhicha obodo n’otu dashboard dị mfe ma ngwa ngwa maka Yola.', pcm: 'EcoInfo brings live atmospheric conditions, AI waste guidance and community clean-up tracking inside one fast dashboard wey we build for Yola.', ar: 'يجمع EcoInfo بيانات الغلاف الجوي المباشرة وإرشادات النفايات بالذكاء الاصطناعي وتتبع حملات التنظيف المجتمعية في لوحة واحدة هادئة وسريعة مصممة ليولا.', fr: 'EcoInfo rassemble les conditions atmosphériques en direct, les conseils déchets par IA et le suivi des nettoyages communautaires dans un tableau de bord unique, rapide et clair conçu pour Yola.' },
+    'See all': { ha: 'Duba duka', ff: 'Yiyto fof', yo: 'Wo gbogbo wọn', ig: 'Lee ha niile', pcm: 'See all', ar: 'عرض الكل', fr: 'Voir tout' },
+    'Show less': { ha: 'Nuna kaɗan', ff: 'Hollu seeɗa', yo: 'Fi díẹ̀ hàn', ig: 'Gosi obere', pcm: 'Show less', ar: 'عرض أقل', fr: 'Afficher moins' },
+    'Yola · Markets': { ha: 'Yola · Kasuwanni', ff: 'Yola · Luumooji', yo: 'Yola · Ọjà', ig: 'Yola · Ahịa', pcm: 'Yola · Markets', ar: 'يولا · الأسواق', fr: 'Yola · Marchés' },
+    'Adamawa State · Education': { ha: 'Jihar Adamawa · Ilimi', ff: 'Leydi Adamawa · Janngugo', yo: 'Ìpínlẹ̀ Adamawa · Ẹ̀kọ́', ig: 'Steeti Adamawa · Agụmakwụkwọ', pcm: 'Adamawa State · Education', ar: 'ولاية آدماوة · التعليم', fr: 'État d’Adamawa · Éducation' },
+    'Yola · Agriculture': { ha: 'Yola · Noma', ff: 'Yola · Nguessa', yo: 'Yola · Ogbìn', ig: 'Yola · Ọrụ ugbo', pcm: 'Yola · Agriculture', ar: 'يولا · الزراعة', fr: 'Yola · Agriculture' },
+    'Yola · Community': { ha: 'Yola · Al’umma', ff: 'Yola · Renndo', yo: 'Yola · Àwùjọ', ig: 'Yola · Obodo', pcm: 'Yola · Community', ar: 'يولا · المجتمع', fr: 'Yola · Communauté' },
+    'Yola · Environment': { ha: 'Yola · Muhalli', ff: 'Yola · Windere', yo: 'Yola · Àyíká', ig: 'Yola · Gburugbu', pcm: 'Yola · Environment', ar: 'يولا · البيئة', fr: 'Yola · Environnement' },
+    'Yola · Services': { ha: 'Yola · Ayyuka', ff: 'Yola · Sarwiisaji', yo: 'Yola · Iṣẹ́', ig: 'Yola · Ọrụ', pcm: 'Yola · Services', ar: 'يولا · الخدمات', fr: 'Yola · Services' },
+    'Markets': { ha: 'Kasuwanni', ff: 'Luumooji', yo: 'Ọjà', ig: 'Ahịa', pcm: 'Markets', ar: 'الأسواق', fr: 'Marchés' },
+    'Commodity': { ha: 'Kayayyakin kasuwa', ff: 'Ɓeyditte luumo', yo: 'Ọjà', ig: 'Ngwa ahịa', pcm: 'Commodity', ar: 'السلع', fr: 'Produits' },
+    'Overview': { ha: 'Taƙaitaccen bayani', ff: 'Cifagol humpito', yo: 'Àkótán', ig: 'Nchịkọta', pcm: 'Overview', ar: 'نظرة عامة', fr: 'Aperçu' },
+    'Commodity prices': { ha: 'Farashin kayayyaki', ff: 'Njeyaaɗe ɓeyditte', yo: 'Iye ọjà', ig: 'Ọnụ ahịa ngwa ahịa', pcm: 'Commodity prices', ar: 'أسعار السلع', fr: 'Prix des produits' },
+    'Compare items': { ha: 'Kwatanta kayayyaki', ff: 'Yerondir ɓeyditte', yo: 'Fi àwọn ọjà wé', ig: 'Tụlee ngwa ahịa', pcm: 'Compare items', ar: 'مقارنة السلع', fr: 'Comparer les produits' },
+    'Trends': { ha: 'Yanayin sauyi', ff: 'Baylol', yo: 'Àwọn àṣà ìyípadà', ig: 'Ụdị mgbanwe', pcm: 'Trends', ar: 'الاتجاهات', fr: 'Tendances' },
+    'Businesses': { ha: 'Kasuwanci', ff: 'Jaayndiiji', yo: 'Àwọn ilé-iṣẹ́', ig: 'Azụmahịa', pcm: 'Businesses', ar: 'الأعمال التجارية', fr: 'Entreprises' },
+    'Currency converter': { ha: 'Mai canza kuɗi', ff: 'Wayloto ceede', yo: 'Olùyípadà owó', ig: 'Ihe ntụgharị ego', pcm: 'Currency converter', ar: 'محول العملات', fr: 'Convertisseur de devises' },
+    'Watchlist': { ha: 'Jerin sa ido', ff: 'Doggol ƴeewtagol', yo: 'Àkójọ ìṣọ́ra', ig: 'Ndepụta nlekota', pcm: 'Watchlist', ar: 'قائمة المتابعة', fr: 'Liste de suivi' },
+    'Dashboard': { ha: 'Allon bayanai', ff: 'Dashboard', yo: 'Pánẹ́ẹ̀lì àkóso', ig: 'Dashboard', pcm: 'Dashboard', ar: 'لوحة المعلومات', fr: 'Tableau de bord' },
+    'Atmospheric conditions': { ha: 'Yanayin sararin samaniya', ff: 'Daande henndu', yo: 'Ipò ojú-ọjọ́', ig: 'Ọnọdụ ikuku', pcm: 'Atmospheric conditions', ar: 'أحوال الغلاف الجوي', fr: 'Conditions atmosphériques' },
+    'AI Classifier': { ha: 'Mai tantancewa ta AI', ff: 'Suɓoto AI', yo: 'Olùpín AI', ig: 'Onye nhazi AI', pcm: 'AI classifier', ar: 'مصنف الذكاء الاصطناعي', fr: 'Classificateur IA' },
+    'Report dumping': { ha: 'Ba da rahoton zubar da shara', ff: 'Hollu tuumde nyoore', yo: 'Rọròyìn ìdọ̀tí sílẹ̀', ig: 'Kọọ akụkọ mkpofu ahịhịa', pcm: 'Report dumping', ar: 'الإبلاغ عن إلقاء النفايات', fr: 'Signaler un dépôt sauvage' },
+    'Recycling waste': { ha: 'Sake sarrafa shara', ff: 'Hesɗitinde nyoore', yo: 'Túnlo ìdọ̀tí', ig: 'Imegharị ihe mkpofu', pcm: 'Recycle waste', ar: 'إعادة تدوير النفايات', fr: 'Recycler les déchets' },
+    'Schedule pick-ups': { ha: 'Tsara lokacin ɗaukar shara', ff: 'Fannu udditde nyoore', yo: 'Ṣètò àkókò gbígbà ìdọ̀tí', ig: 'Hazie oge ịnakọta ihe mkpofu', pcm: 'Schedule waste pick-ups', ar: 'جدولة جمع النفايات', fr: 'Planifier les collectes' },
+    'Learn tips': { ha: 'Koyi shawarwari', ff: 'Ekku cuɓoraaɗi', yo: 'Kọ́ àwọn ìmọ̀ràn', ig: 'Mụta ndụmọdụ', pcm: 'Learn tips', ar: 'تعلّم النصائح', fr: 'Conseils pratiques' },
+    'Community announcements': { ha: 'Sanarwar al’umma', ff: 'Tintine renndo', yo: 'Àwọn ìkéde àwùjọ', ig: 'Ọkwa obodo', pcm: 'Community announcements', ar: 'إعلانات المجتمع', fr: 'Annonces communautaires' },
+    'Top stories & bulletins': { ha: 'Manyan labarai da sanarwa', ff: 'Kabaruuji mawɗi e tintine', yo: 'Àwọn ìròyìn pàtàkì àti ìkéde', ig: 'Akụkọ kachasị na ọkwa', pcm: 'Top stories and bulletins', ar: 'أهم الأخبار والنشرات', fr: 'À la une et bulletins' },
+    'Community organisations': { ha: 'Ƙungiyoyin al’umma', ff: 'Fedde renndo', yo: 'Àwọn àjọ àwùjọ', ig: 'Òtù obodo', pcm: 'Community organisations', ar: 'منظمات المجتمع', fr: 'Organisations communautaires' },
+    'Activities & programs': { ha: 'Ayyuka da shirye-shirye', ff: 'Golle e dental', yo: 'Àwọn ìṣe àti ètò', ig: 'Ihe omume na mmemme', pcm: 'Activities and programmes', ar: 'الأنشطة والبرامج', fr: 'Activités et programmes' },
+    'Health services': { ha: 'Ayyukan lafiya', ff: 'Sarwiisaji cellal', yo: 'Àwọn iṣẹ́ ìlera', ig: 'Ọrụ ahụike', pcm: 'Health services', ar: 'الخدمات الصحية', fr: 'Services de santé' },
+    'Agricultural Services': { ha: 'Ayyukan noma', ff: 'Sarwiisaji nguessa', yo: 'Àwọn iṣẹ́ ọ̀gbìn', ig: 'Ọrụ ugbo', pcm: 'Agricultural services', ar: 'الخدمات الزراعية', fr: 'Services agricoles' },
+    'Radio & TV stations': { ha: 'Tashoshin rediyo da talabijin', ff: 'Nokkuuji radio e TV', yo: 'Àwọn ibùdó rédíò àti TV', ig: 'Ụlọ ọrụ redio na TV', pcm: 'Radio and TV stations', ar: 'محطات الإذاعة والتلفزيون', fr: 'Stations radio et TV' },
+    'Sustainable initiatives': { ha: 'Shirye-shiryen dorewa', ff: 'Dental ɗow tabitata', yo: 'Àwọn ètò ìdúróṣinṣin', ig: 'Atụmatụ na-adịgide adịgide', pcm: 'Sustainable initiatives', ar: 'مبادرات الاستدامة', fr: 'Initiatives durables' },
+    'Services': { ha: 'Ayyuka', ff: 'Sarwiisaji', yo: 'Iṣẹ́', ig: 'Ọrụ', pcm: 'Services', ar: 'الخدمات', fr: 'Services' },
+    'Organisations': { ha: 'Ƙungiyoyi', ff: 'Fedde', yo: 'Àwọn àjọ', ig: 'Òtù', pcm: 'Organisations', ar: 'المنظمات', fr: 'Organisations' },
+    'Suppliers': { ha: 'Masu samarwa', ff: 'Nokkotooɓe', yo: 'Àwọn olùpèsè', ig: 'Ndị na-ebubata', pcm: 'Suppliers', ar: 'الموردون', fr: 'Fournisseurs' },
+    'Facilities': { ha: 'Cibiyoyi', ff: 'Nokkuuji', yo: 'Àwọn ohun èlò', ig: 'Ụlọ ọrụ', pcm: 'Facilities', ar: 'المرافق', fr: 'Installations' },
+    'Initiatives': { ha: 'Shirye-shirye', ff: 'Dental', yo: 'Àwọn ètò', ig: 'Atụmatụ', pcm: 'Initiatives', ar: 'المبادرات', fr: 'Initiatives' },
+    'Commercial activities': { ha: 'Ayyukan kasuwanci', ff: 'Golle jaayndi', yo: 'Àwọn iṣẹ́ òwò', ig: 'Ọrụ azụmahịa', pcm: 'Commercial activities', ar: 'الأنشطة التجارية', fr: 'Activités commerciales' },
+    'Yola, the capital city of Adamawa State, has a rich history dating back to its establishment as the capital of the Fulani state of Adamawa in 1841. Founded by Modibbo Adama, ...': {
+      ha: 'Yola, babban birnin Jihar Adamawa, tana da dogon tarihi tun lokacin da aka kafa ta a matsayin babban birnin masarautar Fulani ta Adamawa a shekarar 1841. Modibbo Adama ne ya kafa ta, ...',
+      ff: 'Yola, caakital leyɗe Adamawa, jogii taariki juutɗo, fuɗɗoraade e nde waɗaa caakital laamorde Fulɓe Adamawa e hitaande 1841. Modibbo Adama mahii nde, ...',
+      yo: 'Yola, olú-ìlú Ìpínlẹ̀ Adamawa, ní ìtàn gígùn láti ìgbà tí wọ́n dá a sílẹ̀ gẹ́gẹ́ bí olú ìlú ìpínlẹ̀ Fulani ti Adamawa ní ọdún 1841. Modibbo Adama ló dá a sílẹ̀, ...',
+      ig: 'Yola, isi obodo Steeti Adamawa, nwere akụkọ ogologo kemgbe e guzobere ya dịka isi obodo steeti Fulani nke Adamawa n’afọ 1841. Modibbo Adama hiwere ya, ...',
+      pcm: 'Yola, the capital city of Adamawa State, get long history from when dem establish am as capital of Fulani Adamawa State for 1841. Modibbo Adama na im start am, ...',
+      ar: 'يولا، عاصمة ولاية آدماوة، لها تاريخ عريق يعود إلى تأسيسها عاصمةً لدولة أداماوة الفولانية عام 1841. أسسها موديبّو أداما، ...',
+      fr: 'Yola, capitale de l’État d’Adamawa, possède une longue histoire qui remonte à sa fondation comme capitale de l’État peul d’Adamawa en 1841. Elle fut fondée par Modibbo Adama, ...'
+    },
+    'My Yola AI': { ha: 'My Yola AI', ff: 'My Yola AI', yo: 'My Yola AI', ig: 'My Yola AI', pcm: 'My Yola AI', ar: 'My Yola AI', fr: 'My Yola AI' },
+    'My Yola AI Chat': { ha: 'My Yola AI Chat', ff: 'My Yola AI Chat', yo: 'My Yola AI Chat', ig: 'My Yola AI Chat', pcm: 'My Yola AI Chat', ar: 'My Yola AI Chat', fr: 'My Yola AI Chat' },
+    'Your chats sync with your account': { ha: 'Tattaunawarku tana daidaitawa da asusunka', ff: 'Haalaaji maa ndenndi e konte maa', yo: 'Àwọn ìsọ̀rọ̀ rẹ máa ń bá àkọọ́lẹ̀ rẹ mu', ig: 'Mkparịta ụka gị na akaụntụ gị na-emekọrịta', pcm: 'Your chats dey sync with your account', ar: 'تزامن محادثاتك مع حسابك', fr: 'Vos discussions se synchronisent avec votre compte' },
+    'New chat': { ha: 'Sabuwar tattaunawa', ff: 'Haala hesere', yo: 'Ìsọ̀rọ̀ tuntun', ig: 'Mkparịta ụka ọhụrụ', pcm: 'New chat', ar: 'محادثة جديدة', fr: 'Nouvelle discussion' },
+    'Theme': { ha: 'Jigo', ff: 'Dooli', yo: 'Àwọ̀', ig: 'Ụdị awọ', pcm: 'Theme', ar: 'السمة', fr: 'Thème' },
+    'Online': { ha: 'Kan layi', ff: 'Online', yo: 'Lórí ayélujára', ig: 'N’ịntanetị', pcm: 'Online', ar: 'متصل', fr: 'En ligne' },
+    'Model': { ha: 'Samfurin', ff: 'Model', yo: 'Awoṣe', ig: 'Ụdị model', pcm: 'Model', ar: 'النموذج', fr: 'Modèle' },
+    'Toggle star mode': { ha: 'Canza yanayin tauraro', ff: 'Sukko mode stell', yo: 'Yí ìpo ìràwọ̀ padà', ig: 'Gbanwee ọnọdụ kpakpando', pcm: 'Toggle star mode', ar: 'تبديل وضع النجمة', fr: 'Activer/désactiver le mode étoile' },
+    'Delete all messages': { ha: 'Share duk saƙonni', ff: 'Momtu ɓatakuuji fof', yo: 'Pa gbogbo ìránṣẹ́ rẹ́', ig: 'Hichapụ ozi niile', pcm: 'Delete all messages', ar: 'حذف جميع الرسائل', fr: 'Supprimer tous les messages' },
+    'Export as JSON': { ha: 'Fitar da JSON', ff: 'Jiggito e JSON', yo: 'Kó sílẹ̀ gẹ́gẹ́ bí JSON', ig: 'Weputa dị ka JSON', pcm: 'Export as JSON', ar: 'تصدير بتنسيق JSON', fr: 'Exporter en JSON' },
+    'On call…': { ha: 'A kan kira…', ff: 'E noddirgol…', yo: 'Nípọ̀n ìpè…', ig: 'N’oku…', pcm: 'On call…', ar: 'في مكالمة…', fr: 'En appel…' },
+    'Mute': { ha: 'Kashe sauti', ff: 'Ñoŋku', yo: 'Múlẹ́', ig: 'Mee ka ọ daa jụụ', pcm: 'Mute', ar: 'كتم الصوت', fr: 'Couper le son' },
+    'End': { ha: 'Ƙare', ff: 'Jokki', yo: 'Parí', ig: 'Kwụsị', pcm: 'End', ar: 'إنهاء', fr: 'Terminer' },
+    'Ask about Yola…': { ha: 'Yi tambaya game da Yola…', ff: 'Naamno baɗte Yola…', yo: 'Béèrè nípa Yola…', ig: 'Jụọ maka Yola…', pcm: 'Ask about Yola…', ar: 'اسأل عن يولا…', fr: 'Posez une question sur Yola…' },
+    'Hello! I\'m your Yola AI companion.': { ha: 'Sannu! Ni abokin ku na Yola AI ne.', ff: 'Jam! Miɗo seddaaji Yola AI maa.', yo: 'Káàbọ̀! Èmi ni ọ̀rẹ́ Yola AI rẹ.', ig: 'Ndewo! Abụ m onye mmekọ Yola AI gị.', pcm: 'Hello! I be your Yola AI companion.', ar: 'مرحباً! أنا رفيقك الذكي من يولا.', fr: 'Bonjour ! Je suis votre compagnon Yola AI.' },
+    'Ask me anything about Yola, Adamawa State — or anything else on your mind.': { ha: 'Tambaye ni komai game da Yola, Jihar Adamawa — ko duk abin da ke zuciyarka.', ff: 'Naamno kam kala ko baɗte Yola, Leydi Adamawa — walla ko aɗa yiɗi.', yo: 'Béèrè ohun tí o fẹ́ nípa Yola, Ìpínlẹ̀ Adamawa — tàbí ohunkóhun mìíràn.', ig: 'Jụọ m ihe ọbụla gbasara Yola, Steeti Adamawa — ma ọ bụ ihe ọbụla dị gị na uche.', pcm: 'Ask me anything about Yola, Adamawa State — or anything else for your mind.', ar: 'اسألني عن أي شيء يتعلق بيولا أو ولاية آدماوة — أو أي شيء آخر يدور في ذهنك.', fr: 'Demandez-moi ce que vous voulez sur Yola, l’État d’Adamawa — ou sur tout autre sujet.' },
+    'Yola AI Info Hub': { ha: 'Yola AI Info Hub', ff: 'Yola AI Info Hub', yo: 'Yola AI Info Hub', ig: 'Yola AI Info Hub', pcm: 'Yola AI Info Hub', ar: 'Yola AI Info Hub', fr: 'Yola AI Info Hub' },
+    'AlkaliCodes. All rights reserved.': { ha: 'AlkaliCodes. An kiyaye duk haƙƙoƙi.', ff: 'AlkaliCodes. Jojjannde fof kisnaaɗe.', yo: 'AlkaliCodes. Ẹ̀tọ́ gbogbo rẹ̀ wà ní ìpamọ́.', ig: 'AlkaliCodes. Ikike niile echekwara.', pcm: 'AlkaliCodes. All rights reserved.', ar: 'AlkaliCodes. جميع الحقوق محفوظة.', fr: 'AlkaliCodes. Tous droits réservés.' },
+    'Home': { ha: 'Gida', ff: 'Galle', yo: 'Ilé', ig: 'Ụlọ', pcm: 'Home', ar: 'الرئيسية', fr: 'Accueil' },
+    'About': { ha: 'Game da mu', ff: 'Baɗte amen', yo: 'Nípa wa', ig: 'Maka anyị', pcm: 'About', ar: 'نبذة عنا', fr: 'À propos' },
+    'Admin dashboard': { ha: 'Allon kula da admin', ff: 'Dashboard admin', yo: 'Pánẹ́ẹ̀lì alábòójútó', ig: 'Dashboard onye nchịkwa', pcm: 'Admin dashboard', ar: 'لوحة تحكم المسؤول', fr: 'Tableau de bord admin' },
+    'Sitemap/directories': { ha: 'Taswirar shafi/jeri', ff: 'Kartal hello/doggol', yo: 'Àwòrán ojú-òpó/àkójọ', ig: 'Maapụ saịtị/nchịkọta', pcm: 'Sitemap/directories', ar: 'خريطة الموقع/الأدلة', fr: 'Plan du site/annuaires' },
+    'Report / comment': { ha: 'Rahoto / sharhi', ff: 'Hollu / binndanɗe', yo: 'Ìròyìn / ọ̀rọ̀ìwòye', ig: 'Akụkọ / ikwu uche', pcm: 'Report / comment', ar: 'بلاغ / تعليق', fr: 'Signaler / commenter' },
+    'Contact us': { ha: 'Tuntuɓe mu', ff: 'Jokkondir e amen', yo: 'Kàn sí wa', ig: 'Kpọtụrụ anyị', pcm: 'Contact us', ar: 'اتصل بنا', fr: 'Nous contacter' },
+    'Privacy policy': { ha: 'Manufar sirri', ff: 'Laawol sirru', yo: 'Ìlànà ìpamọ́', ig: 'Amụma nzuzo', pcm: 'Privacy policy', ar: 'سياسة الخصوصية', fr: 'Politique de confidentialité' },
+    'Terms of use': { ha: 'Sharuɗɗan amfani', ff: 'Laabi huutoraade', yo: 'Àwọn òfin lílò', ig: 'Usoro ojiji', pcm: 'Terms of use', ar: 'شروط الاستخدام', fr: 'Conditions d’utilisation' },
+    'Light': { ha: 'Haske', ff: 'Jayngol', yo: 'Ìmọ́lẹ̀', ig: 'Ìhè', pcm: 'Light', ar: 'فاتح', fr: 'Clair' },
+    '· Your AI-powered information ·': { ha: '· Bayananku mai karfin AI ·', ff: '· Humpito maa huɓɓingal AI ·', yo: '· Àlàyé rẹ tí AI ń darí ·', ig: '· Ozi gị nke AI na-akwado ·', pcm: '· Your AI-powered information ·', ar: '· معلوماتك المدعومة بالذكاء الاصطناعي ·', fr: '· Vos informations alimentées par l’IA ·' },
+    'Welcome to': { ha: 'Barka da zuwa ', ff: 'A jaaraama ', yo: 'Kaabọ̀ sí ', ig: 'Nnọọ na ', pcm: 'Welcome to ', ar: 'مرحبًا بك في', fr: 'Bienvenue sur ' },
+    'Ask and discover anything about Yola, Adamawa State, Nigeria.': { ha: 'Yi tambaya ka gano komai game da Yola, Jihar Adamawa, Najeriya.', ff: 'Naamno, yiylo kala ko faati Yola, leyɗe Adamawa, Naajiriya.', yo: 'Béèrè kí o sì ṣàwárí ohunkóhun nípa Yola, Ìpínlẹ̀ Adamawa, Nàìjíríà.', ig: 'Jụ ajụjụ ma mata ihe ọ bụla gbasara Yola, Steeti Adamawa, Naịjirịa.', pcm: 'Ask and discover anything about Yola, Adamawa State, Nigeria.', ar: 'اسأل واكتشف كل شيء عن يولا بولاية آدماوة في نيجيريا.', fr: 'Posez vos questions et découvrez Yola, dans l’État d’Adamawa au Nigeria.' },
+    'For features and capabilities of this platform visit the settings and about page.': { ha: 'Don fasali da iyawar wannan dandali, ziyarci shafin saituna da game da mu.', ff: 'Ngam fannuji e mbaawkaaji ndee platform, yillo hello settings e baɗte amen.', yo: 'Fún àwọn ẹ̀ya àti agbára pẹpẹ yìí, ṣàbẹ̀wò sí ojú-ìwé ààtò àti nípa wa.', ig: 'Maka atụmatụ na ikike ikpo okwu a, gaa na ibe nhazi na maka anyị.', pcm: 'To see features and wetin this platform fit do, visit settings and about page.', ar: 'للاطلاع على ميزات وقدرات هذه المنصة، تفضل بزيارة صفحتَي الإعدادات ومعلومات التطبيق.', fr: 'Pour découvrir les fonctions et capacités de cette plateforme, consultez les pages Paramètres et À propos.' },
+    'Explore more →': { ha: 'Bincika ƙarin bayani →', ff: 'Yiylo ɓeyduu →', yo: 'Ṣàwárí sí i →', ig: 'Chọgharịa karịa →', pcm: 'Explore more →', ar: 'استكشف المزيد ←', fr: 'En savoir plus →' },
+    'AI-powered information for Yola, Adamawa State, Nigeria.': { ha: 'Bayanan Yola, Jihar Adamawa, Najeriya, masu karfin AI.', ff: 'Humpito huɓɓingal AI ngol Yola, Leydi Adamawa, Naajiriya.', yo: 'Àlàyé tí AI ń ṣèrànwọ́ fún Yola, Ìpínlẹ̀ Adamawa, Nàìjíríà.', ig: 'Ozi nke AI na-akwado maka Yola, Steeti Adamawa, Naịjirịa.', pcm: 'AI-powered information for Yola, Adamawa State, Nigeria.', ar: 'معلومات مدعومة بالذكاء الاصطناعي ليولا بولاية آدماوة في نيجيريا.', fr: 'Informations alimentées par l’IA pour Yola, dans l’État d’Adamawa au Nigeria.' },
+
+    'Yola · Education': { ha: 'Yola · Ilimi', ff: 'Yola · Janngugo', yo: 'Yola · Ẹ̀kọ́', ig: 'Yola · Agụmakwụkwọ', pcm: 'Yola · Education', ar: 'يولا · التعليم', fr: 'Yola · Éducation' },
+    'Educational': { ha: 'Na ilimi', ff: 'Janngingol', yo: 'Ẹ̀kọ́', ig: 'Agụmakwụkwọ', pcm: 'Education', ar: 'تعليمي', fr: 'Éducation' },
+    'Information': { ha: 'Bayani', ff: 'Humpito', yo: 'Àlàyé', ig: 'Ozi', pcm: 'Information', ar: 'معلومات', fr: 'Informations' },
+    'Discover the top-tier educational institutions shaping the future of Adamawa State — from universities and colleges to schools, libraries and knowledge centers.': { ha: 'Bincika manyan cibiyoyin ilimi da ke tsara makomar Jihar Adamawa — daga jami’o’i da kwalejoji zuwa makarantu, dakunan karatu da cibiyoyin ilimi.', ff: 'Yiylo duɗe janngugol mawɗe ɓenjuɗe ñalɗe Adamawa — duɗe mawɗe e kalije haa janngirde, defte e nokkuuji humpito.', yo: 'Ṣàwárí àwọn ilé-ẹ̀kọ́ pàtàkì tó ń dàgbà ọjọ́ ọ̀la Ìpínlẹ̀ Adamawa — láti àwọn yunifásítì àti kóléèjì dé ilé-ẹ̀kọ́, ìkáwé, àti àwọn ibùdó ìmọ̀.', ig: 'Chọpụta ụlọ akwụkwọ ndị kachasị na-amụba ọdịnihu Steeti Adamawa — sitere na mahadum na kọleji ruo ụlọ akwụkwọ, ụlọ akwụkwọ ọgụgụ na ebe ọmụmụ.', pcm: 'Discover the top education institutions wey dey shape Adamawa State future — from universities and colleges to schools, libraries and knowledge centres.', ar: 'اكتشف المؤسسات التعليمية الرائدة التي تشكل مستقبل ولاية آدماوة، من الجامعات والكليات إلى المدارس والمكتبات ومراكز المعرفة.', fr: 'Découvrez les établissements d’enseignement qui façonnent l’avenir de l’État d’Adamawa, des universités et collèges aux écoles, bibliothèques et centres de savoir.' },
+    'All': { ha: 'Duka', ff: 'Fof', yo: 'Gbogbo wọn', ig: 'Ha niile', pcm: 'All', ar: 'الكل', fr: 'Tous' },
+    'Universities': { ha: 'Jami’o’i', ff: 'Duɗe mawɗe', yo: 'Àwọn yunifásítì', ig: 'Mahadum', pcm: 'Universities', ar: 'الجامعات', fr: 'Universités' },
+    'Colleges': { ha: 'Kwalejoji', ff: 'Koleejji', yo: 'Àwọn kóléèjì', ig: 'Kọleji', pcm: 'Colleges', ar: 'الكليات', fr: 'Collèges' },
+    'Schools': { ha: 'Makarantu', ff: 'Jangirde', yo: 'Àwọn ilé-ẹ̀kọ́', ig: 'Ụlọ akwụkwọ', pcm: 'Schools', ar: 'المدارس', fr: 'Écoles' },
+    'Faith-based': { ha: 'Na addini', ff: 'Duuɗe diine', yo: 'Àwọn ilé-ẹ̀kọ́ ẹ̀sìn', ig: 'Ụlọ akwụkwọ okpukperechi', pcm: 'Faith-based', ar: 'مدارس دينية', fr: 'À vocation religieuse' },
+    'Libraries': { ha: 'Dakunan karatu', ff: 'Defte', yo: 'Àwọn ìkáwé', ig: 'Ọ́bákara akwụkwọ', pcm: 'Libraries', ar: 'المكتبات', fr: 'Bibliothèques' },
+    'No institutions match your search.': { ha: 'Ba a sami cibiyoyi da suka dace da bincikenka ba.', ff: 'Ala duɗe yiytaaɗe e njiylagol maa.', yo: 'Kò sí ilé-ẹ̀kọ́ tí ó bá ìwádìí rẹ mu.', ig: 'Ọ dịghị ụlọ akwụkwọ dabara na nchọta gị.', pcm: 'No institution match your search.', ar: 'لا توجد مؤسسات تطابق بحثك.', fr: 'Aucune institution ne correspond à votre recherche.' },
+
+    'Yola · Transport': { ha: 'Yola · Sufuri', ff: 'Yola · Jokkondiral', yo: 'Yola · Gbígbé àti ìrìnàjò', ig: 'Yola · Ụgbọ njem', pcm: 'Yola · Transport', ar: 'يولا · النقل', fr: 'Yola · Transport' },
+    'Navigation': { ha: 'Kewayawa', ff: 'Feewnaare', yo: 'Ìtọ́sọ́nà', ig: 'Ịnyagharị', pcm: 'Navigation', ar: 'التوجيه', fr: 'Navigation' },
+    'Explore places, routes, services, and navigation information across Yola.': { ha: 'Bincika wurare, hanyoyi, ayyuka da bayanan kewayawa a duk Yola.', ff: 'Yiylo nokkuuji, laabi, sarwiisaji e humpito feewnaare e Yola fof.', yo: 'Ṣàwárí àwọn ibi, ọ̀nà, iṣẹ́, àti àlàyé ìtọ́sọ́nà káàkiri Yola.', ig: 'Chọpụta ebe, ụzọ, ọrụ na ozi ịnyagharị gafee Yola.', pcm: 'Explore places, routes, services and navigation information across Yola.', ar: 'استكشف الأماكن والمسارات والخدمات ومعلومات التنقل في أنحاء يولا.', fr: 'Explorez les lieux, itinéraires, services et informations de navigation à travers Yola.' },
+    'All Places': { ha: 'Dukkan wurare', ff: 'Nokkuuji fof', yo: 'Gbogbo àwọn ibi', ig: 'Ebe niile', pcm: 'All Places', ar: 'جميع الأماكن', fr: 'Tous les lieux' },
+    'Public transport': { ha: 'Sufurin jama’a', ff: 'Jokkondiral renndo', yo: 'Gbígbé àkọsílẹ̀ gbogbo ènìyàn', ig: 'Ụgbọ njem ọha', pcm: 'Public transport', ar: 'النقل العام', fr: 'Transport public' },
+    'Flight agents': { ha: 'Hujjan jirgin sama', ff: 'Nodditiiɓe kulle', yo: 'Àwọn aṣojú ọkọ̀ òfurufú', ig: 'Ndị ọrụ ụgbọ elu', pcm: 'Flight agents', ar: 'وكلاء الطيران', fr: 'Agents de voyage aérien' },
+    'Filling stations': { ha: 'Tashoshin mai', ff: 'Nokkuuji neɗɗingol', yo: 'Àwọn ibùdó epo', ig: 'Ụlọ nkwụnye mmanụ', pcm: 'Fuel stations', ar: 'محطات الوقود', fr: 'Stations-service' },
+    'Commercial centers': { ha: 'Cibiyoyin kasuwanci', ff: 'Nokkuuji jaayndi', yo: 'Àwọn ibùdó ìṣòwò', ig: 'Ụlọ ahịa azụmahịa', pcm: 'Commercial centres', ar: 'المراكز التجارية', fr: 'Centres commerciaux' },
+    'Hotels': { ha: 'Hotal', ff: 'Hotele', yo: 'Àwọn ilé ìtura', ig: 'Ụlọ nkwari', pcm: 'Hotels', ar: 'فنادق', fr: 'Hôtels' },
+    'Restaurants': { ha: 'Restoranti', ff: 'Nokkuuji ñaamirde', yo: 'Àwọn ilé onjẹ', ig: 'Ụlọ oriri', pcm: 'Restaurants', ar: 'مطاعم', fr: 'Restaurants' },
+    'Educational Instituitions': { ha: 'Cibiyoyin ilimi', ff: 'Duɗe janngugo', yo: 'Àwọn ilé-ẹ̀kọ́', ig: 'Ụlọ agụmakwụkwọ', pcm: 'Education institutions', ar: 'المؤسسات التعليمية', fr: 'Établissements éducatifs' },
+    'Hospitals': { ha: 'Asibitoci', ff: 'Likitaaji', yo: 'Àwọn ilé-iwòsàn', ig: 'Ụlọ ọgwụ', pcm: 'Hospitals', ar: 'المستشفيات', fr: 'Hôpitaux' },
+    'Pharmacies': { ha: 'Hanyoyin magani', ff: 'Nokkuuri leɗɗe', yo: 'Àwọn iléògùn', ig: 'Ụlọ ahịa ọgwụ', pcm: 'Pharmacies', ar: 'الصيدليات', fr: 'Pharmacies' },
+    'Medical labs': { ha: 'Laboratorin likita', ff: 'Laboratwaarɗe likita', yo: 'Àwọn ilé-iṣẹ́ ìwòsàn', ig: 'Ụlọ nyocha ọgwụ', pcm: 'Medical labs', ar: 'المختبرات الطبية', fr: 'Laboratoires médicaux' },
+    'Parks & recreations': { ha: 'Wuraren shakatawa', ff: 'Nokkuuji fanjirde', yo: 'Àwọn pàkì àti ibi ìgbafẹ́', ig: 'Paki na ebe ntụrụndụ', pcm: 'Parks and recreation', ar: 'الحدائق وأماكن الترفيه', fr: 'Parcs et loisirs' },
+    'Religious centers': { ha: 'Cibiyoyin addini', ff: 'Nokkuuji diine', yo: 'Àwọn ibùdó ẹ̀sìn', ig: 'Ebe okpukperechi', pcm: 'Religious centres', ar: 'المراكز الدينية', fr: 'Centres religieux' },
+    'Event centers': { ha: 'Cibiyoyin taron', ff: 'Nokkuuji mawngo', yo: 'Àwọn ibùdó ìṣẹ̀lẹ̀', ig: 'Ebe mmemme', pcm: 'Event centres', ar: 'مراكز المناسبات', fr: 'Centres d’événements' },
+    'Banks & ATM kiosks': { ha: 'Bankuna da ATM', ff: 'Bankiji e ATM', yo: 'Àwọn bánkì àti ATM', ig: 'Bank na ATM', pcm: 'Banks and ATM kiosks', ar: 'البنوك وأجهزة الصراف الآلي', fr: 'Banques et guichets ATM' },
+    'Legal instituitions': { ha: 'Cibiyoyin shari’a', ff: 'Duɗe laawol', yo: 'Àwọn ilé-iṣẹ́ òfin', ig: 'Ụlọ ikpe na iwu', pcm: 'Legal institutions', ar: 'المؤسسات القانونية', fr: 'Institutions juridiques' },
+    'Public offices': { ha: 'Ofishoshin gwamnati', ff: 'Birooji renndo', yo: 'Àwọn ọ́fíìsì ìjọba', ig: 'Ụlọ ọrụ ọha', pcm: 'Public offices', ar: 'المصالح الحكومية', fr: 'Services publics' },
+    'Sports & SPA': { ha: 'Wasanni da SPA', ff: 'Njumdi e SPA', yo: 'Eréìdárayá àti SPA', ig: 'Egwu na SPA', pcm: 'Sports and SPA', ar: 'الرياضة والمنتجعات الصحية', fr: 'Sports et SPA' },
+    'Iconic structures': { ha: 'Gine-ginen da suka shahara', ff: 'Mahle mawɗe', yo: 'Àwọn ilé ìgbàdádà', ig: 'Ụlọ ewu ewu', pcm: 'Famous structures', ar: 'الهياكل الأثرية', fr: 'Bâtiments emblématiques' },
+    'Find places. Plan routes.': { ha: 'Nemo wurare. Shirya hanyoyi.', ff: 'Yiylo nokkuuji. Waɗ laabi.', yo: 'Wá àwọn ibi. Tò àwọn ọ̀nà.', ig: 'Chọta ebe. Hazie ụzọ.', pcm: 'Find places. Plan routes.', ar: 'اعثر على الأماكن وخطط المسارات.', fr: 'Trouvez des lieux. Planifiez vos itinéraires.' },
+    'Search anywhere, explore nearby categories, and get step-by-step directions.': { ha: 'Nemo ko’ina, bincika rukunan da ke kusa, ka sami jagora mataki-mataki.', ff: 'Yiylo kala to, yiylo feddeɗe caka, heɓ laawol fiifii.', yo: 'Ṣàwákiri níbikíbí, ṣàwárí àwọn ẹ̀ka tó súnmọ́, kí o sì gba itọ́sọ́nà ní ìgbeṣẹ̀-ẹ̀gbeṣẹ̀.', ig: 'Chọọ ebe ọ bụla, nyochaa ụdị dị nso, wee nweta ntụziaka nzọụkwụ n’usoro.', pcm: 'Search anywhere, explore nearby categories and get step-by-step directions.', ar: 'ابحث في أي مكان، واستكشف الفئات القريبة، واحصل على إرشادات خطوة بخطوة.', fr: 'Recherchez partout, explorez les catégories proches et obtenez des itinéraires détaillés.' },
+    'Interactive map': { ha: 'Taswirar hulɗa', ff: 'Kartal jokkondiral', yo: 'Máàpù ìbásọ̀rọ̀', ig: 'Maapụ mmekọrịta', pcm: 'Interactive map', ar: 'خريطة تفاعلية', fr: 'Carte interactive' },
+    'Explore Yola': { ha: 'Bincika Yola', ff: 'Yiylo Yola', yo: 'Ṣàwárí Yola', ig: 'Chọgharịa Yola', pcm: 'Explore Yola', ar: 'استكشف يولا', fr: 'Explorer Yola' },
+    'Search & directions': { ha: 'Bincike & jagora', ff: 'Yiylo & laabi', yo: 'Ìwádìí àti ìtọ́sọ́nà', ig: 'Chọta & ntụziaka', pcm: 'Search and directions', ar: 'البحث والاتجاهات', fr: 'Recherche et itinéraires' },
+    'Search a place': { ha: 'Nemo wuri', ff: 'Yiylo nokku', yo: 'Wá ibi kan', ig: 'Chọọ ebe', pcm: 'Search place', ar: 'البحث عن مكان', fr: 'Rechercher un lieu' },
+    'Results': { ha: 'Sakamako', ff: 'Yiytaaɗe', yo: 'Àwọn èsì', ig: 'Nsonaazụ', pcm: 'Results', ar: 'النتائج', fr: 'Résultats' },
+    'Starting point': { ha: 'Mafarin tafiya', ff: 'Fuɗɗorde', yo: 'Ibẹrẹ irin-àjò', ig: 'Ebe mmalite', pcm: 'Starting point', ar: 'نقطة الانطلاق', fr: 'Point de départ' },
+    'Destination': { ha: 'Wurin zuwa', ff: 'Nokku jaha', yo: 'Ibi tí o ń lọ', ig: 'Ebe aga', pcm: 'Destination', ar: 'الوجهة', fr: 'Destination' },
+    'Drive': { ha: 'Tuka', ff: 'Jah', yo: 'Wakọ̀', ig: 'Jie ụgbọ', pcm: 'Drive', ar: 'قيادة', fr: 'Voiture' },
+    'Walk': { ha: 'Tafiya da ƙafa', ff: 'Yah', yo: 'Ìrìn', ig: 'Gaa ije', pcm: 'Walk', ar: 'مشياً', fr: 'À pied' },
+    'Bike': { ha: 'Keke', ff: 'Walake', yo: 'Kẹ̀kẹ́', ig: 'Igwe', pcm: 'Bike', ar: 'دراجة', fr: 'Vélo' },
+    'Get directions': { ha: 'Samun jagora', ff: 'Heɓ laabi', yo: 'Gba ìtọ́sọ́nà', ig: 'Nweta ntụziaka', pcm: 'Get directions', ar: 'الحصول على الاتجاهات', fr: 'Obtenir l’itinéraire' },
+    'Clear route': { ha: 'Share hanyar', ff: 'Momtu laawol', yo: 'Pa ọ̀nà rẹ́', ig: 'Hichapụ ụzọ', pcm: 'Clear route', ar: 'مسح المسار', fr: 'Effacer l’itinéraire' },
+    'Loading map…': { ha: 'Ana loda taswira…', ff: 'Kartal ina loowude…', yo: 'Máàpù ń kójọ…', ig: 'Na-eburu maapụ…', pcm: 'Map dey load…', ar: 'جارٍ تحميل الخريطة…', fr: 'Chargement de la carte…' },
+    'See all': { ha: 'Duba duka', ff: 'Yiyto fof', yo: 'Wo gbogbo wọn', ig: 'Lee ha niile', pcm: 'See all', ar: 'عرض الكل', fr: 'Tout afficher' },
+    'Show less': { ha: 'Nuna kaɗan', ff: 'Hollu seeɗa', yo: 'Fi díẹ̀ hàn', ig: 'Gosi obere', pcm: 'Show less', ar: 'عرض أقل', fr: 'Afficher moins' },
+    'Help center': { ha: 'Cibiyar taimako', ff: 'Nokku ballal', yo: 'Ile-iṣẹ ìrànwọ́', ig: 'Ebe enyemaka', pcm: 'Help centre', ar: 'مركز المساعدة', fr: 'Centre d’aide' },
+    'How can we help?': { ha: 'Yaya za mu taimaka?', ff: 'No mbaawi min wallude?', yo: 'Báwo la ṣe lè ràn ọ́ lọ́wọ́?', ig: 'Kedu ka anyị ga-esi nyere gị aka?', pcm: 'How we fit help you?', ar: 'كيف يمكننا مساعدتك؟', fr: 'Comment pouvons-nous vous aider ?' },
+    'Search help articles…': { ha: 'Nemo bayanan taimako…', ff: 'Yiylo binndanɗe ballal…', yo: 'Wá àwọn àpilẹ̀kọ ìrànlọ́wọ́…', ig: 'Chọọ akụkọ enyemaka…', pcm: 'Search help articles…', ar: 'ابحث في مقالات المساعدة…', fr: 'Rechercher dans les articles d’aide…' },
+    'Search help articles': { ha: 'Nemo bayanan taimako', ff: 'Yiylo binndanɗe ballal', yo: 'Wá àwọn àpilẹ̀kọ ìrànlọ́wọ́', ig: 'Chọọ akụkọ enyemaka', pcm: 'Search help articles', ar: 'ابحث في مقالات المساعدة', fr: 'Rechercher dans les articles d’aide' },
+    'Getting started': { ha: 'Farawa', ff: 'Fuɗɗaade', yo: 'Bíbẹ̀rẹ̀', ig: 'Ibido', pcm: 'How to start', ar: 'البدء', fr: 'Pour commencer' },
+    'Reporting': { ha: 'Ba da rahoto', ff: 'Hollitde caɗeele', yo: 'Rírọròyìn', ig: 'Ịkọ akụkọ', pcm: 'Report am', ar: 'الإبلاغ', fr: 'Signalement' },
+    'Directory': { ha: 'Jerin bayanai', ff: 'Doggol', yo: 'Àkójọ', ig: 'Ndepụta', pcm: 'Directory', ar: 'الدليل', fr: 'Annuaire' },
+    'Privacy & security': { ha: 'Sirri da tsaro', ff: 'Sirrugol e kisal', yo: 'Ìpamọ́ àti ààbò', ig: 'Nzuzo na nchekwa', pcm: 'Privacy and security', ar: 'الخصوصية والأمان', fr: 'Confidentialité et sécurité' },
+    'Still need help?': { ha: 'Har yanzu kana bukatar taimako?', ff: 'Aɗa soklii ballal kadi?', yo: 'Ṣé o ṣì nílò ìrànlọ́wọ́?', ig: 'Ị ka chọrọ enyemaka?', pcm: 'You still need help?', ar: 'هل ما زلت بحاجة إلى مساعدة؟', fr: 'Besoin d’aide supplémentaire ?' },
+    'Page not found': { ha: 'Ba a sami shafin ba', ff: 'Hello yiytaamaa', yo: 'A kò rí ojú-ìwé náà', ig: 'Ahụghị ibe ahụ', pcm: 'We no fit find this page', ar: 'الصفحة غير موجودة', fr: 'Page introuvable' },
+    'Helpful links': { ha: 'Hanyoyin haɗi masu amfani', ff: 'Jokkondire ballooje', yo: 'Àwọn ìjápọ̀ tó wúlò', ig: 'Njikọ bara uru', pcm: 'Useful links', ar: 'روابط مفيدة', fr: 'Liens utiles' },
+    'Need a hand?': { ha: 'Kana bukatar taimako?', ff: 'Aɗa soklii ballal?', yo: 'Ṣé o nílò ìrànlọ́wọ́?', ig: 'Ị chọrọ enyemaka?', pcm: 'You need help?', ar: 'هل تحتاج إلى مساعدة؟', fr: 'Besoin d’aide ?' },
+    'Find a Nigerian postcode': { ha: 'Nemo lambar akwatin gidan waya ta Najeriya', ff: 'Yiylo kod postal Naajiriya', yo: 'Wá kóòdù ìfiránṣẹ́ Nàìjíríà', ig: 'Chọta koodu nzipu ozi Naịjirịa', pcm: 'Find Nigerian postcode', ar: 'ابحث عن الرمز البريدي النيجيري', fr: 'Trouver un code postal nigérian' },
+    'Postcode': { ha: 'Lambar akwatin gidan waya', ff: 'Kod postal', yo: 'Kóòdù ìfiránṣẹ́', ig: 'Koodu nzipu ozi', pcm: 'Postcode', ar: 'الرمز البريدي', fr: 'Code postal' },
+    'Confirmed postcode': { ha: 'An tabbatar da lambar akwatin gidan waya', ff: 'Kod postal teeŋtinaama', yo: 'A ti jẹ́rìí sí kóòdù ìfiránṣẹ́', ig: 'Ekwenyela koodu nzipu ozi', pcm: 'Postcode don confirm', ar: 'تم تأكيد الرمز البريدي', fr: 'Code postal confirmé' },
+    'On this page': { ha: 'A wannan shafin', ff: 'E ngoo hello', yo: 'Lórí ojú-ìwé yìí', ig: 'Na ibe a', pcm: 'For this page', ar: 'في هذه الصفحة', fr: 'Sur cette page' },
+    'Information you give us': { ha: 'Bayanin da ka ba mu', ff: 'Humpito ɗi a hokku-min', yo: 'Àlàyé tí o fún wa', ig: 'Ozi ị nyere anyị', pcm: 'Information wey you give us', ar: 'المعلومات التي تقدمها لنا', fr: 'Les informations que vous nous fournissez' },
+    'Information collected automatically': { ha: 'Bayanin da ake tattarawa kai tsaye', ff: 'Humpito ɗi keɓe e jaajol', yo: 'Àlàyé tí a ń kójọ láìfọwọ́sí', ig: 'Ozi a na-anakọta na-akpaghị aka', pcm: 'Information wey we collect automatically', ar: 'المعلومات التي تُجمع تلقائيًا', fr: 'Informations collectées automatiquement' },
+    'Need more information?': { ha: 'Kana bukatar ƙarin bayani?', ff: 'Aɗa soklii humpito ɓurɗo?', yo: 'Ṣé o nílò àlàyé sí i?', ig: 'Ị chọrọ ozi ndị ọzọ?', pcm: 'You need more information?', ar: 'هل تحتاج إلى مزيد من المعلومات؟', fr: 'Besoin de plus d’informations ?' },
+    'Have a question?': { ha: 'Kana da tambaya?', ff: 'Aɗa jogii naamne?', yo: 'Ṣé o ní ìbéèrè?', ig: 'Ị nwere ajụjụ?', pcm: 'You get question?', ar: 'هل لديك سؤال؟', fr: 'Une question ?' },
+    'Report or Comment': { ha: 'Ba da rahoto ko sharhi', ff: 'Hollu walla waɗu binndanɗe', yo: 'Rírọròyìn tàbí ọ̀rọ̀ìwòye', ig: 'Kọọ akụkọ ma ọ bụ kwuo uche', pcm: 'Report or comment', ar: 'الإبلاغ أو التعليق', fr: 'Signaler ou commenter' },
+    'Help us keep Yola accurate': { ha: 'Taimaka mana mu tabbatar da daidaiton bayanan Yola', ff: 'Wallu-min ngam humpito Yola laaɓi', yo: 'Ràn wá lọ́wọ́ láti jẹ́ kí àlàyé Yola péye', ig: 'Nyere anyị aka ka ozi Yola bụrụ nke ziri ezi', pcm: 'Help us make Yola information correct', ar: 'ساعدنا في الحفاظ على دقة معلومات يولا', fr: 'Aidez-nous à garantir l’exactitude des informations sur Yola' },
+    'How it works': { ha: 'Yadda yake aiki', ff: 'No feewi', yo: 'Bí ó ṣe ń ṣiṣẹ́', ig: 'Otu o si arụ ọrụ', pcm: 'How e dey work', ar: 'كيف يعمل', fr: 'Comment ça marche' },
+    'Send us your report': { ha: 'Aika mana da rahotonka', ff: 'Nel-min hollu maa', yo: 'Fi ìròyìn rẹ ránṣẹ́ sí wa', ig: 'Zitere anyị akụkọ gị', pcm: 'Send your report give us', ar: 'أرسل بلاغك إلينا', fr: 'Envoyez-nous votre signalement' },
+    'Other ways to reach us': { ha: 'Sauran hanyoyin tuntuɓar mu', ff: 'Goɗɗe laabi jokkondiral e amen', yo: 'Àwọn ọ̀nà mìíràn láti kàn sí wa', ig: 'Ụzọ ndị ọzọ isi kpọtụrụ anyị', pcm: 'Other ways to reach us', ar: 'طرق أخرى للتواصل معنا', fr: 'Autres moyens de nous contacter' },
+    'Prefer to just say hello?': { ha: 'Kana so kawai ka gaishe mu?', ff: 'Aɗa yiɗi tan salminde-min?', yo: 'Ṣé o kàn fẹ́ kí wa káàbọ̀?', ig: 'Ị chọrọ naanị ịkpọtụrụ anyị?', pcm: 'You just wan greet us?', ar: 'هل تود فقط إلقاء التحية؟', fr: 'Vous souhaitez simplement nous saluer ?' },
+    'Reset password': { ha: 'Sake saita kalmar sirri', ff: 'Huutoro finnde hesere', yo: 'Tún ọ̀rọ̀ aṣínà ṣe', ig: 'Tọgharịa okwuntughe', pcm: 'Reset password', ar: 'إعادة تعيين كلمة المرور', fr: 'Réinitialiser le mot de passe' },
+    'Update your password': { ha: 'Sabunta kalmar sirrinka', ff: 'Hesɗitin finnde maa', yo: 'Ṣe àtúnṣe ọ̀rọ̀ aṣínà rẹ', ig: 'Melite okwuntughe gị', pcm: 'Update your password', ar: 'حدّث كلمة المرور', fr: 'Mettre à jour votre mot de passe' },
+    'Forgot your current password?': { ha: 'Ka manta da kalmar sirrinka ta yanzu?', ff: 'A yiɗti finnde maa jooni?', yo: 'Ṣé o gbàgbé ọ̀rọ̀ aṣínà rẹ lọ́wọ́lọ́wọ́?', ig: 'Chefuru okwuntughe ị na-eji ugbu a?', pcm: 'You don forget your current password?', ar: 'هل نسيت كلمة المرور الحالية؟', fr: 'Vous avez oublié votre mot de passe actuel ?' },
+    'Verify your email': { ha: 'Tabbatar da imel ɗinka', ff: 'Teeŋtin imeel maa', yo: 'Jẹ́rìí sí ímeèlì rẹ', ig: 'Nyochaa ozi-e gị', pcm: 'Verify your email', ar: 'تحقق من بريدك الإلكتروني', fr: 'Vérifiez votre adresse e-mail' },
+    'Link Verification': { ha: 'Tabbatar da hanyar haɗi', ff: 'Teeŋtin jokkol', yo: 'Ìjẹ́rìí ìjápọ̀', ig: 'Nyocha njikọ', pcm: 'Link verification', ar: 'التحقق من الرابط', fr: 'Vérification du lien' },
+    'Code Verification': { ha: 'Tabbatar da lamba', ff: 'Teeŋtin kode', yo: 'Ìjẹ́rìí kóòdù', ig: 'Nyocha koodu', pcm: 'Code verification', ar: 'التحقق من الرمز', fr: 'Vérification du code' },
+    'About the hub': { ha: 'Game da cibiyar bayanai', ff: 'Baɗte hub oo', yo: 'Nípa ibùdó àlàyé náà', ig: 'Maka ebe ozi a', pcm: 'About the hub', ar: 'نبذة عن المركز', fr: 'À propos du hub' },
+    'What you can do': { ha: 'Abin da za ka iya yi', ff: 'Ko mbaawi waɗde', yo: 'Ohun tí o lè ṣe', ig: 'Ihe ị nwere ike ime', pcm: 'Wetin you fit do', ar: 'ما يمكنك فعله', fr: 'Ce que vous pouvez faire' },
+    'Why Yola?': { ha: 'Me ya sa Yola?', ff: 'Hol ko waɗi Yola?', yo: 'Kí nìdí Yola?', ig: 'Gịnị mere Yola?', pcm: 'Why Yola?', ar: 'لماذا يولا؟', fr: 'Pourquoi Yola ?' },
+    'Help us build a smarter Yola': { ha: 'Taimaka mana mu gina Yola mai wayo', ff: 'Wallu-min ngam maɓɓinde Yola ɓurɗo hakkille', yo: 'Ràn wá lọ́wọ́ láti kọ́ Yola tó lọ́gbọ́n sí i', ig: 'Nyere anyị aka iwulite Yola ka mma', pcm: 'Help us build smarter Yola', ar: 'ساعدنا في بناء يولا أكثر ذكاءً', fr: 'Aidez-nous à bâtir une Yola plus intelligente' },
+    'Quick facts': { ha: 'Muhimman bayanai', ff: 'Humpito tippotooɗe', yo: 'Àwọn òtítọ́ pàtàkì', ig: 'Eziokwu dị mkpa', pcm: 'Quick facts', ar: 'حقائق سريعة', fr: 'En bref' },
+    'Where I learned to build': { ha: 'Inda na koyi sana’ar gini', ff: 'To mi ekkitii mahde', yo: 'Ibi tí mo ti kọ́ iṣẹ́ ìkọ́lé', ig: 'Ebe mụtara iwu ihe', pcm: 'Where I learn to build', ar: 'أين تعلمت البناء', fr: 'Où j’ai appris à construire' },
+    'Formal education': { ha: 'Ilimi na makaranta', ff: 'Janngugol laawol', yo: 'Ẹ̀kọ́ ilé-ẹ̀kọ́', ig: 'Agụmakwụkwọ nkịtị', pcm: 'Formal education', ar: 'التعليم النظامي', fr: 'Formation académique' },
+    'Certifications & training': { ha: 'Takardun shaida da horo', ff: 'Seedeeji e janngugol', yo: 'Àwọn ìwé-ẹ̀rí àti ìdánilẹ́kọ̀ọ́', ig: 'Asambodo na ọzụzụ', pcm: 'Certificates and training', ar: 'الشهادات والتدريب', fr: 'Certifications et formations' },
+    'What I have worked on': { ha: 'Ayyukan da na yi', ff: 'Ko mi gollu', yo: 'Àwọn iṣẹ́ tí mo ti ṣe', ig: 'Ihe m rụrụ ọrụ na ya', pcm: 'Wetin I don work on', ar: 'ما عملت عليه', fr: 'Mes réalisations' },
+    'Work history': { ha: 'Tarihin aiki', ff: 'Doggol golle', yo: 'Ìtàn iṣẹ́', ig: 'Akụkọ ọrụ', pcm: 'Work history', ar: 'الخبرة المهنية', fr: 'Expérience professionnelle' },
+    'Selected projects': { ha: 'Ayyukan da aka zaɓa', ff: 'Golle cuɓaaɗe', yo: 'Àwọn iṣẹ́ àkànṣe tí a yàn', ig: 'Ọrụ ndị ahọpụtara', pcm: 'Selected projects', ar: 'مشاريع مختارة', fr: 'Projets sélectionnés' },
+    'Tools and technologies I use': { ha: 'Kayan aiki da fasahohin da nake amfani da su', ff: 'Kaɓirɗe e karallaaji ɗi mi huutortoo', yo: 'Àwọn irinṣẹ́ àti ìmọ̀ ẹ̀rọ tí mo ń lò', ig: 'Ngwa na teknụzụ m na-eji', pcm: 'Tools and technologies wey I dey use', ar: 'الأدوات والتقنيات التي أستخدمها', fr: 'Outils et technologies que j’utilise' },
+    'Core stack': { ha: 'Manyan fasahohin aiki', ff: 'Karallaaji mawɗe', yo: 'Àwọn ìmọ̀ ẹ̀rọ pàtàkì', ig: 'Ngwa teknụzụ bụ isi', pcm: 'Main technology stack', ar: 'التقنيات الأساسية', fr: 'Technologies principales' },
+    'AI & Data': { ha: 'Basirar wucin gadi da bayanai', ff: 'Hakkille karalla ngal e humpito', yo: 'Ọgbọ́n atọ́nà àti dátà', ig: 'AI na data', pcm: 'AI and data', ar: 'الذكاء الاصطناعي والبيانات', fr: 'IA et données' },
+    'Maps & GIS': { ha: 'Taswira da GIS', ff: 'Kartal e GIS', yo: 'Àwọn máàpù àti GIS', ig: 'Maapụ na GIS', pcm: 'Maps and GIS', ar: 'الخرائط ونظم المعلومات الجغرافية', fr: 'Cartes et SIG' },
+    'DevOps & Cloud': { ha: 'DevOps da gajimare', ff: 'DevOps e cloud', yo: 'DevOps àti ìkùukùu', ig: 'DevOps na igwe ojii', pcm: 'DevOps and cloud', ar: 'ديف أوبس والحوسبة السحابية', fr: 'DevOps et cloud' },
+    'Progressive Web Apps': { ha: 'Manhajojin yanar gizo masu ci gaba', ff: 'Jaaynde geese ɓeydotooje', yo: 'Àwọn ohun èlò ojú-òpó tó ń tẹ̀síwájú', ig: 'Ngwa weebụ na-aga n’ihu', pcm: 'Progressive web apps', ar: 'تطبيقات ويب تقدمية', fr: 'Applications web progressives' },
+    'Leadership': { ha: 'Jagoranci', ff: 'Jaggugol', yo: 'Ìdarí', ig: 'Idu ndú', pcm: 'Leadership', ar: 'القيادة', fr: 'Leadership' },
+    'Let’s build something useful': { ha: 'Mu gina wani abu mai amfani', ff: 'Mahen-min huunde nafataande', yo: 'Ẹ jẹ́ ká kọ́ ohun tó wúlò', ig: 'Ka anyị wuo ihe bara uru', pcm: 'Make we build something useful', ar: 'لنبنِ شيئًا مفيدًا', fr: 'Construisons quelque chose d’utile' },
+    'Direct contact': { ha: 'Tuntuɓa kai tsaye', ff: 'Jokkondiral e jaajol', yo: 'Kàn sí i tààrà', ig: 'Kpọtụrụ ozugbo', pcm: 'Contact directly', ar: 'تواصل مباشر', fr: 'Contact direct' },
+    'Copy email': { ha: 'Kwafi imel', ff: 'Natto imeel', yo: 'Daakọ ímeèlì', ig: 'Detuo ozi-e', pcm: 'Copy email', ar: 'نسخ البريد الإلكتروني', fr: 'Copier l’e-mail' },
+    'Copy phone': { ha: 'Kwafi lambar waya', ff: 'Natto noddirgol', yo: 'Daakọ nọ́mbà fóònù', ig: 'Detuo nọmba ekwentị', pcm: 'Copy phone number', ar: 'نسخ رقم الهاتف', fr: 'Copier le téléphone' },
+    'Social & professional profiles': { ha: 'Shafukan sada zumunta da na sana’a', ff: 'Jowitii renndo e golle', yo: 'Àwọn ojú-ìwé àjọṣepọ̀ àti iṣẹ́', ig: 'Profaịlụ mmekọrịta na ọrụ', pcm: 'Social and professional profiles', ar: 'الملفات الاجتماعية والمهنية', fr: 'Profils sociaux et professionnels' },
+    'Explore the Yola AI Info Hub': { ha: 'Bincika Cibiyar Bayanan Yola AI', ff: 'Yiylo Yola AI Info Hub', yo: 'Ṣàwárí Ibùdó Àlàyé Yola AI', ig: 'Chọgharịa Yola AI Info Hub', pcm: 'Explore Yola AI Info Hub', ar: 'استكشف مركز معلومات يولا بالذكاء الاصطناعي', fr: 'Découvrez le Yola AI Info Hub' },
+    'Info Hub': { ha: 'Cibiyar Bayani', ff: 'Hub humpito', yo: 'Ibùdó Àlàyé', ig: 'Ebe Ozi', pcm: 'Info Hub', ar: 'مركز المعلومات', fr: 'Centre d’information' },
+    'Support': { ha: 'Taimako', ff: 'Ballal', yo: 'Ìrànlọ́wọ́', ig: 'Enyemaka', pcm: 'Support', ar: 'الدعم', fr: 'Assistance' },
+    'Legal': { ha: 'Shari’a', ff: 'Laawol', yo: 'Òfin', ig: 'Iwu', pcm: 'Legal', ar: 'قانوني', fr: 'Mentions légales' },
+    'Contact': { ha: 'Tuntuɓa', ff: 'Jokkondir', yo: 'Kàn sí wa', ig: 'Kpọtụrụ', pcm: 'Contact', ar: 'اتصل بنا', fr: 'Contact' },
+    'Who we are': { ha: 'Su waye mu', ff: 'Hol minen men', yo: 'Àwọn ta à ń ṣe', ig: 'Onye anyị bụ', pcm: 'Who we be', ar: 'من نحن', fr: 'Qui sommes-nous' },
+    'Introduction': { ha: 'Gabatarwa', ff: 'Naatirgol', yo: 'Ìṣáájú', ig: 'Okwu mmalite', pcm: 'Introduction', ar: 'مقدمة', fr: 'Introduction' },
+    'Information we collect': { ha: 'Bayanin da muke tattarawa', ff: 'Humpito ɗi min keɓata', yo: 'Àlàyé tí a ń kójọ', ig: 'Ozi anyị na-anakọta', pcm: 'Information wey we collect', ar: 'المعلومات التي نجمعها', fr: 'Informations que nous collectons' },
+    'How we use information': { ha: 'Yadda muke amfani da bayanai', ff: 'No min huutortoo humpito', yo: 'Bí a ṣe ń lo àlàyé', ig: 'Otu anyị si eji ozi', pcm: 'How we use information', ar: 'كيف نستخدم المعلومات', fr: 'Comment nous utilisons les informations' },
+    'Cookies and analytics': { ha: 'Kukis da nazari', ff: 'Cookies e ƴeewtagol', yo: 'Àwọn kúkì àti ìṣàyẹ̀wò dátà', ig: 'Kuki na nyocha', pcm: 'Cookies and analytics', ar: 'ملفات تعريف الارتباط والتحليلات', fr: 'Cookies et analyses' },
+    'Sharing and disclosure': { ha: 'Raba bayanai da bayyanawa', ff: 'Lollinde e hollitde', yo: 'Pípin àti ṣíṣe àfihàn', ig: 'Ịkekọrịta na ikpughe', pcm: 'Sharing and disclosure', ar: 'المشاركة والإفصاح', fr: 'Partage et divulgation' },
+    'Data retention': { ha: 'Adana bayanai', ff: 'Mooftugol humpito', yo: 'Pípa dátà mọ́', ig: 'Idobe data', pcm: 'Data retention', ar: 'الاحتفاظ بالبيانات', fr: 'Conservation des données' },
+    'Your rights': { ha: 'Hakkokinka', ff: 'Haqqeeji maa', yo: 'Ẹ̀tọ́ rẹ', ig: 'Ikike gị', pcm: 'Your rights', ar: 'حقوقك', fr: 'Vos droits' },
+    'Children’s privacy': { ha: 'Sirrin yara', ff: 'Sirrugol sukaaɓe', yo: 'Ìpamọ́ àwọn ọmọdé', ig: 'Nzuzo ụmụaka', pcm: 'Children privacy', ar: 'خصوصية الأطفال', fr: 'Confidentialité des enfants' },
+    'Security': { ha: 'Tsaro', ff: 'Kisal', yo: 'Ààbò', ig: 'Nchekwa', pcm: 'Security', ar: 'الأمان', fr: 'Sécurité' },
+    'International data transfers': { ha: 'Canja wurin bayanai zuwa ƙasashen waje', ff: 'Jokkondiral humpito leyɗe hakkunde', yo: 'Gbigbe dátà káàkiri orílẹ̀-èdè', ig: 'Nyefe data na mba ọzọ', pcm: 'International data transfers', ar: 'نقل البيانات دوليًا', fr: 'Transferts internationaux de données' },
+    'Changes to this policy': { ha: 'Canje-canje ga wannan manufar', ff: 'Bayle e ndee laawol', yo: 'Àwọn àyípadà sí ìlànà yìí', ig: 'Mgbanwe na amụma a', pcm: 'Changes to this policy', ar: 'التغييرات على هذه السياسة', fr: 'Modifications de cette politique' },
+    'Terms of service': { ha: 'Sharuɗɗan amfani da sabis', ff: 'Laabi huutoraade sarwiis', yo: 'Àwọn òfin lílo iṣẹ́', ig: 'Usoro ọrụ', pcm: 'Terms of service', ar: 'شروط الخدمة', fr: 'Conditions d’utilisation' },
+    'Acceptance of terms': { ha: 'Amincewa da sharuɗɗa', ff: 'Jaɓɓugol laabi', yo: 'Ìtẹ́wọ́gbà àwọn òfin', ig: 'Ịnabata usoro', pcm: 'Accepting terms', ar: 'قبول الشروط', fr: 'Acceptation des conditions' },
+    'Use of the platform': { ha: 'Amfani da manhajar', ff: 'Huutoraade platform', yo: 'Lílo pèpéle náà', ig: 'Iji ikpo okwu', pcm: 'Use of the platform', ar: 'استخدام المنصة', fr: 'Utilisation de la plateforme' },
+    'User accounts': { ha: 'Asusun masu amfani', ff: 'Konte kuutortooɓe', yo: 'Àwọn àkọọ́lẹ̀ aṣàmúlò', ig: 'Akaụntụ ndị ọrụ', pcm: 'User accounts', ar: 'حسابات المستخدمين', fr: 'Comptes utilisateurs' },
+    'User content': { ha: 'Abubuwan da masu amfani suka ƙirƙira', ff: 'Ɓeyditte kuutortooɓe', yo: 'Àkóónú aṣàmúlò', ig: 'Ọdịnaya onye ọrụ', pcm: 'User content', ar: 'محتوى المستخدم', fr: 'Contenu utilisateur' },
+    'Prohibited conduct': { ha: 'Halin da aka hana', ff: 'Kuuɗe ɗe haɗaa', yo: 'Ìwà tí a kà léèwọ̀', ig: 'Omume amachibidoro', pcm: 'Wetin no allow', ar: 'السلوك المحظور', fr: 'Comportements interdits' },
+    'Intellectual property': { ha: 'Haƙƙin mallakar fasaha', ff: 'Jojjannde hakkille', yo: 'Ẹ̀tọ́ ohun-ìní ọgbọ́n', ig: 'Ikike ọgụgụ isi', pcm: 'Intellectual property', ar: 'الملكية الفكرية', fr: 'Propriété intellectuelle' },
+    'Third-party links': { ha: 'Hanyoyin haɗi na ɓangare na uku', ff: 'Jokkondire geɗe goɗɗe', yo: 'Àwọn ìjápọ̀ ẹlòmíràn', ig: 'Njikọ ndị ọzọ', pcm: 'Third-party links', ar: 'روابط الجهات الخارجية', fr: 'Liens vers des tiers' },
+    'Disclaimers': { ha: 'Bayani kan iyakokin alhaki', ff: 'Faamde alhakku', yo: 'Àwọn ìkìlọ̀ nípa ojúṣe', ig: 'Nkwupụta enweghị ibu ọrụ', pcm: 'Disclaimers', ar: 'إخلاء المسؤولية', fr: 'Clauses de non-responsabilité' },
+    'Limitation of liability': { ha: 'Iyakance alhaki', ff: 'Alkali ɗo fota', yo: 'Ààlà ojúṣe', ig: 'Oke ibu ọrụ', pcm: 'Limit of liability', ar: 'حدود المسؤولية', fr: 'Limitation de responsabilité' },
+    'Changes to these terms': { ha: 'Canje-canje ga waɗannan sharuɗɗa', ff: 'Bayle e ɗee laabi', yo: 'Àwọn àyípadà sí àwọn òfin wọ̀nyí', ig: 'Mgbanwe na usoro ndị a', pcm: 'Changes to these terms', ar: 'التغييرات على هذه الشروط', fr: 'Modifications de ces conditions' },
+    'Governing law': { ha: 'Dokar da ta shafi', ff: 'Laawol ɗow laamɗo', yo: 'Òfin tó ń darí', ig: 'Iwu na-achị', pcm: 'Governing law', ar: 'القانون الحاكم', fr: 'Droit applicable' },
+    'Scroll to top': { ha: 'Gungura zuwa sama', ff: 'Dilloo to dow', yo: 'Lọ sí òkè ojú-ìwé', ig: 'Pịgharịa gaa n’elu', pcm: 'Scroll go top', ar: 'انتقل إلى الأعلى', fr: 'Remonter en haut' },
+    'Scroll to bottom': { ha: 'Gungura zuwa ƙasa', ff: 'Dilloo to les', yo: 'Lọ sí ìsàlẹ̀ ojú-ìwé', ig: 'Pịgharịa gaa n’ala', pcm: 'Scroll go bottom', ar: 'انتقل إلى الأسفل', fr: 'Aller en bas' },
+    'Page navigation': { ha: 'Kewayawa shafi', ff: 'Dillugol hello', yo: 'Ìrìnàjò ojú-ìwé', ig: 'Ịgagharị ibe', pcm: 'Page navigation', ar: 'التنقل بين الصفحات', fr: 'Navigation de page' },
+    'Open AI chat': { ha: 'Buɗe tattaunawar AI', ff: 'Uddit haala AI', yo: 'Ṣí ìjíròrò AI', ig: 'Mepee mkparịta ụka AI', pcm: 'Open AI chat', ar: 'افتح محادثة الذكاء الاصطناعي', fr: 'Ouvrir la discussion avec l’IA' },
+    'Create your account': { ha: 'Ƙirƙiri asusunka', ff: 'Sos konte maa', yo: 'Ṣẹ̀dá àkọọ́lẹ̀ rẹ', ig: 'Mepụta akaụntụ gị', pcm: 'Create your account', ar: 'أنشئ حسابك', fr: 'Créez votre compte' },
+    'Continue with': { ha: 'Ci gaba da', ff: 'Jokku e', yo: 'Tẹ̀síwájú pẹ̀lú', ig: 'Gaa n’ihu na', pcm: 'Continue with', ar: 'المتابعة باستخدام', fr: 'Continuer avec' },
+    'Continue with Google': { ha: 'Ci gaba da Google', ff: 'Jokku e Google', yo: 'Tẹ̀síwájú pẹ̀lú Google', ig: 'Gaa n’ihu na Google', pcm: 'Continue with Google', ar: 'المتابعة باستخدام Google', fr: 'Continuer avec Google' },
+    'Continue with Facebook': { ha: 'Ci gaba da Facebook', ff: 'Jokku e Facebook', yo: 'Tẹ̀síwájú pẹ̀lú Facebook', ig: 'Gaa n’ihu na Facebook', pcm: 'Continue with Facebook', ar: 'المتابعة باستخدام Facebook', fr: 'Continuer avec Facebook' },
+    'Continue with Apple': { ha: 'Ci gaba da Apple', ff: 'Jokku e Apple', yo: 'Tẹ̀síwájú pẹ̀lú Apple', ig: 'Gaa n’ihu na Apple', pcm: 'Continue with Apple', ar: 'المتابعة باستخدام Apple', fr: 'Continuer avec Apple' },
+    'Email or username *': { ha: 'Imel ko sunan mai amfani *', ff: 'Imeel walla innde kuutoro *', yo: 'Ímeèlì tàbí orúkọ aṣàmúlò *', ig: 'Ozi-e ma ọ bụ aha njirimara *', pcm: 'Email or username *', ar: 'البريد الإلكتروني أو اسم المستخدم *', fr: 'E-mail ou nom d’utilisateur *' },
+    'Email address *': { ha: 'Adireshin imel *', ff: 'Ñiiɓirde imeel *', yo: 'Àdírẹ́sì ímeèlì *', ig: 'Adreesị ozi-e *', pcm: 'Email address *', ar: 'عنوان البريد الإلكتروني *', fr: 'Adresse e-mail *' },
+    'Full name *': { ha: 'Cikakken suna *', ff: 'Innde timmuɗe *', yo: 'Orúkọ kíkún *', ig: 'Aha zuru ezu *', pcm: 'Full name *', ar: 'الاسم الكامل *', fr: 'Nom complet *' },
+    'Email *': { ha: 'Imel *', ff: 'Imeel *', yo: 'Ímeèlì *', ig: 'Ozi-e *', pcm: 'Email *', ar: 'البريد الإلكتروني *', fr: 'E-mail *' },
+    'Username *': { ha: 'Sunan mai amfani *', ff: 'Innde kuutoro *', yo: 'Orúkọ aṣàmúlò *', ig: 'Aha njirimara *', pcm: 'Username *', ar: 'اسم المستخدم *', fr: 'Nom d’utilisateur *' },
+    'NIN *': { ha: 'Lambar NIN *', ff: 'Tonngol NIN *', yo: 'Nọ́mbà NIN *', ig: 'Nọmba NIN *', pcm: 'NIN *', ar: 'رقم الهوية الوطنية *', fr: 'NIN *' },
+    'Phone number (optional)': { ha: 'Lambar waya (ba dole ba)', ff: 'Tonngol noddirgol (waɗɗaani)', yo: 'Nọ́mbà fóònù (kì í ṣe dandan)', ig: 'Nọmba ekwentị (ọ bụghị iwu)', pcm: 'Phone number (optional)', ar: 'رقم الهاتف (اختياري)', fr: 'Numéro de téléphone (facultatif)' },
+    'NIPOST Postcode (optional)': { ha: 'Lambar akwatin gidan waya ta NIPOST (ba dole ba)', ff: 'Kod postal NIPOST (waɗɗaani)', yo: 'Kóòdù ìfiránṣẹ́ NIPOST (kì í ṣe dandan)', ig: 'Koodu nzipu ozi NIPOST (ọ bụghị iwu)', pcm: 'NIPOST postcode (optional)', ar: 'الرمز البريدي لـ NIPOST (اختياري)', fr: 'Code postal NIPOST (facultatif)' },
+    'Address *': { ha: 'Adireshi *', ff: 'Ñiiɓirde *', yo: 'Àdírẹ́sì *', ig: 'Adreesị *', pcm: 'Address *', ar: 'العنوان *', fr: 'Adresse *' },
+    'Country of residence *': { ha: 'Ƙasar zama *', ff: 'Leydi ɗow a wuurata *', yo: 'Orílẹ̀-èdè tí o ń gbé *', ig: 'Obodo ị bi *', pcm: 'Country wey you dey live *', ar: 'بلد الإقامة *', fr: 'Pays de résidence *' },
+    'State of residence *': { ha: 'Jihar zama *', ff: 'Leydi dow a wuurata *', yo: 'Ìpínlẹ̀ tí o ń gbé *', ig: 'Steeti ị bi *', pcm: 'State wey you dey live *', ar: 'ولاية الإقامة *', fr: 'État de résidence *' },
+    'Local government area of residence *': { ha: 'Ƙaramar hukumar zama *', ff: 'Laamorde nokku ɗow a wuurata *', yo: 'Ìjọba ìbílẹ̀ tí o ń gbé *', ig: 'Mpaghara ọchịchị ime obodo ị bi *', pcm: 'Local government area wey you dey live *', ar: 'منطقة الحكومة المحلية للإقامة *', fr: 'Collectivité locale de résidence *' },
+    'Your message *': { ha: 'Saƙonka *', ff: 'Ɓatakuru maa *', yo: 'Ifiranṣẹ́ rẹ *', ig: 'Ozi gị *', pcm: 'Your message *', ar: 'رسالتك *', fr: 'Votre message *' },
+    'Your name (optional)': { ha: 'Sunanka (ba dole ba)', ff: 'Innde maa (waɗɗaani)', yo: 'Orúkọ rẹ (kì í ṣe dandan)', ig: 'Aha gị (ọ bụghị iwu)', pcm: 'Your name (optional)', ar: 'اسمك (اختياري)', fr: 'Votre nom (facultatif)' },
+    'Email (optional, for a reply)': { ha: 'Imel (ba dole ba, domin amsa)', ff: 'Imeel (waɗɗaani, ngam jaɓɓo)', yo: 'Ímeèlì (kì í ṣe dandan, fún ìdáhùn)', ig: 'Ozi-e (ọ bụghị iwu, maka nzaghachi)', pcm: 'Email (optional, if you want reply)', ar: 'البريد الإلكتروني (اختياري للرد)', fr: 'E-mail (facultatif, pour une réponse)' },
+    'Subject *': { ha: 'Maudu’i *', ff: 'Toɓɓere *', yo: 'Kókó ọ̀rọ̀ *', ig: 'Isiokwu *', pcm: 'Subject *', ar: 'الموضوع *', fr: 'Sujet *' },
+    'Category *': { ha: 'Rukuni *', ff: 'Fedde *', yo: 'Ẹ̀ka *', ig: 'Ụdị *', pcm: 'Category *', ar: 'الفئة *', fr: 'Catégorie *' },
+    'Report type *': { ha: 'Nau’in rahoto *', ff: 'Fannu hollugol *', yo: 'Irú ìròyìn *', ig: 'Ụdị akụkọ *', pcm: 'Report type *', ar: 'نوع البلاغ *', fr: 'Type de signalement *' },
+    'Short summary of the issue': { ha: 'Taƙaitaccen bayanin matsalar', ff: 'Cifagol caɗeele', yo: 'Àkótán ìṣòro náà', ig: 'Nchịkọta nsogbu ahụ', pcm: 'Short summary of the issue', ar: 'ملخص قصير للمشكلة', fr: 'Bref résumé du problème' },
+    'Submit a report': { ha: 'Aika rahoto', ff: 'Nel hollu', yo: 'Fi ìròyìn ránṣẹ́', ig: 'Nyefee akụkọ', pcm: 'Submit report', ar: 'إرسال بلاغ', fr: 'Envoyer un signalement' },
+    'Submit report': { ha: 'Aika rahoto', ff: 'Nel hollu', yo: 'Fi ìròyìn ránṣẹ́', ig: 'Nyefee akụkọ', pcm: 'Submit report', ar: 'إرسال بلاغ', fr: 'Envoyer un signalement' },
+    'Send reset link': { ha: 'Aika hanyar sake saita kalmar sirri', ff: 'Nel jokkol huutorgol finnde', yo: 'Fi ìjápọ̀ àtúntò ọ̀rọ̀ aṣínà ránṣẹ́', ig: 'Zipụ njikọ iji tọgharịa okwuntughe', pcm: 'Send reset link', ar: 'إرسال رابط إعادة التعيين', fr: 'Envoyer le lien de réinitialisation' },
+    'Update password': { ha: 'Sabunta kalmar sirri', ff: 'Hesɗitin finnde', yo: 'Ṣe àtúnṣe ọ̀rọ̀ aṣínà', ig: 'Melite okwuntughe', pcm: 'Update password', ar: 'تحديث كلمة المرور', fr: 'Mettre à jour le mot de passe' },
+    'Resend link': { ha: 'Sake aika hanyar haɗi', ff: 'Nel jokkol kadi', yo: 'Tún fi ìjápọ̀ ránṣẹ́', ig: 'Zipụ njikọ ọzọ', pcm: 'Resend link', ar: 'إعادة إرسال الرابط', fr: 'Renvoyer le lien' },
+    'Back to sign in': { ha: 'Komawa shiga', ff: 'Rutto to naatde', yo: 'Padà sí ìwọlé', ig: 'Laghachi na nbanye', pcm: 'Go back to sign in', ar: 'العودة إلى تسجيل الدخول', fr: 'Retour à la connexion' },
+    'Clear': { ha: 'Goge', ff: 'Momtu', yo: 'Pa rẹ́', ig: 'Hichapụ', pcm: 'Clear', ar: 'مسح', fr: 'Effacer' },
+    'Show password': { ha: 'Nuna kalmar sirri', ff: 'Hollu finnde', yo: 'Fi ọ̀rọ̀ aṣínà hàn', ig: 'Gosi okwuntughe', pcm: 'Show password', ar: 'إظهار كلمة المرور', fr: 'Afficher le mot de passe' },
+    'Your password': { ha: 'Kalmar sirrinka', ff: 'Finnde maa', yo: 'Ọ̀rọ̀ aṣínà rẹ', ig: 'Okwuntughe gị', pcm: 'Your password', ar: 'كلمة مرورك', fr: 'Votre mot de passe' },
+    'Create a strong password': { ha: 'Ƙirƙiri kalmar sirri mai ƙarfi', ff: 'Sos finnde tiiɗnde', yo: 'Ṣẹ̀dá ọ̀rọ̀ aṣínà tó lágbára', ig: 'Mepụta okwuntughe siri ike', pcm: 'Create strong password', ar: 'أنشئ كلمة مرور قوية', fr: 'Créez un mot de passe robuste' },
+    'Repeat your password': { ha: 'Maimaita kalmar sirrinka', ff: 'Naatu finnde maa kadi', yo: 'Tún ọ̀rọ̀ aṣínà rẹ kọ', ig: 'Tinye okwuntughe gị ọzọ', pcm: 'Repeat your password', ar: 'أعد إدخال كلمة المرور', fr: 'Répétez votre mot de passe' },
+    'Re-enter your new password': { ha: 'Sake shigar da sabuwar kalmar sirrinka', ff: 'Naatu finnde hesere maa kadi', yo: 'Tún tẹ ọ̀rọ̀ aṣínà tuntun rẹ wọlé', ig: 'Tinye okwuntughe ọhụrụ gị ọzọ', pcm: 'Enter your new password again', ar: 'أعد إدخال كلمة المرور الجديدة', fr: 'Saisissez à nouveau votre nouveau mot de passe' },
+    'Tell us what’s wrong or what you’d like to see. Include details like names, addresses or dates if you can.': { ha: 'Faɗa mana abin da bai dace ba ko abin da kake son gani. Ka haɗa sunaye, adireshi ko ranaku idan za ka iya.', ff: 'Wiy-min ko boni walla ko ɗa yiɗi yiyde. Ɓeydu inɗe, ñiiɓirde walla ñalɗi so a waawi.', yo: 'Sọ fún wa ohun tí kò tọ́ tàbí ohun tí o fẹ́ rí. Fi orúkọ, àdírẹ́sì tàbí ọjọ́ kún un bí o bá lè ṣe.', ig: 'Gwa anyị ihe na-adịghị mma ma ọ bụ ihe ị ga-achọ ịhụ. Tinye aha, adreesị ma ọ bụ ụbọchị ma ọ bụrụ na i nwere ike.', pcm: 'Tell us wetin no correct or wetin you wan see. Add names, addresses or dates if you fit.', ar: 'أخبرنا بما هو غير صحيح أو بما ترغب في رؤيته. أضف أسماء أو عناوين أو تواريخ إن أمكن.', fr: 'Dites-nous ce qui ne va pas ou ce que vous aimeriez voir. Ajoutez des noms, adresses ou dates si possible.' }
+  };
+
+  const inlineTranslationKeys = new Map();
+  Object.entries(translations.en).forEach(([key, value]) => {
+    if (typeof value === 'string' && !inlineTranslationKeys.has(value)) inlineTranslationKeys.set(value, key);
+  });
+
+  const appName = 'Yola AI Info Hub';
+  const appNameTranslations = new Map([
+    ['مركز معلومات يولا الذكي', appName],
+    ['Yola Hub Info IA', appName]
+  ]);
+  const appNamePattern = /Yola AI Info Hub|مركز معلومات يولا الذكي|Yola Hub Info IA/g;
 
   // Get or set language
   window.getAppLanguage = function(){
@@ -6739,7 +7052,12 @@
     if (translations[lang]){
       localStorage.setItem(STORAGE_KEY, lang);
       window.saveYolaAccountPreference?.('app_language', lang);
-      window.t = function(key){ return translations[lang][key] || key; };
+      window.t = function(key){
+        if (key === 'app_title') return appName;
+        return translations[lang][key] || translations.en[key] || key;
+      };
+      document.documentElement.lang = lang;
+      document.documentElement.dir = 'ltr';
       applyTranslations(document);
       const event = new CustomEvent('languageChanged', { detail: { language: lang } });
       document.dispatchEvent(event);
@@ -6748,8 +7066,11 @@
 
   // Translation function
   window.t = function(key){
+    if (key === 'app_title') return appName;
     const lang = window.getAppLanguage();
-    return translations[lang] ? (translations[lang][key] || key) : key;
+    // Never expose an internal key to a visitor. English is the canonical
+    // fallback while a translation is being reviewed or added.
+    return (translations[lang] && translations[lang][key]) || translations.en[key] || key;
   };
 
   // Apply translations to DOM
@@ -6757,20 +7078,164 @@
     const nodes = root.querySelectorAll('[data-i18n]');
     nodes.forEach(n => {
       const key = n.getAttribute('data-i18n');
-      const text = window.t(key);
+      const text = preserveAppName(translations.en[key] || '', window.t(key));
       n.textContent = text;
-      if (n.placeholder !== undefined && n.hasAttribute('data-i18n-placeholder')){
-        n.placeholder = window.t(n.getAttribute('data-i18n-placeholder'));
-      }
+      if (n.hasAttribute('data-i18n-placeholder')) n.placeholder = window.t(n.getAttribute('data-i18n-placeholder'));
       if (n.hasAttribute('data-i18n-value')) n.value = text;
+      if (n.hasAttribute('data-i18n-title')) n.title = window.t(n.getAttribute('data-i18n-title'));
+      if (n.hasAttribute('data-i18n-aria-label')) n.setAttribute('aria-label', window.t(n.getAttribute('data-i18n-aria-label')));
+    });
+  }
+
+  // Public hook for components that render cards after the initial DOM pass.
+  // MutationObserver covers most cases; this keeps explicit component updates
+  // deterministic as well.
+  window.i18n = window.i18n || {};
+  window.i18n.applyTranslations = applyTranslations;
+
+  function normalizeInlineText(value) {
+    return String(value || '').replace(/\s+/g, ' ').trim();
+  }
+
+  const inlineExcludedSelector = [
+    '[data-i18n]',
+    '[data-dynamic-content]',
+    '[data-database-backed]',
+    '[data-api-loaded]',
+    '[data-database-loaded]',
+    '[data-record]',
+    '[data-item]',
+    '[data-entry]',
+    '[data-slug]',
+    'script',
+    'style',
+    'code',
+    'pre',
+    'svg',
+    'option',
+    'optgroup',
+    'select',
+    '.section4',
+    '.section4-container',
+    '.news-card',
+    '.news-cards-container',
+    '.pro-card',
+    '.place-card',
+    '.dish-card',
+    '.price-card',
+    '.directory-card',
+    '.listing-card',
+    '.record-card',
+    '.result-card',
+    '.business-card',
+    '.market-card',
+    '.product-card',
+    '.service-card',
+    '.spotlight-card',
+    '.profile-card',
+    '.review-card',
+    '[data-school-slug]',
+    '.content-card',
+    '.navbar-profile-link',
+    '.navbar-names'
+  ].join(',');
+
+  function getInlineTranslationRoots() {
+    if (document.getElementById('main-content')) {
+      return [
+        document.getElementById('navbar'),
+        document.getElementById('main-content'),
+        document.querySelector('.template-scroll-controls'),
+        document.querySelector('.floating-chat-btn')
+      ].filter(Boolean);
+    }
+    return document.body ? [document.body] : [];
+  }
+
+  function isExcludedInlineNode(parent) {
+    return typeof parent.closest === 'function' && Boolean(parent.closest(inlineExcludedSelector));
+  }
+
+  function preserveAppName(original, translated) {
+    const source = normalizeInlineText(original);
+    if (source === appName || appNameTranslations.has(source)) return appName;
+    if (!translated) {
+      return source.replace(appNamePattern, appName) !== source
+        ? source.replace(appNamePattern, appName)
+        : translated;
+    }
+    return String(translated).replace(appNamePattern, appName);
+  }
+
+  function catalogueTranslation(source, language) {
+    const text = normalizeInlineText(source);
+    if (text === appName) return appName;
+    const brandedText = appNameTranslations.get(text);
+    if (brandedText) return brandedText;
+    const explicit = inlineTextTranslations[text]?.[language];
+    if (explicit) return explicit;
+    const key = inlineTranslationKeys.get(text);
+    return key ? translations[language]?.[key] || '' : '';
+  }
+
+  const inlineAttributeOriginals = new WeakMap();
+  function translateInlineAttributes(root, language) {
+    const selector = '[placeholder],[title],[aria-label],[alt]';
+    const elements = [];
+    if (root.matches && root.matches(selector)) elements.push(root);
+    elements.push(...root.querySelectorAll(selector));
+    elements.forEach(element => {
+      if (isExcludedInlineNode(element)) return;
+      let originals = inlineAttributeOriginals.get(element);
+      if (!originals) {
+        originals = new Map();
+        inlineAttributeOriginals.set(element, originals);
+      }
+      ['placeholder', 'title', 'aria-label', 'alt'].forEach(attribute => {
+        if (!element.hasAttribute(attribute)) return;
+        if (!originals.has(attribute)) originals.set(attribute, element.getAttribute(attribute));
+        const original = originals.get(attribute);
+        const translated = language === 'en' ? original : catalogueTranslation(original, language);
+        const protectedText = preserveAppName(original, translated);
+        element.setAttribute(attribute, protectedText || original);
+      });
+    });
+  }
+
+  function translateInlineText(_root, language) {
+    const roots = getInlineTranslationRoots();
+    roots.forEach(root => {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const parent = node.parentElement;
+        if (!parent || isExcludedInlineNode(parent)) continue;
+        if (inlineTranslatedLanguage.get(node) === language) continue;
+        const original = normalizeInlineText(inlineOriginalText.get(node) || node.textContent || '');
+        if (original.length < 2) continue;
+        inlineOriginalText.set(node, original);
+        let translated = language === 'en' ? original : catalogueTranslation(original, language);
+        if (!translated && /^See all(?: \(\d+\))?$/.test(original) && language !== 'en') {
+          const count = original.match(/\((\d+)\)/)?.[1];
+          translated = (catalogueTranslation('See all', language) || 'See all') + (count ? ` (${count})` : '');
+        }
+        if (!translated && /^Show less$/.test(original) && language !== 'en') {
+          translated = catalogueTranslation('Show less', language) || 'Show less';
+        }
+        node.textContent = preserveAppName(original, translated) || original;
+        inlineTranslatedLanguage.set(node, language);
+      }
+      translateInlineAttributes(root, language);
     });
   }
 
   // Auto-translate new elements
   const observer = new MutationObserver(mutations => {
     let hasNewTranslatableNodes = false;
+    let mutationHasContent = false;
     mutations.forEach(mutation => {
       if (mutation.addedNodes.length > 0){
+        mutationHasContent = true;
         mutation.addedNodes.forEach(node => {
           if (node.nodeType === 1 && (node.hasAttribute && node.hasAttribute('data-i18n') || (node.querySelectorAll && node.querySelectorAll('[data-i18n]').length > 0))){
             hasNewTranslatableNodes = true;
@@ -6779,6 +7244,10 @@
       }
     });
     if (hasNewTranslatableNodes) applyTranslations(document);
+    if (mutationHasContent && window.getAppLanguage() !== 'en') {
+      clearTimeout(inlineTranslationTimer);
+      inlineTranslationTimer = window.setTimeout(() => translateInlineText(document.getElementById('main-content') || document.body, window.getAppLanguage()), 120);
+    }
   });
 
   function setupAutoTranslate(){
@@ -6787,6 +7256,19 @@
       subtree: true
     });
   }
+
+  // Database-backed cards are rendered text, not `data-i18n` nodes. Reload the
+  // active directory after a deliberate language switch so its API request uses
+  // the newly selected language. Static sections are already updated above.
+  document.addEventListener('languageChanged', () => {
+    const section = String(window.currentSection || '').toLowerCase();
+    if (!['eduinfo', 'communityinfo'].includes(section) || typeof window.loadSection !== 'function') return;
+    window.setTimeout(() => window.loadSection(section), 0);
+  });
+
+  document.addEventListener('languageChanged', event => {
+    window.setTimeout(() => translateInlineText(document.getElementById('main-content') || document.body, event.detail.language), 0);
+  });
 
   // Localize AI request
   // we ask the model to automatically detect the language of the user's message
@@ -6825,11 +7307,19 @@
   // Apply translations at load
   if (document.readyState === 'loading'){
     document.addEventListener('DOMContentLoaded', () => {
+      const lang = window.getAppLanguage();
+      document.documentElement.lang = lang;
+      document.documentElement.dir = 'ltr';
       applyTranslations(document);
+      translateInlineText(document.getElementById('main-content') || document.body, lang);
       setupAutoTranslate();
     });
   } else {
+    const lang = window.getAppLanguage();
+    document.documentElement.lang = lang;
+    document.documentElement.dir = 'ltr';
     applyTranslations(document);
+    translateInlineText(document.getElementById('main-content') || document.body, lang);
     setupAutoTranslate();
   }
 })();

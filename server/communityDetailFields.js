@@ -68,6 +68,13 @@ const COMMUNITY_DETAIL_ARRAY_FIELDS = Object.freeze({
   }
 });
 
+const LANGUAGE_KEYS = new Set(['en', 'ha', 'ff', 'yo', 'ig', 'pcm', 'ar', 'fr']);
+
+function isLocalizedText(value) {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    && Object.keys(value).some(key => LANGUAGE_KEYS.has(key));
+}
+
 function normalizeCommunityDetails(category, value) {
   const group = COMMUNITY_DETAIL_GROUPS[category];
   if (!group) throw new Error('Unsupported community details category');
@@ -97,7 +104,9 @@ function normalizeCommunityDetails(category, value) {
     }
     if (itemFields === 'string' || itemFields === 'number') {
       details[field].forEach((item, index) => {
-        const valid = itemFields === 'string' ? typeof item === 'string' : Number.isFinite(Number(item));
+        const valid = itemFields === 'string'
+          ? (typeof item === 'string' || isLocalizedText(item))
+          : Number.isFinite(Number(item));
         if (!valid) throw new Error(group + '.' + field + '[' + index + '] must be a ' + itemFields);
       });
       return;
@@ -114,8 +123,12 @@ function normalizeCommunityDetails(category, value) {
         if (!['p', 'h3', 'quote', 'stat'].includes(item.type)) {
           throw new Error('news.bodyBlocks[' + index + '].type must be p, h3, quote, or stat');
         }
-        if (typeof item.text !== 'string' || !item.text.trim()) {
-          throw new Error('news.bodyBlocks[' + index + '].text is required');
+        const text = item.text;
+        const hasText = typeof text === 'string'
+          ? Boolean(text.trim())
+          : Boolean(isLocalizedText(text) && typeof text.en === 'string' && text.en.trim());
+        if (!hasText) {
+          throw new Error('news.bodyBlocks[' + index + '].text is required in English');
         }
       }
     });

@@ -105,6 +105,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:40px 0;margin
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const U=(id,w=1600)=>/^(https?:\/\/|\/|Data\/)/i.test(String(id||''))?String(id):`https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=75`;
+const esc=value=>String(value||'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200)}
 const setIcon=()=>$('#theme').innerHTML=`<i class="fa-solid ${document.documentElement.classList.contains('dark')?'fa-sun':'fa-moon'}"></i>`;setIcon();
 $('#theme').onclick=()=>{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('yola-theme',d?'dark':'light')}catch(e){}setIcon()};
@@ -116,7 +117,8 @@ function moreCards(page,cur,img,label,title){return Object.entries(RECORDS).filt
 function observe(){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});$$('.reveal').forEach(el=>io.observe(el))}
 function loadCommunityRecordsFromDatabase(category,requestedId,adapt,afterLoad,notFound){
  const apiBase=String((typeof window.getApiBase==='function'?window.getApiBase():window.API_BASE)||'').replace(/\/$/,'');
- fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50',{credentials:'include'})
+ const language=typeof window.getAppLanguage==='function'?window.getAppLanguage():(localStorage.getItem('appLanguage')||'en');
+ fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50&language='+encodeURIComponent(language),{credentials:'include'})
   .then(response=>{if(!response.ok)throw new Error('Unable to load community records ('+response.status+').');return response.json()})
   .then(payload=>{
    if(!Array.isArray(payload.items))throw new Error('The community records response is invalid.');
@@ -143,7 +145,7 @@ function adaptCommunityRecord(item){
   focus:(details.focus||[]).map(entry=>[entry.icon,entry.label]),
   leaders:(details.leaders||[]).map(entry=>[entry.name,entry.role,entry.image]),
   impact:(details.impact||[]).map(entry=>[entry.value,entry.label]),
-  gallery:(item.gallery||[]).map(entry=>entry.url).filter(Boolean),
+  gallery:(item.gallery||[]).filter(entry=>entry&&entry.url),
   address:(item.location&&item.location.address)||'',phone:contact.phone||'',email:contact.email||'',
   hours:details.hours||'',web:contact.website||''
  };
@@ -173,7 +175,7 @@ function render(r,id){
     <section class="pane on card"><p class="mission">“${r.mission}”</p>${r.about.map(p=>`<p style="margin-bottom:12px">${p}</p>`).join('')}<div class="focus">${r.focus.map(([i,t])=>`<div><i class="fa-solid ${i}"></i>${t}</div>`).join('')}</div></section>
     <section class="pane"><div class="leaders">${r.leaders.map(([n,ro,img])=>`<div class="card leader"><img src="${U(img,240)}" alt="${n}"><b>${n}</b><small>${ro}</small></div>`).join('')}</div></section>
     <section class="pane"><div class="nums">${r.impact.map(([n,l])=>`<div class="num"><b>${n}</b>${l}</div>`).join('')}</div></section>
-    <section class="pane"><div class="gal">${r.gallery.map(g=>`<figure class="photo"><img loading="lazy" src="${U(g,600)}" alt=""></figure>`).join('')}</div></section>
+    <section class="pane"><div class="gal">${r.gallery.map(g=>`<figure class="photo"><img loading="lazy" src="${esc(U(g.url,600))}" alt="${esc(g.alt)}">${g.caption||g.credit?`<figcaption>${esc(g.caption)}${g.credit?` · Credit: ${esc(g.credit)}`:''}</figcaption>`:''}</figure>`).join('')}</div></section>
    </div>
    <aside class="side">
     <div class="card"><h2 class="h2"><i class="fa-solid fa-address-card"></i> Contact</h2><ul class="facts">

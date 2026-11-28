@@ -36,6 +36,27 @@
         });
       });
   }
+  function uploadImage(file) {
+    var formData = new FormData();
+    formData.append('image', file);
+    formData.append('scope', 'servi');
+    return fetch(apiBase() + '/api/admin/uploads/image', { method: 'POST', credentials: 'include', body: formData })
+      .then(function (response) { return response.json().catch(function () { return {}; }).then(function (data) { if (!response.ok) { var error = new Error(data.error || 'Image upload failed.'); error.status = response.status; throw error; } return data; }); });
+  }
+  $('image-upload').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    var input = this;
+    input.disabled = true;
+    status('Uploading image…', 'info');
+    uploadImage(file).then(function (uploaded) {
+      $('image').value = uploaded.url;
+      $('image-upload-preview').innerHTML = '<img src="' + escapeHtml(uploaded.url) + '" alt="Uploaded image preview">';
+      $('image-upload-preview').hidden = false;
+      status('Image uploaded. Save the listing to publish the change.', 'success');
+    }).catch(function (error) { status(friendlyError(error, 'upload this image'), 'error'); })
+      .finally(function () { input.value = ''; input.disabled = false; });
+  });
   function populateOptions() { $('category').innerHTML = state.categories.map(function (value) { return '<option>' + escapeHtml(value) + '</option>'; }).join(''); $('areas').innerHTML = state.areas.map(function (value) { return '<option>' + escapeHtml(value) + '</option>'; }).join(''); }
   function renderRecords() { var filter = $('status-filter').value; var records = state.records.filter(function (record) { return !filter || record.status === filter; }); $('records').innerHTML = records.length ? records.map(function (record) { return '<button class="record ' + (state.selected && state.selected._id === record._id ? 'active' : '') + '" data-id="' + escapeHtml(record._id) + '" type="button"><strong>' + escapeHtml(record.displayName) + '</strong><span>' + escapeHtml(record.status) + ' · ' + escapeHtml(record.verificationStatus || 'unverified') + ' · ' + escapeHtml(record.category) + '</span></button>'; }).join('') : '<p class="muted">No listings found.</p>'; Array.prototype.forEach.call(document.querySelectorAll('[data-id]'), function (button) { button.addEventListener('click', function () { state.selected = state.records.find(function (record) { return record._id === button.dataset.id; }); fillForm(state.selected); renderRecords(); }); }); }
   function clearForm() { state.selected = null; $('record-id').value = ''; $('professional-form').reset(); $('editor-title').textContent = 'New listing'; $('record-status').value = 'draft'; $('verification-status').value = 'unverified'; $('delete-record').hidden = true; Array.prototype.forEach.call($('areas').options, function (option) { option.selected = false; }); }

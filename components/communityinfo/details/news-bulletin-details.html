@@ -98,6 +98,8 @@ header.hero{padding:56px 0 64px}header.hero .wrap{position:relative;z-index:1}
 @media print{.hubbar,.hero-bg{display:none!important}}
 </style>
 <script src="../../../scripts/apiConfig.js"></script>
+<link rel="stylesheet" href="../../../styles/community-image-gallery.css">
+<script src="../community-image-gallery.js"></script>
 </head>
 <body>
 <div id="progress"></div>
@@ -128,7 +130,8 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');cl
 const esc=s=>s;
 function loadCommunityRecordsFromDatabase(category,requestedId,adapt,afterLoad,notFound){
  const apiBase=String((typeof window.getApiBase==='function'?window.getApiBase():window.API_BASE)||'').replace(/\/$/,'');
- fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50',{credentials:'include'})
+ const language=typeof window.getAppLanguage==='function'?window.getAppLanguage():(localStorage.getItem('appLanguage')||'en');
+ fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50&language='+encodeURIComponent(language),{credentials:'include'})
   .then(response=>{if(!response.ok)throw new Error('Unable to load community records ('+response.status+').');return response.json()})
   .then(payload=>{
    if(!Array.isArray(payload.items))throw new Error('The community records response is invalid.');
@@ -137,6 +140,11 @@ function loadCommunityRecordsFromDatabase(category,requestedId,adapt,afterLoad,n
    const id=requestedId||payload.items[0]?.slug;
    if(!id||!RECORDS[id]){notFound();return}
    afterLoad(RECORDS[id],id);
+   const gallery=window.createCommunityImageGallery(RECORDS[id].gallery,U);
+   if(gallery){
+    const app=$('#app'),footer=app.querySelector('footer');
+    app.insertBefore(gallery,footer);
+   }
   })
   .catch(error=>{
    console.error('Community detail database load error:',error);
@@ -155,6 +163,7 @@ function adaptCommunityRecord(item){
   author:{name:authorName,desk:details.authorDesk||'',avatar:details.authorAvatar||image,bio:details.authorBio||'',beat:details.authorBeat||details.section||'Community',email:details.authorEmail||'',x:details.authorSocial||'',verified:details.verified!==false},
   published:item.publishedAt,updated:details.updatedAt||item.publishedAt,readMinutes:Number(details.readMinutes)||0,views:Number(details.views)||0,likes:Number(details.likes)||0,
   image,imageAlt:(item.image&&item.image.alt)||item.title||'',imageCaption:(item.image&&item.image.caption)||'',credit:(item.image&&item.image.credit)||'',
+  gallery:Array.isArray(item.gallery)?item.gallery:[],
   takeaways:details.takeaways||[],body:Array.isArray(details.bodyBlocks)&&details.bodyBlocks.length
    ?details.bodyBlocks.map(block=>[block.type,block.text,block.detail||''])
    :String(item.body||'').split(/\n{2,}/).filter(Boolean).map(paragraph=>['p',paragraph]),

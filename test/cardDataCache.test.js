@@ -58,7 +58,7 @@ test('section card lists are fetched only when requested and share cached result
 
   assert.equal(urls.length, 4);
   assert.deepEqual(urls.sort(), [
-    'https://api.example.test/api/content/community?category=community-announcements&limit=50',
+    'https://api.example.test/api/content/community?category=community-announcements&limit=50&language=en',
     'https://api.example.test/api/content/navigation-places?limit=200&view=cards',
     'https://api.example.test/api/content/professionals?limit=200',
     'https://api.example.test/api/content/schools?language=en'

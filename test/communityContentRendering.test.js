@@ -621,7 +621,7 @@ test('database-backed template loaders refresh fallback state when records load'
   assert.doesNotMatch(fallbackFunction[0], /navigator\.onLine/);
 
   assert.match(eduSource, /schoolSection\.dataset\.databaseBacked = 'true'/);
-  assert.match(eduSource, /schoolSection\.dataset\.databaseLoaded = 'true';\s*if \(window\.setupInlineOfflineCardFallback\)/);
+  assert.match(eduSource, /schoolSection\.dataset\.databaseLoaded = 'true';\s*(?:delete schoolSection\.dataset\.databaseFetchFailed;\s*)?if \(window\.setupInlineOfflineCardFallback\)/);
   assert.match(naviSource, /group\.dataset\.databaseBacked = 'true'/);
   assert.match(naviDirectorySource, /group\.dataset\.apiLoaded = 'true'/);
   assert.match(naviDirectorySource, /window\.setupInlineOfflineCardFallback\(\)/);
@@ -1004,6 +1004,7 @@ test('news bulletins support validated rich article blocks in admin and public d
     body: 'Legacy paragraph',
     publishedAt: '2026-11-25T10:00:00.000Z',
     image: { url: '/bulletin.jpg', alt: 'Town hall', caption: 'Residents at a meeting', credit: 'Community Desk' },
+    gallery: [{ url: '/bulletin-extra.jpg', alt: 'Community volunteers', caption: 'Volunteers', credit: 'Community Desk' }],
     details: { news: { readMinutes: 7, bodyBlocks: blocks } }
   });
   assert.deepEqual(JSON.parse(JSON.stringify(adapted.body)), blocks.map(({ type, text, detail }) => [type, text, detail]));
@@ -1012,6 +1013,7 @@ test('news bulletins support validated rich article blocks in admin and public d
   assert.equal(adapted.imageAlt, 'Town hall');
   assert.equal(adapted.imageCaption, 'Residents at a meeting');
   assert.equal(adapted.credit, 'Community Desk');
+  assert.equal(adapted.gallery[0].url, '/bulletin-extra.jpg');
   assert.deepEqual(
     JSON.parse(JSON.stringify(adaptCommunityRecord({
       body: 'Legacy paragraph',
@@ -1021,6 +1023,40 @@ test('news bulletins support validated rich article blocks in admin and public d
     [['p', 'Legacy paragraph']]
   );
   assert.match(newsBulletinHtml, /r\.readMinutes\|\|Math\.max/);
+});
+
+test('optional community gallery images can be edited and shown on category detail pages', () => {
+  assert.match(adminHtml, /id="image-gallery-list"/);
+  assert.match(adminHtml, /id="add-gallery-image"/);
+  assert.match(adminSource, /function renderGallery\(images = \[\]\)/);
+  assert.match(adminSource, /function readGallery\(\)/);
+  assert.match(adminSource, /gallery: readGallery\(\)/);
+  assert.match(adminSource, /renderGallery\(item\.gallery\)/);
+
+  const image = { url: '/community-extra.jpg', alt: 'Community event', caption: { en: 'Local event' }, credit: 'Community Desk' };
+  const record = new CommunityContent({
+    contentType: 'announcement',
+    category: 'community-announcements',
+    slug: 'announcement-with-gallery',
+    title: { en: 'Announcement with gallery' },
+    gallery: [image]
+  });
+  assert.equal(record.validateSync(), undefined);
+  assert.equal(record.gallery[0].url, image.url);
+
+  const galleryScript = fs.readFileSync(path.join(__dirname, '../components/communityinfo/community-image-gallery.js'), 'utf8');
+  assert.match(galleryScript, /createCommunityImageGallery/);
+  assert.match(communitySource, /community-content-details\.html\?slug=/);
+  const publicDetailPage = fs.readFileSync(path.join(__dirname, '../components/communityinfo/community-content-details.html'), 'utf8');
+  const publicDetailScript = fs.readFileSync(path.join(__dirname, '../components/communityinfo/community-content-details.js'), 'utf8');
+  assert.match(publicDetailPage, /community-image-gallery\.js/);
+  assert.match(publicDetailScript, /createCommunityImageGallery\(record\.gallery/);
+
+  for (const page of ['community-announcement-details.html', 'news-bulletin-details.html', 'events-in-yola.html', 'radio-tv-stations.html']) {
+    const html = fs.readFileSync(path.join(communityDetailsDirectory, page), 'utf8');
+    assert.match(html, /community-image-gallery\.css/, page + ' should load community gallery styles');
+    assert.match(html, /createCommunityImageGallery/, page + ' should render optional gallery images');
+  }
 });
 
 test('new community records default to published without changing the existing-record status control', () => {

@@ -97,6 +97,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:40px 0;margin
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const U=(id,w=1600)=>/^(https?:\/\/|\/|Data\/)/i.test(String(id||''))?String(id):`https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=75`;
+const esc=value=>String(value||'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200)}
 const setIcon=()=>$('#theme').innerHTML=`<i class="fa-solid ${document.documentElement.classList.contains('dark')?'fa-sun':'fa-moon'}"></i>`;setIcon();
 $('#theme').onclick=()=>{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('yola-theme',d?'dark':'light')}catch(e){}setIcon()};
@@ -120,7 +121,7 @@ function render(r,id){
   <div class="dash">
    <div class="card reveal" style="text-align:center"><h2 class="h2" style="justify-content:center"><i class="fa-solid fa-gauge-high"></i> Overall progress</h2><div class="ring" id="ring"><div><span><b id="pv">0%</b><small class="muted">complete</small></span></div></div></div>
    <div class="card reveal wide"><h2 class="h2"><i class="fa-solid fa-bullseye"></i> Targets</h2><div class="bars">${r.goals.map(([l,v,t])=>`<div class="b"><div class="t"><span>${l}</span><span>${v.toLocaleString()} / ${t.toLocaleString()}</span></div><div class="tr"><i data-w="${Math.min(100,v/t*100)}%"></i></div></div>`).join('')}</div></div>
-   <div class="card reveal wide"><h2 class="h2"><i class="fa-solid fa-images"></i> Before & after</h2><div class="ba"><figure class="photo"><span class="chip soft">Before</span><img loading="lazy" src="${U(r.before,800)}" alt=""></figure><figure class="photo"><span class="chip gold">After</span><img loading="lazy" src="${U(r.after,800)}" alt=""></figure></div></div>
+   <div class="card reveal wide"><h2 class="h2"><i class="fa-solid fa-images"></i> Before & after</h2><div class="ba"><figure class="photo"><span class="chip soft">Before</span><img loading="lazy" src="${esc(U(r.before,800))}" alt=""></figure><figure class="photo"><span class="chip gold">After</span><img loading="lazy" src="${esc(U(r.after,800))}" alt=""></figure></div></div>
    <div class="card reveal"><h2 class="h2"><i class="fa-solid fa-list-check"></i> Roadmap</h2><div class="phases">${r.phases.map(([t,d,s])=>`<div class="ph ${s}"><span class="ic"><i class="fa-solid ${s==='done'?'fa-check':s==='now'?'fa-spinner':'fa-hourglass'}"></i></span><b style="font-size:14px">${t}</b><small>${d}</small></div>`).join('')}</div></div>
   </div>
   <div class="card reveal" style="margin-top:20px"><h2 class="h2"><i class="fa-solid fa-handshake"></i> Partners</h2><div class="partners">${r.partners.map(p=>`<span>${p}</span>`).join('')}</div></div>
@@ -132,7 +133,8 @@ function render(r,id){
 
 function loadCommunityRecordsFromDatabase(category,requestedId,adapt,afterLoad,notFound){
  const apiBase=String((typeof window.getApiBase==='function'?window.getApiBase():window.API_BASE)||'').replace(/\/$/,'');
- fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50',{credentials:'include'})
+ const language=typeof window.getAppLanguage==='function'?window.getAppLanguage():(localStorage.getItem('appLanguage')||'en');
+ fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50&language='+encodeURIComponent(language),{credentials:'include'})
   .then(response=>{if(!response.ok)throw new Error('Unable to load community records ('+response.status+').');return response.json()})
   .then(payload=>{
    if(!Array.isArray(payload.items))throw new Error('The community records response is invalid.');

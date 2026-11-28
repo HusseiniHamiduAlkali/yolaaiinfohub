@@ -389,7 +389,7 @@ body.dark-mode .exchange-amount {
 .dark-mode .map-chip {background: #c2cfc0;}
 .dark-mode .card {background: #021511 !important;}
 .dark-mode .img-placeholder::after {background: none !important;}
-.dark-mode .place-img-placeholder, .img-placeholder {background: #021511 !important;}
+.dark-mode .place-img-placeholder, .dark-mode .img-placeholder {background: #021511 !important;}
 .dark-mode .meta-item {color:#bac9c4 !important;}
 .dark-mode .section4 .content h3 {color: #2e967a !important;}
 .dark-mode .news-card h3 {color: var(--emerald-dark) !important;}

@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Abubakar Sanusi — Master Plumber in Yola | ServiInfo</title>
+    <title>Professional Profile | ServiInfo</title>
     <meta name="description" content="Profile, services, pricing, working hours and verified customer reviews for Abubakar Sanusi, a master plumber serving Jimeta and greater Yola.">
     <meta property="og:title" content="Abubakar Sanusi — Master Plumber in Yola | ServiInfo">
     <meta property="og:description" content="Profile, services, pricing, working hours and verified customer reviews for Abubakar Sanusi, a master plumber serving Jimeta and greater Yola.">
@@ -289,6 +289,7 @@
     
         <script src="/pages/scripts/pages.js"></script>
         <script src="/scripts/apiConfig.js"></script>
+        <script src="/components/serviinfo/scripts/serviAvailability.js"></script>
         <script>
             (function () {
                 var pathParts = location.pathname.split('/').filter(Boolean);
@@ -323,6 +324,7 @@
                 }
                 function render(item, similar) {
                     var rating = Number(item.ratingAverage || 0).toFixed(1);
+                    var isAvailable = window.serviAvailability.isAvailable(item);
                     var phone = item.contact && item.contact.phone ? item.contact.phone : '';
                     var whatsapp = item.contact && (item.contact.whatsapp || item.contact.phone) ? (item.contact.whatsapp || item.contact.phone).replace(/[^\d+]/g, '') : '';
                     var reviews = reviewRows(item);
@@ -331,7 +333,7 @@
                     if (description) description.setAttribute('content', (item.bio || item.profession + ' in Yola').slice(0, 160));
                     main.innerHTML = '<nav class="crumbs" aria-label="Breadcrumb"><a href="/?section=serviinfo">ServiInfo</a><span aria-hidden="true"> / </span><span>' + escapeHtml(item.displayName) + '</span></nav>' +
                         '<div class="profile-layout"><div>' +
-                        '<div class="profile-card"><div class="profile-hero"><div class="avatar avatar-lg">' + escapeHtml(initials(item.displayName)) + '</div><div class="pro-id"><h1 class="pro-name">' + escapeHtml(item.displayName) + (item.verificationStatus === 'verified' ? ' <i class="fas fa-circle-check verified" title="Verified professional" aria-label="Verified"></i>' : '') + '</h1><p class="pro-role">' + escapeHtml(item.profession) + ' · ' + escapeHtml(item.category) + '</p><div class="rating-line"><span class="stars" aria-label="' + rating + ' out of 5 stars">' + stars(item.ratingAverage) + '</span><span class="rating-value">' + rating + '</span><span>(' + Number(item.reviewCount || 0) + ' reviews)</span><span class="badge ' + (item.availability === 'available' ? 'badge-open' : 'badge-closed') + '">' + (item.availability === 'available' ? 'Available' : 'Busy') + '</span></div></div></div><div class="pro-meta"><span><i class="fas fa-briefcase" aria-hidden="true"></i> ' + Number(item.yearsExperience || 0) + ' years experience</span><span><i class="fas fa-location-dot" aria-hidden="true"></i> ' + escapeHtml((item.areas || []).join(', ')) + '</span><span><i class="fas fa-naira-sign" aria-hidden="true"></i> ' + escapeHtml(item.pricing && item.pricing.label || 'Contact for price') + '</span>' + (item.languages && item.languages.length ? '<span><i class="fas fa-language" aria-hidden="true"></i> ' + escapeHtml(item.languages.join(', ')) + '</span>' : '') + '</div><div class="tag-row">' + (item.serviceTags || []).map(function (tag) { return '<span class="tag">' + escapeHtml(tag) + '</span>'; }).join('') + '</div></div>' +
+                        '<div class="profile-card"><div class="profile-hero"><div class="avatar avatar-lg">' + escapeHtml(initials(item.displayName)) + '</div><div class="pro-id"><h1 class="pro-name">' + escapeHtml(item.displayName) + (item.verificationStatus === 'verified' ? ' <i class="fas fa-circle-check verified" title="Verified professional" aria-label="Verified"></i>' : '') + '</h1><p class="pro-role">' + escapeHtml(item.profession) + ' · ' + escapeHtml(item.category) + '</p><div class="rating-line"><span class="stars" aria-label="' + rating + ' out of 5 stars">' + stars(item.ratingAverage) + '</span><span class="rating-value">' + rating + '</span><span>(' + Number(item.reviewCount || 0) + ' reviews)</span><span class="badge ' + (isAvailable ? 'badge-open' : 'badge-closed') + '">' + (isAvailable ? 'Available' : 'Unavailable') + '</span></div></div></div><div class="pro-meta"><span><i class="fas fa-briefcase" aria-hidden="true"></i> ' + Number(item.yearsExperience || 0) + ' years experience</span><span><i class="fas fa-location-dot" aria-hidden="true"></i> ' + escapeHtml((item.areas || []).join(', ')) + '</span>' + (item.hours ? '<span><i class="fas fa-clock" aria-hidden="true"></i> ' + escapeHtml(item.hours) + '</span>' : '') + '<span><i class="fas fa-naira-sign" aria-hidden="true"></i> ' + escapeHtml(item.pricing && item.pricing.label || 'Contact for price') + '</span>' + (item.languages && item.languages.length ? '<span><i class="fas fa-language" aria-hidden="true"></i> ' + escapeHtml(item.languages.join(', ')) + '</span>' : '') + '</div><div class="tag-row">' + (item.serviceTags || []).map(function (tag) { return '<span class="tag">' + escapeHtml(tag) + '</span>'; }).join('') + '</div></div>' +
                         '<div class="profile-card"><h2>About</h2><p>' + escapeHtml(item.bio || 'This professional has not added a biography yet.') + '</p></div>' +
                         '<div class="profile-card"><h2>Services &amp; pricing guide</h2><ul class="service-list">' + serviceRows(item) + '</ul></div>' +
                         '<div class="profile-card"><h2>Working hours</h2><p>' + escapeHtml(item.hours || 'Contact this professional for working hours.') + '</p><h2 style="margin-top:20px">Areas covered</h2><div class="tag-row">' + (item.areas || []).map(function (area) { return '<span class="tag">' + escapeHtml(area) + '</span>'; }).join('') + '</div></div>' +
@@ -346,4 +348,3 @@
         </script>
 </body>
 </html>
-

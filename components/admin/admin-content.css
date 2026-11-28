@@ -99,6 +99,9 @@ h1, h2, h3, h4, p { margin-top: 0; }
 .form-grid .wide { grid-column: 1 / -1; }
 .form-grid input, .form-grid select, .form-grid textarea { width: 100%; min-height: 43px; padding: .62rem .8rem; border: 1.5px solid var(--line); border-radius: var(--radius-sm); color: var(--ink); background-color: #fff; font: 400 .82rem/1.45 "Plus Jakarta Sans", system-ui, sans-serif; transition: var(--transition); }
 .form-grid textarea { min-height: 96px; resize: vertical; line-height: 1.55; }
+.image-upload-preview { display: flex; flex-wrap: wrap; gap: .65rem; padding: .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--cream); }
+.image-upload-preview[hidden] { display: none; }
+.image-upload-preview img { width: 96px; height: 72px; border-radius: 7px; object-fit: cover; background: #fff; }
 .form-grid select[multiple] { min-height: 112px; padding: .5rem .7rem; background-image: none; }
 .form-grid select[multiple] option { margin-bottom: 2px; padding: .35rem .45rem; border-radius: 5px; }
 .form-grid input:focus, .form-grid select:focus, .form-grid textarea:focus { border-color: var(--emerald-500); outline: 0; box-shadow: 0 0 0 4px rgba(16,185,129,.12); }

@@ -95,6 +95,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:40px 0;margin
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const U=(id,w=1600)=>/^(https?:\/\/|\/|Data\/)/i.test(String(id||''))?String(id):`https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=75`;
+const esc=value=>String(value||'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2200)}
 const setIcon=()=>$('#theme').innerHTML=`<i class="fa-solid ${document.documentElement.classList.contains('dark')?'fa-sun':'fa-moon'}"></i>`;setIcon();
 $('#theme').onclick=()=>{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('yola-theme',d?'dark':'light')}catch(e){}setIcon()};
@@ -123,7 +124,7 @@ function render(r,id){
     <section class="card reveal"><h2 class="h2"><i class="fa-solid fa-user-tie"></i> Mentors</h2><div class="mentors">${r.mentors.map(([n,ro,i])=>`<div><img src="${U(i,120)}" alt=""><span><b>${n}</b><small>${ro}</small></span></div>`).join('')}</div></section>
    </div>
   </div>
-  <div class="strip reveal">${r.strip.map(s=>`<figure class="photo"><img loading="lazy" src="${U(s,900)}" alt=""></figure>`).join('')}</div>
+  <div class="strip reveal">${r.strip.map(image=>`<figure class="photo"><img loading="lazy" src="${esc(U(image.url,900))}" alt="${esc(image.alt)}">${image.caption||image.credit?`<figcaption>${esc(image.caption)}${image.credit?` · Credit: ${esc(image.credit)}`:''}</figcaption>`:''}</figure>`).join('')}</div>
   <div class="cta reveal no-print" id="apply"><div><span class="eyebrow">Next intake · ${fmt(r.start)}</span><h2 class="serif" style="font-size:26px">Ready to join?</h2><p class="muted">Save a spot and the team will call you within 3 days.</p></div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn pri" onclick="toast('Application received — we will call you soon')"><i class="fa-solid fa-paper-plane"></i> Reserve my seat</button>${shareBar(r.title)}</div></div>
   <h2 class="sect">Other programmes</h2><div class="more">${moreCards('community-programs.html',id,x=>x.img,x=>x.cat,x=>x.title)}</div>
  </div>`;
@@ -132,7 +133,8 @@ function render(r,id){
 
 function loadCommunityRecordsFromDatabase(category,requestedId,adapt,afterLoad,notFound){
  const apiBase=String((typeof window.getApiBase==='function'?window.getApiBase():window.API_BASE)||'').replace(/\/$/,'');
- fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50',{credentials:'include'})
+ const language=typeof window.getAppLanguage==='function'?window.getAppLanguage():(localStorage.getItem('appLanguage')||'en');
+ fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50&language='+encodeURIComponent(language),{credentials:'include'})
   .then(response=>{if(!response.ok)throw new Error('Unable to load community records ('+response.status+').');return response.json()})
   .then(payload=>{
    if(!Array.isArray(payload.items))throw new Error('The community records response is invalid.');
@@ -153,7 +155,7 @@ function adaptCommunityRecord(item){
  const details=item.details&&item.details.program||{};
  return{
   title:item.title||'',cat:details.type||'',host:details.host||'',lead:details.lead||item.excerpt||'',
-  img:(item.image&&item.image.url)||'',strip:(item.gallery||[]).map(entry=>entry.url).filter(Boolean),
+  img:(item.image&&item.image.url)||'',strip:(item.gallery||[]).filter(entry=>entry&&entry.url),
   seats:Math.max(Number(details.seats)||0,1),filled:Number(details.filled)||0,start:details.startDate||item.eventDate||item.publishedAt,
   duration:details.duration||'',schedule:details.schedule||'',venue:details.venue||(item.location&&item.location.address)||'',
   fee:details.fee||'',age:details.ageRange||'',plan:(details.curriculum||[]).map(entry=>[entry.period,entry.title,entry.description]),

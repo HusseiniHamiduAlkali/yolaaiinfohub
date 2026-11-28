@@ -77,6 +77,8 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:40px 0;margin
 
 </style>
 <script src="../../../scripts/apiConfig.js"></script>
+<link rel="stylesheet" href="../../../styles/community-image-gallery.css">
+<script src="../community-image-gallery.js"></script>
 </head>
 <body>
 <nav><div class="wrap">
@@ -129,7 +131,8 @@ function render(r,id){
 
 function loadCommunityRecordsFromDatabase(category,requestedId,adapt,afterLoad,notFound){
  const apiBase=String((typeof window.getApiBase==='function'?window.getApiBase():window.API_BASE)||'').replace(/\/$/,'');
- fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50',{credentials:'include'})
+ const language=typeof window.getAppLanguage==='function'?window.getAppLanguage():(localStorage.getItem('appLanguage')||'en');
+ fetch(apiBase+'/api/content/community?category='+encodeURIComponent(category)+'&limit=50&language='+encodeURIComponent(language),{credentials:'include'})
   .then(response=>{if(!response.ok)throw new Error('Unable to load community records ('+response.status+').');return response.json()})
   .then(payload=>{
    if(!Array.isArray(payload.items))throw new Error('The community records response is invalid.');
@@ -156,7 +159,7 @@ function adaptCommunityRecord(item){
   if(contact.email)lines.push(['fa-envelope','Contact',contact.email]);
  }
  return{
-  name:item.title||'',type:details.stationType||'',img:(item.image&&item.image.url)||'',
+  name:item.title||'',type:details.stationType||'',img:(item.image&&item.image.url)||'',gallery:Array.isArray(item.gallery)?item.gallery:[],
   freqs:(details.frequencies||[]).map(entry=>[entry.band,entry.value]),
   est:details.establishedYear||'',tag:details.tagline||item.excerpt||'',
   address:(item.location&&item.location.address)||'',sched:(details.schedule||[]).map(entry=>[entry.time,entry.title,entry.language]),
@@ -169,6 +172,8 @@ function boot(fallback){
  const requestedId=new URLSearchParams(location.search).get('id')||fallback;
  loadCommunityRecordsFromDatabase('radio-tv-stations',requestedId,adaptCommunityRecord,(record,id)=>{
   document.title=(record.name||record.title)+' | Yola AI Info Hub';render(record,id);observe();
+  const gallery=window.createCommunityImageGallery(record.gallery,U);
+  if(gallery)$('#app').appendChild(gallery);
  },notFound);
 }
 

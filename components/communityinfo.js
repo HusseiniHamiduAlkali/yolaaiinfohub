@@ -231,9 +231,10 @@ window.renderSection = function() {
       ? window.getApiBase()
       : (window.API_BASE || '');
     const apiBase = configuredApiBase.replace(/\/$/, '');
+    const language = typeof window.getAppLanguage === 'function' ? window.getAppLanguage() : 'en';
     const fetchCategory = (category) => (window.cardDataCache
-      ? window.cardDataCache.communityCategory(category)
-      : fetch(apiBase + '/api/content/community?category=' + encodeURIComponent(category) + '&limit=50', { credentials: 'include' }))
+      ? window.cardDataCache.communityCategory(category, language)
+      : fetch(apiBase + '/api/content/community?category=' + encodeURIComponent(category) + '&limit=50&language=' + encodeURIComponent(language), { credentials: 'include' }))
       .then((response) => {
         if (response && typeof response.json === 'function') {
           if (!response.ok) throw new Error('Unable to load community category ' + category);

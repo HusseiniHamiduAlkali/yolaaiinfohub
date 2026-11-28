@@ -6,6 +6,25 @@ const vm = require('node:vm');
 
 const naviScript = fs.readFileSync(path.join(__dirname, '../components/naviinfo/scripts/naviDirectory.js'), 'utf8');
 const serviScript = fs.readFileSync(path.join(__dirname, '../components/serviinfo/scripts/serviDirectory.js'), 'utf8');
+const serviAvailability = require('../components/serviinfo/scripts/serviAvailability');
+
+test('ServiInfo availability follows the weekly schedule in Yola local time', () => {
+  const professional = {
+    availability: 'available',
+    hours: 'Mon-Fri 8am-6pm; Sat 9am-1pm; Sun closed'
+  };
+  assert.equal(serviAvailability.isAvailable(professional, new Date('2026-11-30T08:00:00Z')), true);
+  assert.equal(serviAvailability.isAvailable(professional, new Date('2026-11-30T17:01:00Z')), false);
+  assert.equal(serviAvailability.isAvailable(professional, new Date('2026-11-29T09:00:00Z')), false);
+  assert.equal(serviAvailability.isAvailable(
+    { availability: 'available', hours: 'Sun closed' },
+    new Date('2026-11-30T08:00:00Z')
+  ), false);
+  assert.equal(serviAvailability.isAvailable(
+    { availability: 'busy', hours: 'Mon-Fri 8am-6pm' },
+    new Date('2026-11-30T08:00:00Z')
+  ), false);
+});
 
 class FakeContainer {
   constructor(html) {
@@ -94,11 +113,20 @@ function runNavi(fetch, category, staticDetail) {
   return { load: window.loadNaviDirectory, container, group, getFallbackRefreshes: () => fallbackRefreshes };
 }
 
-function runServi(fetch, cardDataCache) {
+function runServi(fetch, cardDataCache, inlineHours) {
   const containers = [
     new FakeContainer('STATIC PLUMBING CARD'),
     new FakeContainer('STATIC ELECTRICAL CARD')
   ];
+  const inlineCards = (inlineHours || ['', '']).map(hours => {
+    const meta = { html: '', insertAdjacentHTML(_position, html) { this.html += html; } };
+    return {
+      dataset: {},
+      getAttribute(name) { return name === 'data-hours' ? hours : null; },
+      querySelector(selector) { return selector === '.pro-meta' ? meta : null; },
+      meta
+    };
+  });
   const groups = ['Plumbing', 'Electrical'].map((category, index) => ({
     dataset: { category, databaseBacked: 'true' },
     querySelector: () => containers[index]
@@ -108,6 +136,7 @@ function runServi(fetch, cardDataCache) {
     querySelectorAll(selector) {
       if (selector === '.section4-container') return containers;
       if (selector === '.section3[data-category]') return groups;
+      if (selector === '.pro-card') return inlineCards;
       return [];
     }
   };
@@ -123,6 +152,7 @@ function runServi(fetch, cardDataCache) {
     API_BASE_CANDIDATES: ['https://api.example.test', 'https://backup.example.test'],
     location: { hostname: 'example.test' },
     cardDataCache,
+    serviAvailability,
     setupInlineOfflineCardFallback() { fallbackRefreshes += 1; },
     initServiFilters() {}
   };
@@ -138,6 +168,7 @@ function runServi(fetch, cardDataCache) {
     directory,
     errorState,
     groups,
+    inlineCards,
     getFallbackRefreshes: () => fallbackRefreshes
   };
 }
@@ -504,12 +535,14 @@ test('ServiInfo makes only one API request and keeps static cards when it fails'
   const loaded = runServi(async url => {
     calls.push(url);
     throw new Error('offline');
-  });
+  }, null, ['Mon-Fri 8am-6pm', '']);
 
   assert.equal(await loaded.load(), false);
   assert.deepEqual(calls, ['https://api.example.test/api/content/professionals?limit=200']);
   assert.equal(loaded.containers[0].innerHTML, 'STATIC PLUMBING CARD');
   assert.equal(loaded.containers[1].innerHTML, 'STATIC ELECTRICAL CARD');
+  assert.match(loaded.inlineCards[0].meta.html, /Hours: Mon-Fri 8am-6pm/);
+  assert.match(loaded.inlineCards[1].meta.html, /Hours: Contact to confirm/);
 });
 
 test('ServiInfo replaces static cards with database results, including an empty result', async () => {
@@ -535,6 +568,26 @@ test('ServiInfo replaces static cards with database results, including an empty 
   assert.equal(await empty.load(), true);
   assert.equal(empty.containers[0].innerHTML, '');
   assert.equal(empty.containers[1].innerHTML, '');
+});
+
+test('ServiInfo cards show working hours and schedule-based availability', async () => {
+  const item = {
+    displayName: 'Scheduled Yola Plumber',
+    profession: 'Plumber',
+    category: 'Plumbing',
+    slug: 'scheduled-yola-plumber',
+    areas: ['Yola South'],
+    yearsExperience: 0,
+    availability: 'available',
+    hours: 'Mon-Fri 8am-6pm; Sat 9am-1pm; Sun closed'
+  };
+  const loaded = runServi(async () => response(true, { items: [item] }));
+
+  assert.equal(await loaded.load(), true);
+  assert.match(loaded.containers[0].innerHTML, /fa-clock/);
+  assert.match(loaded.containers[0].innerHTML, /Hours: Mon-Fri 8am-6pm; Sat 9am-1pm; Sun closed/);
+  assert.match(loaded.containers[0].innerHTML, /Unavailable|Available/);
+  assert.doesNotMatch(loaded.containers[0].innerHTML, />Busy</);
 });
 
 test('ServiInfo renders the shared card cache result without fetching again', async () => {

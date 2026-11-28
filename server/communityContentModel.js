@@ -14,7 +14,8 @@ const localizedTextSchema = new mongoose.Schema({
 
 const imageAssetSchema = new mongoose.Schema({
   url: { type: String, trim: true, default: '' },
-  alt: { type: String, trim: true, default: '' },
+  // Mixed keeps legacy string values readable and permits a localized object.
+  alt: { type: mongoose.Schema.Types.Mixed, default: '' },
   caption: { type: localizedTextSchema, default: () => ({}) },
   credit: { type: String, trim: true, default: '' },
   width: Number,
@@ -22,7 +23,7 @@ const imageAssetSchema = new mongoose.Schema({
 }, { _id: false });
 
 const linkSchema = new mongoose.Schema({
-  label: { type: String, trim: true, default: '' },
+  label: { type: mongoose.Schema.Types.Mixed, default: '' },
   url: { type: String, trim: true, default: '' }
 }, { _id: false });
 
@@ -43,123 +44,123 @@ const contactSchema = new mongoose.Schema({
 
 const organizationDetailSchema = new mongoose.Schema({
   acronym: { type: String, trim: true, default: '' },
-  type: { type: String, trim: true, default: '' },
+  type: { type: mongoose.Schema.Types.Mixed, default: '' },
   foundedYear: Number,
   registration: { type: String, trim: true, default: '' },
-  mission: { type: String, trim: true, default: '' },
-  about: [String],
-  focus: [{ icon: String, label: String }],
-  leaders: [{ name: String, role: String, image: String }],
-  impact: [{ value: String, label: String }],
-  hours: { type: String, trim: true, default: '' }
+  mission: { type: mongoose.Schema.Types.Mixed, default: '' },
+  about: [mongoose.Schema.Types.Mixed],
+  focus: [{ icon: String, label: mongoose.Schema.Types.Mixed }],
+  leaders: [{ name: String, role: mongoose.Schema.Types.Mixed, image: String }],
+  impact: [{ value: String, label: mongoose.Schema.Types.Mixed }],
+  hours: { type: mongoose.Schema.Types.Mixed, default: '' }
 }, { _id: false, strict: true });
 
 const programDetailSchema = new mongoose.Schema({
-  type: { type: String, trim: true, default: '' },
-  host: { type: String, trim: true, default: '' },
+  type: { type: mongoose.Schema.Types.Mixed, default: '' },
+  host: { type: mongoose.Schema.Types.Mixed, default: '' },
   lead: { type: String, trim: true, default: '' },
   startDate: Date,
-  duration: { type: String, trim: true, default: '' },
-  schedule: { type: String, trim: true, default: '' },
-  venue: { type: String, trim: true, default: '' },
-  fee: { type: String, trim: true, default: '' },
-  ageRange: { type: String, trim: true, default: '' },
+  duration: { type: mongoose.Schema.Types.Mixed, default: '' },
+  schedule: { type: mongoose.Schema.Types.Mixed, default: '' },
+  venue: { type: mongoose.Schema.Types.Mixed, default: '' },
+  fee: { type: mongoose.Schema.Types.Mixed, default: '' },
+  ageRange: { type: mongoose.Schema.Types.Mixed, default: '' },
   seats: Number,
   filled: Number,
-  curriculum: [{ period: String, title: String, description: String }],
-  eligibility: [String],
-  mentors: [{ name: String, role: String, image: String }]
+  curriculum: [{ period: String, title: mongoose.Schema.Types.Mixed, description: mongoose.Schema.Types.Mixed }],
+  eligibility: [mongoose.Schema.Types.Mixed],
+  mentors: [{ name: String, role: mongoose.Schema.Types.Mixed, image: String }]
 }, { _id: false, strict: true });
 
 const eventDetailSchema = new mongoose.Schema({
-  type: { type: String, trim: true, default: '' },
+  type: { type: mongoose.Schema.Types.Mixed, default: '' },
   startDate: Date,
   endDate: Date,
   durationDays: Number,
-  venue: { type: String, trim: true, default: '' },
-  price: { type: String, trim: true, default: '' },
-  host: { type: String, trim: true, default: '' },
-  agenda: [{ day: Number, time: String, title: String, type: { type: String } }],
-  speakers: [{ name: String, role: String, image: String }],
-  faq: [{ question: String, answer: String }]
+  venue: { type: mongoose.Schema.Types.Mixed, default: '' },
+  price: { type: mongoose.Schema.Types.Mixed, default: '' },
+  host: { type: mongoose.Schema.Types.Mixed, default: '' },
+  agenda: [{ day: Number, time: String, title: mongoose.Schema.Types.Mixed, type: { type: mongoose.Schema.Types.Mixed } }],
+  speakers: [{ name: String, role: mongoose.Schema.Types.Mixed, image: String }],
+  faq: [{ question: mongoose.Schema.Types.Mixed, answer: mongoose.Schema.Types.Mixed }]
 }, { _id: false, strict: true });
 
 const stationDetailSchema = new mongoose.Schema({
-  stationType: { type: String, trim: true, default: '' },
+  stationType: { type: mongoose.Schema.Types.Mixed, default: '' },
   establishedYear: Number,
-  tagline: { type: String, trim: true, default: '' },
+  tagline: { type: mongoose.Schema.Types.Mixed, default: '' },
   frequencies: [{ band: String, value: String }],
-  schedule: [{ time: String, title: String, language: String }],
-  presenters: [{ name: String, role: String, image: String }],
-  coverage: [String],
-  contactLines: [{ icon: String, label: String, value: String }]
+  schedule: [{ time: String, title: mongoose.Schema.Types.Mixed, language: mongoose.Schema.Types.Mixed }],
+  presenters: [{ name: String, role: mongoose.Schema.Types.Mixed, image: String }],
+  coverage: [mongoose.Schema.Types.Mixed],
+  contactLines: [{ icon: String, label: mongoose.Schema.Types.Mixed, value: String }]
 }, { _id: false, strict: true });
 
 const initiativeDetailSchema = new mongoose.Schema({
-  type: { type: String, trim: true, default: '' },
-  lead: { type: String, trim: true, default: '' },
+  type: { type: mongoose.Schema.Types.Mixed, default: '' },
+  lead: { type: mongoose.Schema.Types.Mixed, default: '' },
   sdgs: [Number],
   progress: Number,
-  kpis: [{ icon: String, value: String, label: String }],
-  targets: [{ label: String, current: Number, target: Number }],
-  phases: [{ title: String, date: String, status: String }],
-  partners: [String],
+  kpis: [{ icon: String, value: String, label: mongoose.Schema.Types.Mixed }],
+  targets: [{ label: mongoose.Schema.Types.Mixed, current: Number, target: Number }],
+  phases: [{ title: mongoose.Schema.Types.Mixed, date: String, status: mongoose.Schema.Types.Mixed }],
+  partners: [mongoose.Schema.Types.Mixed],
   beforeImage: String,
   afterImage: String
 }, { _id: false, strict: true });
 
 const announcementDetailSchema = new mongoose.Schema({
-  priority: { type: String, trim: true, default: '' },
-  issuingDepartment: { type: String, trim: true, default: '' },
+  priority: { type: mongoose.Schema.Types.Mixed, default: '' },
+  issuingDepartment: { type: mongoose.Schema.Types.Mixed, default: '' },
   reference: { type: String, trim: true, default: '' },
   validFrom: Date,
   validTo: Date,
-  affectedAreas: [String],
+  affectedAreas: [mongoose.Schema.Types.Mixed],
   verified: Boolean,
-  keyPoints: [String],
-  actions: [String],
+  keyPoints: [mongoose.Schema.Types.Mixed],
+  actions: [mongoose.Schema.Types.Mixed],
   attachments: [{ name: String, type: { type: String }, size: String, url: String }],
-  contactPoints: [{ name: String, role: String, phone: String, whatsapp: Boolean }]
+  contactPoints: [{ name: String, role: mongoose.Schema.Types.Mixed, phone: String, whatsapp: Boolean }]
 }, { _id: false, strict: true });
 
 const newsDetailSchema = new mongoose.Schema({
-  section: { type: String, trim: true, default: '' },
-  kicker: { type: String, trim: true, default: '' },
+  section: { type: mongoose.Schema.Types.Mixed, default: '' },
+  kicker: { type: mongoose.Schema.Types.Mixed, default: '' },
   updatedAt: Date,
-  takeaways: [String],
+  takeaways: [mongoose.Schema.Types.Mixed],
   bodyBlocks: [{
     type: { type: String, enum: ['p', 'h3', 'quote', 'stat'], required: true },
-    text: { type: String, trim: true, required: true },
-    detail: { type: String, trim: true, default: '' }
+    text: { type: mongoose.Schema.Types.Mixed, required: true },
+    detail: { type: mongoose.Schema.Types.Mixed, default: '' }
   }],
   readMinutes: Number,
   views: Number,
   likes: Number,
   verified: { type: Boolean, default: true },
-  authorDesk: { type: String, trim: true, default: '' },
+  authorDesk: { type: mongoose.Schema.Types.Mixed, default: '' },
   authorAvatar: { type: String, trim: true, default: '' },
-  authorBio: { type: String, trim: true, default: '' },
-  authorBeat: { type: String, trim: true, default: '' },
+  authorBio: { type: mongoose.Schema.Types.Mixed, default: '' },
+  authorBeat: { type: mongoose.Schema.Types.Mixed, default: '' },
   authorEmail: { type: String, trim: true, default: '' },
   authorSocial: { type: String, trim: true, default: '' }
 }, { _id: false, strict: true });
 
 const healthDetailSchema = new mongoose.Schema({
-  providerType: { type: String, trim: true, default: '' },
-  services: [String],
-  hours: { type: String, trim: true, default: '' },
+  providerType: { type: mongoose.Schema.Types.Mixed, default: '' },
+  services: [mongoose.Schema.Types.Mixed],
+  hours: { type: mongoose.Schema.Types.Mixed, default: '' },
   emergencyPhone: { type: String, trim: true, default: '' },
-  eligibility: { type: String, trim: true, default: '' },
-  facilities: [String]
+  eligibility: { type: mongoose.Schema.Types.Mixed, default: '' },
+  facilities: [mongoose.Schema.Types.Mixed]
 }, { _id: false, strict: true });
 
 const agriculturalServiceDetailSchema = new mongoose.Schema({
-  serviceType: { type: String, trim: true, default: '' },
-  provider: { type: String, trim: true, default: '' },
-  services: [String],
-  coverage: [String],
-  hours: { type: String, trim: true, default: '' },
-  eligibility: { type: String, trim: true, default: '' }
+  serviceType: { type: mongoose.Schema.Types.Mixed, default: '' },
+  provider: { type: mongoose.Schema.Types.Mixed, default: '' },
+  services: [mongoose.Schema.Types.Mixed],
+  coverage: [mongoose.Schema.Types.Mixed],
+  hours: { type: mongoose.Schema.Types.Mixed, default: '' },
+  eligibility: { type: mongoose.Schema.Types.Mixed, default: '' }
 }, { _id: false, strict: true });
 
 const categoryDetailsSchema = new mongoose.Schema({
