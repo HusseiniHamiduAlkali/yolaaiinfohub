@@ -115,7 +115,7 @@ const state = {
   activeId: null,
   attachments: [],
   starMode: false,
-  liveCall: { active: false, muted: false, timer: null, seconds: 0, stream: null, socket: null, inputContext: null, outputContext: null, source: null, processor: null, inputReady: false, greetingPending: false, userAudioEnabled: false, micEnableTimer: null, playbackStarted: false, outputTime: 0, sentAudioChunks: 0, receivedAudioChunks: 0 },
+  liveCall: { active: false, muted: false, timer: null, seconds: 0, stream: null, socket: null, inputContext: null, outputContext: null, source: null, processor: null, inputReady: false, greetingPending: false, userAudioEnabled: false, micEnableTimer: null, playbackStarted: false, outputTime: 0, sentAudioChunks: 0, receivedAudioChunks: 0, processedAudioFrames: 0, lastAudioFrameLength: 0, lastAudioSampleRate: 0, lastPcmSampleCount: 0 },
   currentAbort: null,
 };
 let threadOwner = null;
@@ -127,6 +127,12 @@ window.__yolaLiveDebug = () => {
     userAudioEnabled: liveCall.userAudioEnabled,
     sentAudioChunks: liveCall.sentAudioChunks,
     receivedAudioChunks: liveCall.receivedAudioChunks,
+    processedAudioFrames: liveCall.processedAudioFrames,
+    muted: liveCall.muted,
+    lastAudioFrameLength: liveCall.lastAudioFrameLength,
+    lastAudioSampleRate: liveCall.lastAudioSampleRate,
+    lastPcmSampleCount: liveCall.lastPcmSampleCount,
+    socketReadyState: liveCall.socket?.readyState ?? null,
     inputContextState: liveCall.inputContext?.state || null,
     outputContextState: liveCall.outputContext?.state || null,
     microphoneTrackState: liveCall.stream?.getAudioTracks?.()[0]?.readyState || null,
@@ -438,51 +444,6 @@ function getFriendlyErrorMessage(err) {
   return 'Unable to send your message. Please try again.';
 }
 
-function showOpenRouterQuotaOptions(bodyEl, requestBody, aiMsg, thread) {
-  const models = Array.from($('#model-select')?.options || [])
-    .filter((option) => option.value === 'openrouter/free' || option.value.endsWith(':free'));
-  if (!models.length) return;
-
-  const retryPanel = document.createElement('div');
-  retryPanel.className = 'quota-retry';
-  const explanation = document.createElement('p');
-  explanation.textContent = 'OpenRouter reported a quota or rate limit for this model. Try another free model; if your daily free-request allowance is used up, wait for it to reset.';
-  const controls = document.createElement('div');
-  controls.className = 'quota-retry-controls';
-  const select = document.createElement('select');
-  select.setAttribute('aria-label', 'Choose another free OpenRouter model');
-  for (const option of models) {
-    const choice = document.createElement('option');
-    choice.value = option.value;
-    choice.textContent = option.textContent;
-    select.appendChild(choice);
-  }
-  if (models.some((option) => option.value === requestBody.model)) {
-    select.value = models.find((option) => option.value !== requestBody.model)?.value || models[0].value;
-  }
-
-  const retryButton = document.createElement('button');
-  retryButton.type = 'button';
-  retryButton.textContent = 'Switch model and retry';
-  retryButton.addEventListener('click', () => {
-    requestBody.model = select.value;
-    thread.model = select.value;
-    saveThreads();
-    if (activeThread()?.id === thread.id) {
-      const modelSelect = $('#model-select');
-      if (modelSelect) modelSelect.value = select.value;
-    }
-    retryPanel.remove();
-    bodyEl.innerHTML = '<span class="typing"><span></span><span></span><span></span></span>';
-    retryButton.disabled = true;
-    completeChatRequest(requestBody, aiMsg, bodyEl, thread);
-  });
-
-  controls.append(select, retryButton);
-  retryPanel.append(explanation, controls);
-  bodyEl.appendChild(retryPanel);
-}
-
 async function completeChatRequest(requestBody, aiMsg, bodyEl, thread) {
   const controller = new AbortController();
   state.currentAbort = controller;
@@ -513,6 +474,7 @@ async function completeChatRequest(requestBody, aiMsg, bodyEl, thread) {
       error.detail = errorMessage;
       error.provider = parsed.provider;
       error.quotaExceeded = parsed.quotaExceeded === true;
+      error.modelUnavailable = parsed.modelUnavailable === true;
       throw error;
     }
 
@@ -534,11 +496,18 @@ async function completeChatRequest(requestBody, aiMsg, bodyEl, thread) {
     }
   } catch (err) {
     console.error(err);
-    if (err.provider === 'openrouter' && err.quotaExceeded) {
-      const message = 'OpenRouter free-model quota or rate limit reached.';
+    if (err.provider === 'gemini' && err.modelUnavailable) {
+      const modelSelect = $('#model-select');
+      const selectedModel = Array.from(modelSelect?.options || []).find((option) => option.value === requestBody.model);
+      const modelName = selectedModel?.textContent.trim() || 'The selected Gemini model';
+      const message = `${modelName} is temporarily unavailable due to high demand. Choose another model to continue.`;
       aiMsg.content = `⚠️ ${message}`;
       bodyEl.innerHTML = renderMarkdown(aiMsg.content);
-      showOpenRouterQuotaOptions(bodyEl, requestBody, aiMsg, thread);
+      showToast(message);
+    } else if (err.provider === 'openrouter' && err.quotaExceeded) {
+      const message = 'OpenRouter free-model quota or rate limit reached. Switch to another free model and try again later.';
+      aiMsg.content = `⚠️ ${message}`;
+      bodyEl.innerHTML = renderMarkdown(aiMsg.content);
       showToast(message);
     } else {
       const message = getFriendlyErrorMessage(err);
@@ -869,6 +838,10 @@ async function startLiveCall() {
     lc.userAudioEnabled = false;
     lc.sentAudioChunks = 0;
     lc.receivedAudioChunks = 0;
+    lc.processedAudioFrames = 0;
+    lc.lastAudioFrameLength = 0;
+    lc.lastAudioSampleRate = 0;
+    lc.lastPcmSampleCount = 0;
     lc.stream = stream;
     lc.socket = socket;
     lc.seconds = 0;
@@ -878,14 +851,6 @@ async function startLiveCall() {
       lc.seconds++;
       updateCallDuration();
     }, 1000);
-    lc.audioCheckTimer = setTimeout(() => {
-      if (lc.active && lc.inputReady && lc.sentAudioChunks === 0) {
-        const status = $('#live-status');
-        if (status) status.textContent = 'Microphone is not sending audio';
-        console.warn('Gemini Live microphone produced no audio chunks.');
-      }
-    }, 2500);
-
     socket.addEventListener('open', () => showToast('Connecting to Gemini Live…'));
     socket.addEventListener('message', async (event) => {
       const data = typeof event.data === 'string' ? event.data : await event.data.text();
@@ -944,7 +909,10 @@ function setupLiveAudioInput(lc) {
       URL.revokeObjectURL(moduleUrl);
       if (!lc.active || lc.inputReady) return;
       lc.processor = new AudioWorkletNode(context, 'yola-mic-processor');
-      lc.processor.port.onmessage = (event) => sendLivePcm(lc, event.data, context.sampleRate);
+      lc.processor.port.onmessage = (event) => {
+        lc.processedAudioFrames++;
+        sendLivePcm(lc, event.data, context.sampleRate);
+      };
       lc.source.connect(lc.processor);
       lc.processor.connect(silentOutput);
       silentOutput.connect(context.destination);
@@ -961,23 +929,19 @@ function setupLiveAudioInput(lc) {
 }
 
 function sendLivePcm(lc, input, sampleRate) {
+  lc.lastAudioFrameLength = input.length;
+  lc.lastAudioSampleRate = sampleRate;
   if (!lc.active || lc.muted || !lc.userAudioEnabled || !lc.socket || lc.socket.readyState !== WebSocket.OPEN) return;
   const pcm = resampleToPcm16(input, sampleRate, 16000);
-  if (pcm.length) {
+  lc.lastPcmSampleCount = pcm.byteLength / Int16Array.BYTES_PER_ELEMENT;
+  if (pcm.byteLength > 0) {
     lc.socket.send(JSON.stringify({ realtimeInput: { audio: { data: arrayBufferToBase64(pcm), mimeType: 'audio/pcm;rate=16000' } } }));
     lc.sentAudioChunks++;
+    if (lc.sentAudioChunks === 1) clearTimeout(lc.audioCheckTimer);
     const status = $('#live-status');
     if (status && lc.sentAudioChunks === 1) status.textContent = 'Listening…';
     if (lc.sentAudioChunks === 1) console.info('Gemini Live microphone input started', window.__yolaLiveDebug());
     lc.inputContext.resume().catch((error) => console.error('Unable to resume live microphone input:', error));
-        setTimeout(() => {
-          if (!lc.active || lc.sentAudioChunks > 0) return;
-          console.warn('AudioWorklet produced no live microphone frames; switching to ScriptProcessor.');
-          if (lc.processor) lc.processor.disconnect();
-          lc.processor = null;
-          lc.inputReady = false;
-          setupScriptProcessorFallback(lc, context, silentOutput);
-        }, 1200);
   }
 }
 
@@ -985,6 +949,7 @@ function setupScriptProcessorFallback(lc, context, silentOutput) {
   if (!lc.active || lc.inputReady) return;
   lc.processor = context.createScriptProcessor(2048, 1, 1);
   lc.processor.onaudioprocess = (event) => {
+    lc.processedAudioFrames++;
     sendLivePcm(lc, event.inputBuffer.getChannelData(0), event.inputBuffer.sampleRate);
   };
   lc.source.connect(lc.processor);
@@ -1019,6 +984,29 @@ function base64ToArrayBuffer(value) {
   return bytes.buffer;
 }
 
+function scheduleLiveMicrophoneEnable(lc, delay) {
+  clearTimeout(lc.micEnableTimer);
+  lc.micEnableTimer = setTimeout(() => {
+    lc.micEnableTimer = null;
+    if (!lc.active) return;
+    if (!lc.inputReady) {
+      setupLiveAudioInput(lc);
+    } else {
+      lc.userAudioEnabled = true;
+    }
+    clearTimeout(lc.audioCheckTimer);
+    lc.audioCheckTimer = setTimeout(() => {
+      if (!lc.active || lc.sentAudioChunks > 0) return;
+      const status = $('#live-status');
+      if (status) status.textContent = 'Microphone is not sending audio';
+      console.warn('Gemini Live microphone is not sending audio.', window.__yolaLiveDebug());
+      showToast('No microphone audio detected. Check microphone access and make sure the call is unmuted.');
+    }, 3000);
+    const status = $('#live-status');
+    if (status) status.textContent = 'Listening…';
+  }, Math.max(0, delay));
+}
+
 function handleLiveMessage(lc, rawData) {
   let message;
   try { message = JSON.parse(rawData); } catch { return; }
@@ -1037,7 +1025,7 @@ function handleLiveMessage(lc, rawData) {
             silenceDurationMs: 700
           }
         },
-        systemInstruction: { parts: [{ text: 'You are Yola AI Info Hub voice assistant. Be concise, helpful, and speak naturally.' }] }
+        systemInstruction: { parts: [{ text: 'You are Yola AI Info Hub voice assistant. Be concise, helpful, and speak naturally. For questions about specific Yola places, schools, professionals, services, community information, events, or announcements, search the published project database with search_project_database before answering. Use only its public records, never claim you checked the database unless the tool succeeds, and do not invent local details.' }] }
       }
     }));
     showToast('Live call started — speak whenever you like.');
@@ -1075,32 +1063,25 @@ function handleLiveMessage(lc, rawData) {
     if (part.inlineData?.data) {
       lc.receivedAudioChunks++;
       playLiveAudio(lc, base64ToArrayBuffer(part.inlineData.data), part.inlineData.mimeType);
+      if (lc.greetingPending) {
+        const remainingAudioMs = lc.outputContext
+          ? Math.max(0, lc.outputTime - lc.outputContext.currentTime) * 1000
+          : 0;
+        scheduleLiveMicrophoneEnable(lc, remainingAudioMs + 750);
+      }
     }
   }
   if (content.modelTurn) {
     const status = $('#live-status');
     if (status) status.textContent = 'Speaking…';
   }
-  if (content.turnComplete) {
+  if (content.turnComplete || content.generationComplete) {
     if (lc.greetingPending) {
       lc.greetingPending = false;
-      const outputContext = lc.outputContext;
-      const drainBufferMs = 120;
-      const delay = outputContext
-        ? Math.max(120, (lc.outputTime - outputContext.currentTime + 0.08) * 1000 + drainBufferMs)
-        : 250;
-      clearTimeout(lc.micEnableTimer);
-      lc.micEnableTimer = setTimeout(() => {
-        lc.micEnableTimer = null;
-        if (!lc.active) return;
-        if (!lc.inputReady) {
-          setupLiveAudioInput(lc);
-        } else {
-          lc.userAudioEnabled = true;
-        }
-        const status = $('#live-status');
-        if (status) status.textContent = 'Listening…';
-      }, delay);
+      const remainingAudioMs = lc.outputContext
+        ? Math.max(0, lc.outputTime - lc.outputContext.currentTime) * 1000
+        : 0;
+      scheduleLiveMicrophoneEnable(lc, remainingAudioMs + 200);
     } else {
       lc.userAudioEnabled = true;
       const status = $('#live-status');

@@ -73,8 +73,25 @@ const { assertCanPublish } = require('./server/professionalModeration');
 const NavigationPlace = require('./server/navigationPlaceModel');
 const nipostRouter = require('./server/nipostProxy');
 const { PROFILE_FIELDS, detailProfileType } = require('./server/navigationProfileTypes');
+const { searchProjectDatabase } = require('./server/liveDatabaseSearch');
 const { categories: professionalCategories, areas: professionalAreas, normalizeArea, slugify } = require('./server/professionalTaxonomy');
 const { isConfigured: isCloudinaryConfigured, uploadImage: uploadCloudinaryImage } = require('./server/cloudinary');
+const LIVE_DATABASE_SEARCH_TOOL = {
+  functionDeclarations: [{
+    name: 'search_project_database',
+    description: 'Search published public Yola AI Info Hub records for places, schools, professionals, services, community information, events, and announcements. Use this for specific local/project questions. Never search private user data.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        query: {
+          type: 'STRING',
+          description: 'Short specific name or topic to find in the published project database.',
+        },
+      },
+      required: ['query'],
+    },
+  }],
+};
 const {
   getEcoInfoContent,
   isEcoInfoContentCollection,
@@ -1108,6 +1125,7 @@ const GEMINI_FALLBACK_MODELS = {
   'gemini-3.5-flash-lite': 'gemini-3.1-flash-lite',
   'gemini-3.1-flash-lite': 'gemini-3.6-flash',
 };
+const GEMINI_REQUEST_TIMEOUT_MS = 15000;
 
 function parseDataUrl(dataUrl) {
   const match = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
@@ -1410,28 +1428,40 @@ function buildLocalFallbackReply(messages) {
 }
 
 async function callGeminiGenerate(apiKey, model, geminiMessages) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: geminiMessages,
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 2000,
-      },
-    }),
-  });
-
-  const rawText = await response.text();
-  let data = null;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), GEMINI_REQUEST_TIMEOUT_MS);
   try {
-    data = rawText ? JSON.parse(rawText) : null;
-  } catch {
-    data = { raw: rawText };
-  }
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: geminiMessages,
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 2000,
+        },
+      }),
+      signal: controller.signal,
+    });
 
-  return { response, data };
+    const rawText = await response.text();
+    let data = null;
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = { raw: rawText };
+    }
+
+    return { response, data };
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(`Gemini request timed out after ${GEMINI_REQUEST_TIMEOUT_MS / 1000} seconds`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 // ============ UNIFIED CHAT ENDPOINT ============
@@ -1652,15 +1682,46 @@ async function handleGeminiChat(req, res, model, messages) {
       parts: geminiPartsFromMessageParts(msg.parts),
     }));
 
-    const { response, data } = await callGeminiGenerate(GEMINI_API_KEY, actualModel, geminiMessages);
+    const fallbackModel = GEMINI_FALLBACK_MODELS[actualModel] || GEMINI_FALLBACK_MODELS[model];
+    const candidateModels = [...new Set([actualModel, fallbackModel].filter(Boolean))];
+    let lastFailure = null;
 
-    if (!response.ok) {
-      console.error('Gemini API error:', data);
-      const fallback = buildLocalFallbackReply(messages);
-      return sendPlainTextChatResponse(res, fallback);
+    for (const candidateModel of candidateModels) {
+      try {
+        const { response, data } = await callGeminiGenerate(GEMINI_API_KEY, candidateModel, geminiMessages);
+        if (!response.ok) {
+          if (response.status === 503) {
+            console.error(`Gemini model ${candidateModel} is temporarily unavailable:`, data);
+            return res.status(503).json({
+              error: 'The selected Gemini model is temporarily unavailable due to high demand. Please switch to another model and retry.',
+              provider: 'gemini',
+              modelUnavailable: true,
+              model,
+            });
+          }
+          lastFailure = new Error(`Gemini API returned ${response.status}`);
+          console.error(`Gemini API error for ${candidateModel}:`, data);
+          continue;
+        }
+
+        const content = extractGeminiText(data);
+        if (!content) {
+          lastFailure = new Error('Gemini returned an empty response');
+          console.error(`Gemini returned an empty response for ${candidateModel}`);
+          continue;
+        }
+
+        return sendPlainTextChatResponse(res, content);
+      } catch (error) {
+        lastFailure = error;
+        console.error(`Gemini request failed for ${candidateModel}:`, error.message || error);
+      }
     }
 
-    sendPlainTextChatResponse(res, extractGeminiText(data));
+    if (lastFailure) {
+      console.error('All configured Gemini models failed; using local fallback.');
+    }
+    return sendPlainTextChatResponse(res, buildLocalFallbackReply(messages));
   } catch (error) {
     console.error('Gemini handler error:', error);
     const fallback = buildLocalFallbackReply(messages);
@@ -5743,17 +5804,84 @@ function startServer(portToUse = PORT) {
       let clientClosed = false;
       let clientMessages = 0;
       let upstreamMessages = 0;
+      let toolCallsInWindow = 0;
+      let toolWindowStartedAt = Date.now();
+
+      async function handleLiveToolCall(toolCall) {
+        const functionCalls = Array.isArray(toolCall?.functionCalls) ? toolCall.functionCalls : [];
+        if (!functionCalls.length || upstream.readyState !== WebSocket.OPEN) return;
+
+        const functionResponses = await Promise.all(functionCalls.map(async (functionCall) => {
+          if (functionCall.name !== 'search_project_database') {
+            return {
+              id: functionCall.id,
+              name: functionCall.name,
+              response: { error: 'This function is not available.' },
+            };
+          }
+
+          const now = Date.now();
+          if (now - toolWindowStartedAt >= 60000) {
+            toolWindowStartedAt = now;
+            toolCallsInWindow = 0;
+          }
+          toolCallsInWindow += 1;
+          if (toolCallsInWindow > 8) {
+            return {
+              id: functionCall.id,
+              name: functionCall.name,
+              response: { error: 'Database search rate limit reached. Please try again in a minute.' },
+            };
+          }
+
+          try {
+            if (mongoose.connection.readyState !== 1) {
+              return {
+                id: functionCall.id,
+                name: functionCall.name,
+                response: { error: 'The project database is currently unavailable. Please try again later.' },
+              };
+            }
+            const result = await searchProjectDatabase(functionCall.args?.query, {
+              CommunityContent,
+              ContentItem,
+              Professional,
+              NavigationPlace,
+            });
+            return {
+              id: functionCall.id,
+              name: functionCall.name,
+              response: { result },
+            };
+          } catch (error) {
+            console.error('Gemini Live project database search failed:', error.message || error);
+            return {
+              id: functionCall.id,
+              name: functionCall.name,
+              response: { error: 'The project database search failed. Please try again later.' },
+            };
+          }
+        }));
+
+        if (upstream.readyState === WebSocket.OPEN) {
+          upstream.send(JSON.stringify({ toolResponse: { functionResponses } }));
+        }
+      }
 
       upstream.on('open', () => {
         if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'live-ready' }));
       });
-      upstream.on('message', (data, isBinary) => {
+      upstream.on('message', async (data, isBinary) => {
         upstreamMessages++;
         if (!isBinary) {
           try {
             const message = JSON.parse(data.toString());
             if (message.error) console.error('Gemini Live protocol error:', message.error.message || message.error);
             if (message.serverContent?.modelTurn) console.log('Gemini Live model audio turn received.');
+            if (message.toolCall) {
+              await handleLiveToolCall(message.toolCall);
+              return;
+            }
           } catch (error) {
             console.warn('Gemini Live returned an unparseable text message:', error.message);
           }
@@ -5773,7 +5901,20 @@ function startServer(portToUse = PORT) {
       });
       client.on('message', (data, isBinary) => {
         clientMessages++;
-        if (upstream.readyState === WebSocket.OPEN) upstream.send(data, { binary: isBinary });
+        if (upstream.readyState !== WebSocket.OPEN) return;
+        if (!isBinary) {
+          try {
+            const message = JSON.parse(data.toString());
+            if (message.toolResponse) return;
+            if (message.setup) {
+              message.setup.tools = [LIVE_DATABASE_SEARCH_TOOL];
+              return upstream.send(JSON.stringify(message));
+            }
+          } catch {
+            // Forward non-JSON text frames unchanged; Gemini will validate them.
+          }
+        }
+        upstream.send(data, { binary: isBinary });
       });
       client.on('close', (code, reason) => {
         console.warn('Gemini Live client closed:', { code, reason: reason.toString(), clientMessages, upstreamMessages });

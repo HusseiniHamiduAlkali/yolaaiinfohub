@@ -16,13 +16,13 @@
 } 
 .home-frost {
   position: relative; 
-  background: #3f272566; 
+  background: #334b3d66; 
   backdrop-filter: blur(7px); 
-  top: 360px; right: -33px; 
+  top: 355px; right: -33px; 
   display: flex; flex-direction: column; 
   border-radius: 15px; width: 470px; 
   height: fit-content; justify-self: 
-  flex-start; padding: 16px; 
+  flex-start; padding: 12px; 
   border: 1px solid #fffafa55; 
   line-height: 1.3; font-size: 14px; 
   font-family: fantasy; 
@@ -178,5 +178,5 @@
   .section4-home-p-container p {line-height: 18px !important; font-size: 12px;}
   .section4-home-p-container h4 {margin: 0 !important;}
   .section2-home-img1 {height: 465px;}
-  .home-frost {width: 65vw; top: 329px;}
+  .home-frost {width: 65vw; top: 330px; padding: 8px !important;}
 }
