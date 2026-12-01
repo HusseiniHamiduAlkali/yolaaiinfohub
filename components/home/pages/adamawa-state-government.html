@@ -122,12 +122,12 @@ footer b{color:var(--gold)}
 .note{font-size:.8rem;color:var(--muted);background:var(--cream);border:1px dashed var(--line);padding:10px 14px;border-radius:10px;margin-top:20px}
 .totop{position:fixed;right:18px;bottom:18px;width:46px;height:46px;border-radius:50%;background:var(--gold);color:#201b0b;border:0;cursor:pointer;box-shadow:var(--shadow);z-index:40}
 .reveal{opacity:0;transform:translateY(28px);transition:opacity .8s,transform .8s}.reveal.in{opacity:1;transform:none}
-.hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28;mix-blend-mode:luminosity;animation:kb 24s ease-in-out infinite alternate}
+.hero-bg{position:absolute;inset:0;width:100%;height:93%;object-fit:cover;opacity:.28;mix-blend-mode:luminosity;animation:kb 24s ease-in-out infinite alternate}
 @keyframes kb{to{transform:scale(1.08)}}
 .pics{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:200px 200px;gap:12px;margin-top:34px}
 .pic{position:relative;border-radius:16px;overflow:hidden;margin:0;background:linear-gradient(145deg,#064e3b,#0d7a5f);box-shadow:var(--shadow)}
 .pic:first-child{grid-row:1/3}
-.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .8s}.pic:hover img{transform:scale(1.06)}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;transition:transform .8s}.pic:hover img{transform:scale(1.06)}
 .pic figcaption{position:absolute;left:0;right:0;bottom:0;padding:34px 16px 12px;background:linear-gradient(transparent,rgba(4,30,24,.9));color:#fff;font-size:.88rem}.pic figcaption i{color:var(--gold);margin-right:6px}
 .landmarks{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.landmarks .pic{min-height:260px}.landmarks .pic:first-child{grid-row:auto}
 .mins{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
@@ -158,7 +158,7 @@ footer b{color:var(--gold)}
   <div class="progress" id="progress"></div>
 </header>
 
-<section class="hero" id="top"><img class="hero-bg" src="../images/gov-house.jpg" alt="" onerror="this.remove()">
+<section class="hero" id="top"><img class="hero-bg" src="../images/gov-house-3.jpg" alt="" onerror="this.remove()">
   <div class="wrap">
     <div>
       <span class="eyebrow"><i class="fa-solid fa-flag"></i> Land of Beauty · Est. 1991</span>
@@ -169,7 +169,12 @@ footer b{color:var(--gold)}
         <a class="btn" href="#cabinet"><i class="fa-solid fa-people-group"></i> Executive Council</a>
       </div>
     </div>
-    <div class="seal" aria-hidden="true"><div class="seal-inner"><i class="fa-solid fa-landmark"></i><b>ADAMAWA</b></div></div>
+    <div class="seal" aria-hidden="true">
+      <div class="seal-inner">
+        <img src="../images/gov-seal.png" alt="">
+        <!--<i class="fa-solid fa-landmark"></i><b>ADAMAWA</b>-->
+      </div>
+    </div>
   </div>
 </section>
 
@@ -193,7 +198,7 @@ footer b{color:var(--gold)}
     <p style="max-width:820px;margin:auto" class="muted">The state is governed under the 1999 Constitution of the Federal Republic of Nigeria, with an elected Executive Governor, a unicameral House of Assembly and an independent Judiciary headed by the Chief Judge.</p>
   </div>
   <div class="wrap pics reveal">
-    <figure class="pic"><img src="../images/gov-house.jpg" alt="Government House" loading="lazy" onerror="this.remove()"><figcaption><i class="fa-solid fa-landmark"></i>Government House, Yola — seat of the executive</figcaption></figure>
+    <figure class="pic"><img src="../images/gov-house-2.jpg" alt="Government House" loading="lazy" onerror="this.remove()"><figcaption><i class="fa-solid fa-landmark"></i>Government House, Yola — seat of the executive</figcaption></figure>
     <figure class="pic"><img src="../images/gov-assembly.jpg" alt="Assembly chamber" loading="lazy" onerror="this.remove()"><figcaption><i class="fa-solid fa-gavel"></i>House of Assembly chamber</figcaption></figure>
     <figure class="pic"><img src="../images/gov-flyover.jpg" alt="Urban flyover" loading="lazy" onerror="this.remove()"><figcaption><i class="fa-solid fa-road"></i>Urban renewal roads and flyovers</figcaption></figure>
   </div>
@@ -266,7 +271,7 @@ footer b{color:var(--gold)}
     <div class="landmarks">
       <figure class="pic reveal"><img src="../images/gov-sukur.jpg" alt="Sukur" loading="lazy" onerror="this.remove()"><figcaption><i class="fa-solid fa-monument"></i>Sukur Cultural Landscape, Madagali — UNESCO World Heritage Site</figcaption></figure>
       <figure class="pic reveal"><img src="../images/emirate-benue.jpg" alt="River Benue" loading="lazy" onerror="this.remove()"><figcaption><i class="fa-solid fa-water"></i>River Benue at Yola</figcaption></figure>
-      <figure class="pic reveal"><img src="../images/emirate-palace.jpg" alt="Lamido palace" loading="lazy" onerror="this.remove()"><figcaption><i class="fa-solid fa-crown"></i>Palace of the Lamido of Adamawa</figcaption></figure>
+      <figure class="pic reveal"><img src="../images/palace-gemini.png" alt="Lamido palace" loading="lazy" onerror="this.remove()"><figcaption><i class="fa-solid fa-crown"></i>Palace of the Lamido of Adamawa</figcaption></figure>
       <figure class="pic reveal"><img src="../images/emirate-durbar.jpg" alt="Durbar" loading="lazy" onerror="this.remove()"><figcaption><i class="fa-solid fa-horse"></i>Sallah Durbar festival</figcaption></figure>
     </div>
   </div>
@@ -312,17 +317,17 @@ const ini=n=>n.replace(/^(Rt\. Hon\.|Hon\.|Prof\.|Dr\.|Gen\.|Rear Admiral|Col\.|
 const ph=(p,cls)=>`<div class="ph ${cls||''}">${ini(p.name)}${p.img?`<img src="${p.img}" alt="${p.name}" loading="lazy" onerror="this.remove()">`:''}</div>`;
 
 const leaders=[
- {name:"Rt. Hon. Ahmadu Umaru Fintiri",role:"Executive Governor of Adamawa State",icon:"fa-user-tie",badge:"Governor",
+ {name:"Rt. Hon. Ahmadu Umaru Fintiri",role:"Executive Governor of Adamawa State",icon:"fa-user-tie",badge:"Governor",img:"gov-fintiri.jpg",
   bio:"Born in 1967 in Madagali, Ahmadu Umaru Fintiri studied at the University of Maiduguri and later earned postgraduate degrees. He represented Madagali in the Adamawa State House of Assembly from 2007, rising to Speaker, and served briefly as Acting Governor in 2014 following the impeachment of Governor Murtala Nyako. Elected Governor in 2019 on the platform of the Peoples Democratic Party, he was re-elected in 2023. His administration is noted for urban road renewal in Yola, flyovers, education reforms and investment in security and healthcare.",
   chips:[["fa-calendar","In office since 29 May 2019"],["fa-flag","PDP"],["fa-location-dot","Madagali LGA"],["fa-graduation-cap","University of Maiduguri"]],
   quote:"Our mission is to build an Adamawa where every citizen feels the dividends of democracy."},
- {name:"Prof. Kaletapwa George Farauta",role:"Deputy Governor of Adamawa State",icon:"fa-user-graduate",badge:"Deputy Governor",
+ {name:"Prof. Kaletapwa George Farauta",role:"Deputy Governor of Adamawa State",icon:"fa-user-graduate",badge:"Deputy Governor",img:"gov-farauta.jpg",
   bio:"A professor of Botany and former Deputy Vice-Chancellor of Modibbo Adama University, Yola, Professor Kaletapwa Farauta became the first female Deputy Governor of Adamawa State in May 2023. She previously served as Commissioner for Education in the state and is recognised for advocacy on girl-child education, women's inclusion and academic excellence.",
   chips:[["fa-calendar","In office since 29 May 2023"],["fa-venus","First female Deputy Governor"],["fa-flask","Professor of Botany"]],
   quote:"Education is the most powerful tool for lifting our communities."}
 ];
 $('#leaders').innerHTML=leaders.map((l,i)=>`<article class="leader ${i%2?'rev':''} reveal">
- <div class="ph" style="font-size:5rem">${ini(l.name)}<span class="badge"><i class="fa-solid fa-star"></i> ${l.badge}</span></div>
+ <div class="ph" style="font-size:5rem">${l.img?`<img src="../images/${l.img}" alt="${l.name}">`:ini(l.name)}<span class="badge"><i class="fa-solid fa-star"></i> ${l.badge}</span></div>
  <div><span class="kicker"><i class="fa-solid ${l.icon}"></i> ${l.badge}</span><h3>${l.name}</h3><div class="role"><i class="fa-solid fa-landmark"></i> ${l.role}</div><p>${l.bio}</p>
  <div class="chips">${l.chips.map(c=>`<span class="chip"><i class="fa-solid ${c[0]}"></i>${c[1]}</span>`).join('')}</div><p class="quote">“${l.quote}”</p></div></article>`).join('');
 
@@ -331,51 +336,62 @@ $('#agendaGrid').innerHTML=agenda.map(a=>`<div class="ag reveal"><i class="fa-so
 
 const G={p:"Principal Officers",e:"Economy & Finance",s:"Social Services",i:"Infrastructure",g:"Governance & Justice"};
 const cabinet=[
- ["Secretary to the State Government","p","fa-file-signature","Coordinates the activities of all MDAs and serves as secretary to the State Executive Council."],
- ["Chief of Staff, Government House","p","fa-user-shield","Manages the Governor's office, schedule and Government House administration."],
- ["Head of Civil Service","p","fa-users-gear","Leads the state public service, personnel policy and staff welfare."],
- ["Commissioner for Finance & Budget","e","fa-coins","Oversees state revenue, expenditure, the annual budget and fiscal policy."],
- ["Commissioner for Commerce & Industry","e","fa-store","Promotes trade, investment, markets and industrial development."],
- ["Commissioner for Agriculture","e","fa-tractor","Drives crop production, inputs distribution and agro-processing."],
- ["Commissioner for Livestock & Aquaculture","e","fa-cow","Develops grazing reserves, veterinary services and fisheries."],
- ["Commissioner for Education & Human Capital","s","fa-school","Manages basic and post-basic education policy and schools."],
- ["Commissioner for Higher Education","s","fa-building-columns","Supervises state tertiary institutions and scholarships."],
- ["Commissioner for Health & Human Services","s","fa-hospital","Leads healthcare delivery, hospitals and public health programmes."],
- ["Commissioner for Women Affairs","s","fa-person-dress","Champions women's empowerment, child protection and social welfare."],
- ["Commissioner for Youth & Sports","s","fa-futbol","Coordinates youth development and sports facilities."],
- ["Commissioner for Works & Energy","i","fa-helmet-safety","Delivers roads, bridges, public buildings and electrification."],
- ["Commissioner for Land & Survey","i","fa-map","Administers land allocation, titles, surveying and mapping."],
- ["Commissioner for Water Resources","i","fa-water","Responsible for water supply schemes, dams and boreholes."],
- ["Commissioner for Environment","i","fa-leaf","Manages erosion control, sanitation and climate response."],
- ["Attorney-General & Commissioner for Justice","g","fa-scale-balanced","Chief law officer, handles prosecutions and legal advice to government."],
- ["Commissioner for Information & Strategy","g","fa-bullhorn","Communicates government policy and manages public information."],
- ["Commissioner for Local Government & Chieftaincy","g","fa-people-roof","Supervises LGAs and liaises with traditional institutions."],
- ["Commissioner for Reconstruction & Humanitarian Services","g","fa-hands-holding-child","Rebuilds communities affected by insurgency and supports IDPs."]
-].map((c,i)=>({name:c[0].replace(/^Commissioner for /,'').replace(/,.*$/,''),title:c[0],g:c[1],icon:c[2],bio:c[3],img:""}));
+ ["Hon. Barr. Awwal D. Tukur","Secretary to the State Government","p","fa-file-signature","Coordinates the activities of all MDAs and serves as secretary to the State Executive Council.","awwal-tukur.jpg"],
+ ["Dr. Edgar Amos","Chief of Staff, Government House","p","fa-user-shield","Manages the Governor's office, schedule and Government House administration.","edgar-amos.jpg"],
+ ["Isa Shehu Ardo, mni","Head of Civil Service","p","fa-users-gear","Leads the state public service, personnel policy and staff welfare.","isa-ardo.jpg"],
+ ["Hon. Barr. A. K. Jingi","Attorney-General & Commissioner for Justice","g","fa-scale-balanced","Chief law officer, handles prosecutions and legal advice to government.","ak-jingi.jpg"],
+ ["Hon. Felix B. Tangwami","Commissioner for Health & Human Services","s","fa-hospital","Leads healthcare delivery, hospitals and public health programmes.","felix-tangwami.jpg"],
+ ["Hon. Joab Sahma","Commissioner for Land & Survey","i","fa-map","Administers land allocation, titles, surveying and mapping.","joab-sahma.jpg"],
+ ["Hon. Tijanni Maksha","Commissioner for Livestock & Aquaculture Development","e","fa-cow","Develops grazing reserves, veterinary services and fisheries.","tijanni-maksha.jpg"],
+ ["Hon. Augustina Wandhamiya","Commissioner for Finance","e","fa-coins","Oversees state revenue, expenditure, the annual budget and fiscal policy.","augustina-wandhamiya.jpg"],
+ ["Prof. David Finchiwa Jatau","Commissioner for Agriculture","e","fa-tractor","Drives crop production, inputs distribution and agro-processing.","david-jatau.jpg"],
+ ["Hon. Abdullahi Parambe","Commissioner for Housing & Urban Development","i","fa-building","Oversees housing delivery, urban development and planning.","abdullahi-parambe.jpg"],
+ ["Hon. Adamu Atiku","Commissioner for Works & Energy Development","i","fa-helmet-safety","Delivers roads, bridges, public buildings and electrification.","adamu-atiku.jpg"],
+ ["Hon. Emmanuel Anthony Piridimso","Commissioner for Budget & Economic Planning","e","fa-chart-line","Coordinates budget preparation and economic planning.","emmanuel-piridimso.jpg"],
+ ["Hon. Neido Geoffrey Kofulto","Commissioner for Women Affairs & Social Development","s","fa-person-dress","Champions women's empowerment, child protection and social welfare.","neido-kofulto.jpg"],
+ ["Hon. Sadiq Mohammed","Commissioner for Environment & Natural Development","i","fa-leaf","Manages environmental protection and natural-resource development.","sadiq-mohammed.jpg"],
+ ["Hon. Wali Yakubu","Commissioner for Youth & Sports Development","s","fa-futbol","Coordinates youth development and sports facilities.","wali-yakubu.jpg"],
+ ["Hon. Musa Mohammed Kallamu","Commissioner for Transport","i","fa-bus","Oversees the state transport sector and mobility programmes.","musa-kallamu.jpg"],
+ ["Hon. Yayaji Ibrahim Mijinyawa","Commissioner for Local Government Affairs","g","fa-people-roof","Supervises local governments and liaises with traditional institutions.","yayaji-mijinyawa.jpg"],
+ ["Hon. Wunfe G. Anthony","Commissioner for Transportation","i","fa-train","Supports transportation services and infrastructure.","wunfe-anthony.png"],
+ ["Hon. Ishaya John Dabari, PhD","Commissioner for Commerce, Trade & Industry","e","fa-store","Promotes trade, investment, markets and industrial development.","ishaya-dabari.webp"],
+ ["Hon. James Iliya","Commissioner for Information & Strategy","g","fa-bullhorn","Communicates government policy and manages public information.","james-iliya.jpg"],
+ ["Hon. Titus Solomon, FCNA","Commissioner for Rural Infrastructure & Community Development","i","fa-road","Delivers infrastructure and community projects in rural areas.","titus-solomon.jpg"],
+ ["Hon. Audu Ayuba Tanko","Commissioner for Water Resources","i","fa-water","Responsible for water supply schemes, dams and boreholes.","audu-tanko.jpg"],
+ ["Hon. Usman Abdullahi","Commissioner for Special Duties","g","fa-list-check","Leads special assignments of the state government.","usman-abdullahi.jpg"],
+ ["Hon. Aloysius A. Babadoke","Commissioner for Culture & Tourism","s","fa-masks-theater","Promotes culture, heritage and tourism.","aloysius-babadoke.jpg"],
+ ["Hon. Dr. Umar Garba Pell","Commissioner for Education & Human Capital Development","s","fa-school","Manages basic and post-basic education policy and schools.","umar-pell.jpg"],
+ ["Hon. Haruna Ibrahim","Commissioner for Mineral Resources","e","fa-gem","Oversees mineral-resource development and investment.","haruna-ibrahim.jpg"],
+ ["Hon. Barr. Bello Hamman Diram","Commissioner for Reconstruction, Rehabilitation, Reintegration & Human Services","g","fa-hands-holding-child","Rebuilds communities and supports humanitarian services.","bello-diram.jpg"]
+].map(c=>({name:c[0],title:c[1],g:c[2],icon:c[3],bio:c[4],img:`profiles/${c[5]}`}));
 let tab="all";
 $('#tabs').innerHTML=[["all","All"],...Object.entries(G)].map(([k,v])=>`<button class="tab ${k==='all'?'on':''}" data-k="${k}">${v}</button>`).join('');
-function renderCab(){const q=$('#q').value.toLowerCase();const list=cabinet.filter(c=>(tab==='all'||c.g===tab)&&(c.title+c.bio).toLowerCase().includes(q));
- $('#cab').innerHTML=list.map(c=>`<button class="card" data-i="${cabinet.indexOf(c)}"><div class="ph"><i class="fa-solid ${c.icon}" style="font-size:3rem"></i></div><div class="body"><h4>${c.title}</h4><div class="port"><i class="fa-solid fa-user"></i> Office holder</div><span class="tag">${G[c.g]}</span></div></button>`).join('');
+function renderCab(){const q=$('#q').value.toLowerCase();const list=cabinet.filter(c=>(tab==='all'||c.g===tab)&&(c.name+c.title+c.bio).toLowerCase().includes(q));
+ $('#cab').innerHTML=list.map(c=>`<button class="card" data-i="${cabinet.indexOf(c)}"><div class="ph">${c.img?`<img src="../images/${c.img}" alt="${c.name}" loading="lazy" onerror="this.remove()">`:`<i class="fa-solid ${c.icon}" style="font-size:3rem"></i>`}</div><div class="body"><h4>${c.name}</h4><div class="port"><i class="fa-solid fa-landmark"></i> ${c.title}</div><span class="tag">${G[c.g]}</span></div></button>`).join('');
  $('#empty').hidden=list.length>0;}
 $('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.k;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));renderCab()};
 $('#q').oninput=renderCab;
 $('#cab').onclick=e=>{const b=e.target.closest('.card');if(!b)return;const c=cabinet[b.dataset.i];
- openModal({ph:`<i class="fa-solid ${c.icon}" style="font-size:4rem"></i>`,group:G[c.g],name:c.title,role:'<i class="fa-solid fa-landmark"></i> Member, State Executive Council',bio:c.bio,chips:[["fa-building","Government House, Yola"],["fa-user-check","Appointed by the Governor"],["fa-check-double","Confirmed by the House of Assembly"]]})};
+ openModal({ph:c.img?`<img src="../images/${c.img}" alt="${c.name}">`:`<i class="fa-solid ${c.icon}" style="font-size:4rem"></i>`,group:G[c.g],name:c.name,role:`<i class="fa-solid fa-landmark"></i> ${c.title}`,bio:c.bio,chips:[["fa-building","Government House, Yola"],["fa-user-check","Appointed by the Governor"],["fa-check-double","Confirmed by the House of Assembly"]]})};
 renderCab();
 
 const govs=[
- ["Col. Abubakar Saleh Michika","1991","Military","Not to be confused with the later civilian governor; the state's pioneer administrator at its creation from Gongola State."],
- ["Alh. Abubakar Saleh Michika","Jan 1992 – Nov 1993","Civilian (NRC)","First elected civilian governor of Adamawa during the Third Republic, removed when the military returned in 1993."],
- ["Col. Mustapha Ismail","1993 – 1996","Military","Military Administrator during the Abacha regime."],
- ["Col. Joe Kalu-Igboama","1998 – 1999","Military","Last military administrator who handed over to the Fourth Republic."],
- ["Boni Haruna","1999 – 2007","Civilian (PDP)","First governor of the Fourth Republic, served two terms; later Minister of Youth Development."],
- ["Rear Admiral Murtala Nyako","2007 – 2014","Civilian (PDP/APC)","Former Chief of Naval Staff; noted for agriculture and dam projects; impeached in July 2014."],
- ["Rt. Hon. Ahmadu Umaru Fintiri","Jul – Oct 2014","Acting","As Speaker, acted as governor for about three months after Nyako's impeachment."],
- ["Bala James Ngilari","2014 – 2015","Civilian (PDP)","Former Deputy Governor who completed Nyako's tenure."],
- ["Sen. Muhammadu Umaru Jibrilla Bindow","2015 – 2019","Civilian (APC)","Businessman who invested heavily in roads and the Yola township renewal."],
- ["Rt. Hon. Ahmadu Umaru Fintiri","2019 – present","Civilian (PDP)","Incumbent governor, re-elected in 2023."]
-].slice(1);
-$('#tl').innerHTML=govs.map(g=>`<article class="gov reveal">${ph({name:g[0]})}<div><span class="yrs"><i class="fa-solid fa-calendar"></i> ${g[1]}</span><h4>${g[0]}</h4><p>${g[3]}</p><span class="ty">${g[2]}</span></div></article>`).join('');
+ ["Abubakar Salihu","Aug 1991 – Jan 1992","Military Governor","Adamawa State's first military governor following its creation from Gongola State.","abubakar-salihu.jpg"],
+ ["Alh. Abubakar Saleh Michika","Jan 1992 – Nov 1993","Civilian (NRC)","First elected civilian governor of Adamawa during the Third Republic, removed when the military returned in 1993.","abubakar-michika.jpg"],
+ ["Air Vice Marshal Gregory Agboneni","Dec 1993 – Sep 1994","Military Administrator","Military administrator during the transition back to military rule.","gregory-agboneni.jpg"],
+ ["Col. Mustapha Ismail","Sep 1994 – Aug 1996","Military Administrator","Military Administrator during the Abacha regime.","mustapha-ismail.png"],
+ ["Capt. Joe Kalu-Igboama","Aug 1996 – Aug 1998","Military Administrator","Military administrator who served before the Fourth Republic transition.","joe-kalu-igboama.jpg"],
+ ["Lt. Col. Ahmadu G. Hussaini","Aug 1998 – May 1999","Military Administrator","Oversaw the final period of transition to civilian rule in 1999.","ahmadu-hussaini.jpg"],
+ ["Boni Haruna","1999 – 2007","Civilian (PDP)","First governor of the Fourth Republic, served two terms; later Minister of Youth Development.","boni-haruna.jpg"],
+ ["Rear Admiral Murtala Nyako","2007 – 2008","Civilian (PDP)","His 2007 election was annulled; he returned after winning the 2008 by-election.","murtala-nyako.jpg"],
+ ["James Shaibu Barka","Feb – Apr 2008","Acting Governor","Served while the 2007 governorship election was being resolved.","james-barka.jpg"],
+ ["Rear Admiral Murtala Nyako","2008 – 2014","Civilian (PDP)","Former Chief of Naval Staff, noted for agriculture and dam projects; impeached in July 2014.","murtala-nyako.jpg"],
+ ["Rt. Hon. Ahmadu Umaru Fintiri","Jul – Oct 2014","Acting Governor","As Speaker, acted as governor after Nyako's impeachment.","../images/gov-fintiri.jpg"],
+ ["Bala James Ngilari","2014 – 2015","Civilian (PDP)","Former Deputy Governor who completed Nyako's tenure.","bala-ngilari.jpg"],
+ ["Sen. Muhammadu Umaru Jibrilla Bindow","2015 – 2019","Civilian (APC)","Businessman who invested heavily in roads and the Yola township renewal.","bindow-jibrilla.jpg"],
+ ["Rt. Hon. Ahmadu Umaru Fintiri","2019 – present","Civilian","Incumbent governor, re-elected in 2023.","../images/gov-fintiri.jpg"]
+].map(g=>({name:g[0],years:g[1],type:g[2],bio:g[3],img:g[4].startsWith('../')?g[4]:`../images/profiles/${g[4]}`}));
+$('#tl').innerHTML=govs.map(g=>`<article class="gov reveal">${ph(g)}<div><span class="yrs"><i class="fa-solid fa-calendar"></i> ${g.years}</span><h4>${g.name}</h4><p>${g.bio}</p><span class="ty">${g.type}</span></div></article>`).join('');
 
 const ministries=["Agriculture","Commerce & Industry","Education & Human Capital Development","Environment","Finance & Budget Planning","Health & Human Services","Higher Education","Information & Strategy","Justice","Land & Survey","Livestock & Aquaculture","Local Government & Chieftaincy Affairs","Reconstruction & Humanitarian Services","Rural Infrastructure","Water Resources","Women Affairs & Social Development","Works & Energy Development","Youth & Sports Development","Tourism & Culture","Science & Technology"];
 

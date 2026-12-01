@@ -937,11 +937,22 @@ a { color: inherit; text-decoration: none; }
 @media screen and (max-width: 700px) {
     /* Floating chat button on mobile */
   .floating-chat-btn {
+    box-sizing: border-box;
     width: 50px;
+    min-width: 50px;
+    max-width: 50px;
     height: 50px;
     bottom: 2.5rem;
-    right: 1.5rem;
+    right: max(1rem, env(safe-area-inset-right));
     font-size: 1.5rem;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .chat-container {
+    box-sizing: border-box;
+    width: calc(100vw - 2rem);
+    min-width: 0;
+    max-width: 100%;
+    left: 50%;
   }
   .chip {padding: 8px 12px !important; font-size: 9px !important;}
   .follow-label {font-size: 9px;}

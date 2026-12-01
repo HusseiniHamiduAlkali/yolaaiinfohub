@@ -467,13 +467,13 @@ app.post('/api/send-email', async (req, res) => {
 
 app.post('/api/transcribe', async (req, res) => {
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
     if (!apiKey) {
       return res.status(500).json({ error: 'Gemini API key not configured' });
     }
 
     const uploadedFile = req.files && req.files.file ? req.files.file : null;
-    if (!uploadedFile) {
+    if (!uploadedFile?.data?.length) {
       return res.status(400).json({ error: 'No audio file uploaded' });
     }
 
@@ -491,15 +491,18 @@ app.post('/api/transcribe', async (req, res) => {
     let lastError = null;
     for (const model of modelCandidates) {
       const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const controller = new AbortController();
+      const requestTimeout = setTimeout(() => controller.abort(), 9000);
       try {
         const response = await fetch(geminiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             contents: [{
               role: 'user',
               parts: [
-                { text: 'Transcribe the speech in this audio clip. Return only the spoken text with no extra commentary.' },
+                { text: 'Transcribe only clearly spoken English or Hausa in this audio clip. Return only the exact spoken words, preserving the original language, with no translation or extra commentary. If no clear English or Hausa speech is present, return an empty response.' },
                 { inline_data: { mime_type: mimeType, data: audioBase64 } }
               ]
             }]
@@ -511,8 +514,13 @@ app.post('/api/transcribe', async (req, res) => {
         try { data = rawText ? JSON.parse(rawText) : null; } catch (error) { data = { raw: rawText }; }
 
         if (response.ok) {
-          const transcription = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
-          return res.json({ text: transcription || 'Audio received. Please speak more clearly.' });
+          const transcription = data?.candidates?.[0]?.content?.parts
+            ?.map((part) => typeof part?.text === 'string' ? part.text.trim() : '')
+            .filter(Boolean)
+            .join(' ')
+            .trim() || '';
+          if (transcription) return res.json({ text: transcription });
+          return res.status(422).json({ error: 'No clear English or Hausa speech was recognized. Please speak clearly and try again.' });
         }
 
         lastError = data;
@@ -525,15 +533,19 @@ app.post('/api/transcribe', async (req, res) => {
         if (data?.error?.code === 404) continue;
         return res.status(response.status).json({ error: 'Transcription failed', details: data });
       } catch (error) {
-        console.warn(`Transcription request to ${model} failed:`, error && error.message ? error.message : error);
-        lastError = error;
+        const requestError = controller.signal.aborted
+          ? new Error(`Transcription request to ${model} timed out.`)
+          : error;
+        console.warn(`Transcription request to ${model} failed:`, requestError && requestError.message ? requestError.message : requestError);
+        lastError = requestError;
+      } finally {
+        clearTimeout(requestTimeout);
       }
     }
 
-    return res.json({
-      text: 'Audio received. Please speak more clearly.',
-      fallback: true,
-      details: lastError || null
+    console.warn('All transcription models failed:', lastError);
+    return res.status(503).json({
+      error: lastError?.message || lastError?.error?.message || 'Could not transcribe the voice note. Please try recording again.'
     });
   } catch (error) {
     console.error('Transcription error:', error);

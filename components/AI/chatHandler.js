@@ -115,7 +115,7 @@ const state = {
   activeId: null,
   attachments: [],
   starMode: false,
-  liveCall: { active: false, muted: false, timer: null, seconds: 0, stream: null, socket: null, inputContext: null, outputContext: null, source: null, processor: null, inputReady: false, greetingPending: false, userAudioEnabled: false, micEnableTimer: null, playbackStarted: false, outputTime: 0, sentAudioChunks: 0, receivedAudioChunks: 0, processedAudioFrames: 0, lastAudioFrameLength: 0, lastAudioSampleRate: 0, lastPcmSampleCount: 0 },
+  liveCall: { active: false, muted: false, timer: null, seconds: 0, stream: null, socket: null, inputContext: null, outputContext: null, source: null, processor: null, playbackSources: new Set(), inputReady: false, greetingPending: false, userAudioEnabled: false, micEnableTimer: null, playbackStarted: false, outputTime: 0, sentAudioChunks: 0, receivedAudioChunks: 0, processedAudioFrames: 0, lastAudioFrameLength: 0, lastAudioSampleRate: 0, lastPcmSampleCount: 0 },
   currentAbort: null,
 };
 let threadOwner = null;
@@ -750,6 +750,7 @@ async function handleFile(file) {
 
 let recorder = null;
 let recordChunks = [];
+let recordingStream = null;
 async function toggleRecord() {
   const btn = $('#record-btn');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -761,49 +762,92 @@ async function toggleRecord() {
     return;
   }
   if (recorder && recorder.state === 'recording') {
+    recorder.requestData();
     recorder.stop();
     btn?.classList.remove('recording');
     return;
   }
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
     recordChunks = [];
-    recorder = new MediaRecorder(stream);
+    recordingStream = stream;
+    const supportedMimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus']
+      .find((mimeType) => MediaRecorder.isTypeSupported?.(mimeType));
+    recorder = supportedMimeType
+      ? new MediaRecorder(stream, { mimeType: supportedMimeType })
+      : new MediaRecorder(stream);
     recorder.ondataavailable = (e) => recordChunks.push(e.data);
+    recorder.onerror = (event) => {
+      console.error('Voice-note recorder error:', event.error || event);
+      recordingStream?.getTracks().forEach((track) => track.stop());
+      recordingStream = null;
+      recorder = null;
+      recordChunks = [];
+      btn?.classList.remove('recording');
+      showToast('Voice recording failed. Please try again.');
+    };
     recorder.onstop = async () => {
-      stream.getTracks().forEach((t) => t.stop());
-      const blob = new Blob(recordChunks, { type: recorder.mimeType || 'audio/webm' });
+      recordingStream?.getTracks().forEach((track) => track.stop());
+      recordingStream = null;
+      btn?.classList.remove('recording');
+      const mimeType = recorder?.mimeType || recordChunks.find((chunk) => chunk.type)?.type || 'audio/webm';
+      const blob = new Blob(recordChunks, { type: mimeType });
+      recordChunks = [];
+      recorder = null;
+      if (!blob.size) {
+        showToast('No audio was recorded. Hold the microphone button while speaking, then try again.');
+        return;
+      }
       await transcribeAndInsert(blob);
     };
-    recorder.start();
+    recorder.start(250);
     btn?.classList.add('recording');
     showToast('Recording — tap the mic again to stop.');
   } catch (e) {
     console.error(e);
+    recordingStream?.getTracks().forEach((track) => track.stop());
+    recordingStream = null;
+    recorder = null;
+    btn?.classList.remove('recording');
     showToast('Microphone permission denied or unavailable.');
   }
 }
 
 async function transcribeAndInsert(blob) {
+  if (!blob?.size) {
+    showToast('No audio was recorded. Please try again.');
+    return;
+  }
   const form = new FormData();
-  const ext = blob.type.includes('mp4') ? 'm4a' : 'webm';
+  const ext = blob.type.includes('mp4') ? 'm4a' : blob.type.includes('ogg') ? 'ogg' : 'webm';
   form.append('file', blob, `voice.${ext}`);
-  showToast('Transcribing…');
+  showToast('Transcribing voice note…', 0);
   try {
-    const res = await fetch(buildApiUrl('/api/transcribe'), { method: 'POST', body: form });
-    if (!res.ok) throw new Error(await res.text());
+    const res = await fetch(buildApiUrl('/api/transcribe'), {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(60000),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || body.details?.error?.message || `Transcription failed (${res.status})`);
+    }
     const data = await res.json();
-    const text = data.text || '';
-    const input = $('#input');
-    if (input) {
-      input.value = (input.value + ' ' + text).trim();
-      autoGrow(input);
+    const text = String(data.text || '').trim();
+    if (!text || data.fallback) {
+      throw new Error(data.error || 'The voice note could not be transcribed. Please try again.');
     }
     hideToast();
-    if (state.liveCall.active && text) sendMessage();
+    const input = $('#input');
+    if (!input) throw new Error('Chat input is unavailable.');
+    input.value = [input.value.trim(), text].filter(Boolean).join(' ');
+    autoGrow(input);
+    await sendMessage();
   } catch (e) {
     console.error(e);
-    showToast('Transcription failed.');
+    showToast(e.message || 'Transcription failed. Please try again.', 10000);
   }
 }
 
@@ -1017,7 +1061,14 @@ function handleLiveMessage(lc, rawData) {
     lc.socket.send(JSON.stringify({
       setup: {
         model: safeModel,
-        generationConfig: { responseModalities: ['AUDIO'] },
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: 'Aoede' },
+            },
+          },
+        },
         realtimeInputConfig: {
           automaticActivityDetection: {
             disabled: false,
@@ -1025,7 +1076,8 @@ function handleLiveMessage(lc, rawData) {
             silenceDurationMs: 700
           }
         },
-        systemInstruction: { parts: [{ text: 'You are Yola AI Info Hub voice assistant. Be concise, helpful, and speak naturally. For questions about specific Yola places, schools, professionals, services, community information, events, or announcements, search the published project database with search_project_database before answering. Use only its public records, never claim you checked the database unless the tool succeeds, and do not invent local details.' }] }
+        proactivity: { proactiveAudio: true },
+        systemInstruction: { parts: [{ text: 'You are the single Yola AI Info Hub voice assistant speaking to the current caller. Use one consistent voice and a consistent, natural speaking style. The only supported spoken languages are English and Hausa. Respond to speech only when the caller is speaking English or Hausa. Ignore speech in all other languages and ask the caller in English or Hausa to repeat. When the caller mixes languages, respond only if the request is understandable in English or Hausa. Reply in the same supported language the caller used. Respond only to clear speech directed to you; ignore unrelated conversations, television, and other background voices. If the caller’s request is unclear, ask them to repeat instead of replying to background speech. Be concise and helpful. For questions about specific Yola places, schools, professionals, services, community information, events, or announcements, search the published project database with search_project_database before answering. Use only its public records, never claim you checked the database unless the tool succeeds, and do not invent local details.' }] }
       }
     }));
     showToast('Live call started — speak whenever you like.');
@@ -1056,8 +1108,16 @@ function handleLiveMessage(lc, rawData) {
   const content = message.serverContent;
   if (!content) return;
   if (content.interrupted) {
+    stopLiveAudioPlayback(lc);
     lc.outputTime = lc.outputContext ? lc.outputContext.currentTime : 0;
+    lc.greetingPending = false;
+    scheduleLiveMicrophoneEnable(lc, 150);
     return;
+  }
+  if (content.modelTurn) {
+    lc.userAudioEnabled = false;
+    clearTimeout(lc.micEnableTimer);
+    lc.micEnableTimer = null;
   }
   for (const part of content.modelTurn?.parts || []) {
     if (part.inlineData?.data) {
@@ -1076,18 +1136,25 @@ function handleLiveMessage(lc, rawData) {
     if (status) status.textContent = 'Speaking…';
   }
   if (content.turnComplete || content.generationComplete) {
-    if (lc.greetingPending) {
-      lc.greetingPending = false;
-      const remainingAudioMs = lc.outputContext
-        ? Math.max(0, lc.outputTime - lc.outputContext.currentTime) * 1000
-        : 0;
-      scheduleLiveMicrophoneEnable(lc, remainingAudioMs + 200);
-    } else {
-      lc.userAudioEnabled = true;
-      const status = $('#live-status');
-      if (status) status.textContent = 'Listening…';
+    const remainingAudioMs = lc.outputContext
+      ? Math.max(0, lc.outputTime - lc.outputContext.currentTime) * 1000
+      : 0;
+    lc.greetingPending = false;
+    scheduleLiveMicrophoneEnable(lc, remainingAudioMs + 250);
+  }
+}
+
+function stopLiveAudioPlayback(lc) {
+  for (const source of lc.playbackSources) {
+    try {
+      source.stop();
+    } catch (error) {
+      if (error.name !== 'InvalidStateError') {
+        console.warn('Could not stop interrupted live audio:', error);
+      }
     }
   }
+  lc.playbackSources.clear();
 }
 
 function playLiveAudio(lc, pcmBuffer, mimeType) {
@@ -1102,6 +1169,8 @@ function playLiveAudio(lc, pcmBuffer, mimeType) {
   const source = lc.outputContext.createBufferSource();
   source.buffer = audioBuffer;
   source.connect(lc.outputContext.destination);
+  lc.playbackSources.add(source);
+  source.addEventListener('ended', () => lc.playbackSources.delete(source), { once: true });
   const startupBuffer = lc.playbackStarted ? 0 : 0.035;
   const startAt = Math.max(lc.outputContext.currentTime + startupBuffer, lc.outputTime || 0);
   source.start(startAt);
@@ -1130,6 +1199,7 @@ function endLiveCall() {
   if (lc.active) console.info('Gemini Live call ended', { sentAudioChunks: lc.sentAudioChunks, receivedAudioChunks: lc.receivedAudioChunks });
   lc.active = false;
   lc.muted = false;
+  stopLiveAudioPlayback(lc);
   clearInterval(lc.timer);
   clearTimeout(lc.audioCheckTimer);
   clearTimeout(lc.micEnableTimer);
@@ -1161,6 +1231,7 @@ function endLiveCall() {
 
 function streamCleanup(lc) {
   lc.active = false;
+  stopLiveAudioPlayback(lc);
   clearTimeout(lc.micEnableTimer);
   if (lc.stream) lc.stream.getTracks().forEach((track) => track.stop());
   if (lc.inputContext && lc.inputContext.state !== 'closed') lc.inputContext.close();
@@ -1293,7 +1364,7 @@ function showToast(msg, duration = 2600) {
   el.textContent = msg;
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.hidden = true), duration);
+  toastTimer = duration > 0 ? setTimeout(() => (el.hidden = true), duration) : null;
 }
 
 function hideToast() {

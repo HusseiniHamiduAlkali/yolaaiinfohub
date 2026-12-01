@@ -1,5 +1,34 @@
 
 #main-content { background: linear-gradient(180deg, #faf6ea 0%, #f0e8d1 100%);}
+.home-feature-card {
+  position: relative;
+  width: min(100%, 1000px);
+  max-width: 100%;
+  min-width: 85%;
+  aspect-ratio: 2 / 1;
+  box-sizing: border-box;
+  overflow: hidden;
+  margin-top: 7rem;
+  height: 100%;
+  min-height: 50vh;
+  margin-left: auto;
+  margin-right: auto;
+}
+.home-feature-card > .section2-home-img1 {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.home-feature-card > .home-frost {
+  position: absolute;
+  top: auto;
+  left: 1rem;
+  bottom: 1rem;
+  width: min(470px, calc(100% - 10rem));
+  max-width: calc(100% - 2rem);
+}
 .section2-home {
   width: 100%;
   max-width: 1200px;
@@ -29,7 +58,7 @@
   font-weight: bold; 
   letter-spacing: 1px;
 }
-.home-frost > p {display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; flex: none}
+.home-frost > p {display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; flex: none; margin: 5px;}
 .home-frost button {
   background: #fff;
   color: #18302d;

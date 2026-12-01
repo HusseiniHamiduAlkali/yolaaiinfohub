@@ -358,8 +358,9 @@ function renderNavbar(isLoading = false) {
     newNavbarLinks.style.display = 'flex';
 
     // Logic for different screen sizes
-    if (windowWidth > 1024) {
+    if (windowWidth > 1150) {
       // PC View
+      document.querySelector('.mobile-menu')?.remove();
       newNavbarContainer.style.justifyContent = '';
       newHamburger.style.display = 'none';
       newNavbarRight.style.display = 'flex';
@@ -396,46 +397,8 @@ function renderNavbar(isLoading = false) {
         }
       } catch (e) { console.warn('Could not restore profile link to desktop navbar:', e); }
 
-    } else if (windowWidth >= 701 && windowWidth <= 1024) {
-      // Tablet View
-      newNavbarContainer.style.flexDirection = 'column';
-      newNavbarContainer.style.justifyContent = 'flex-start';
-      newNavbarContainer.style.alignItems = 'flex-start';
-      const topRow = document.createElement('div');
-      topRow.style.display = 'flex';
-      topRow.style.justifyContent = 'space-between';
-      topRow.style.width = '100%';
-      topRow.style.marginBottom = '0.5rem';
-      // Move logo and app name to the top row
-      topRow.appendChild(newNavbarLeft);
-      // Include username container if user is logged in
-      const topSection = document.querySelector('.navbar-top-section');
-      if (topSection) {
-        topSection.style.display = 'flex';
-        topSection.style.alignItems = 'center';
-        topSection.style.gap = '0.7rem';
-        topRow.appendChild(topSection);
-      }
-      // Move auth buttons to the top row
-      topRow.appendChild(newNavbarAuth);
-      // The newNavbarLinks element is now the bottom row
-      newNavbarLinks.style.width = '';
-      newNavbarLinks.style.justifyContent = '';
-      // Rebuild the container with the two rows
-      newNavbarContainer.innerHTML = '';
-      newNavbarContainer.appendChild(topRow);
-      newNavbarContainer.appendChild(newNavbarLinks);
-      newHamburger.style.display = 'none';
-      // Ensure username container is visible if user is logged in
-      if (window.currentUser && window.currentUser.username) {
-        const usernameContainer = document.getElementById('navbar-username-container');
-        if (usernameContainer) usernameContainer.style.display = 'flex';
-        const navbarAuth = document.getElementById('navbar-auth');
-        if (navbarAuth) navbarAuth.style.display = 'flex';
-      }
-      
     } else {
-      // Mobile View
+      // Use the compact menu until the full navigation fits comfortably.
       newNavbarContainer.style.justifyContent = '';
       newNavbarContainer.style.flexDirection = ''; // Ensure row layout
       newNavbarContainer.style.alignItems = '';
