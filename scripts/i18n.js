@@ -7167,11 +7167,46 @@
     return String(translated).replace(appNamePattern, appName);
   }
 
-  function catalogueTranslation(source, language) {
+  function escapeInlinePattern(value) {
+    return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  // EcoInfo renders many labels after page load (weather readings, result
+  // cards, alerts, reports and schedules). Its generated, checked-in
+  // catalogue supplements the hand-written UI catalogue above. `{{value}}`
+  // patterns let a translated sentence retain values such as temperatures
+  // while also localising any value that has its own catalogue entry.
+  function ecoCatalogueTranslation(source, language, seen) {
+    const text = normalizeInlineText(source);
+    const catalogue = window.YolaEcoTranslations;
+    if (!text || !catalogue || typeof catalogue !== 'object' || seen.has(text)) return '';
+    seen.add(text);
+    const exact = catalogue[text]?.[language];
+    if (typeof exact === 'string' && exact.trim()) return exact.trim();
+
+    for (const [pattern, variants] of Object.entries(catalogue)) {
+      if (!pattern.includes('{{value}}') || pattern === '{{value}}') continue;
+      const translatedPattern = variants?.[language];
+      if (typeof translatedPattern !== 'string' || !translatedPattern.trim()) continue;
+      const matcher = new RegExp(`^${pattern.split('{{value}}').map(escapeInlinePattern).join('(.+?)')}$`);
+      const match = text.match(matcher);
+      if (!match) continue;
+      let captureIndex = 1;
+      return translatedPattern.replace(/\{\{value\}\}/g, () => {
+        const captured = normalizeInlineText(match[captureIndex++] || '');
+        return catalogueTranslation(captured, language, seen) || captured;
+      });
+    }
+    return '';
+  }
+
+  function catalogueTranslation(source, language, seen = new Set()) {
     const text = normalizeInlineText(source);
     if (text === appName) return appName;
     const brandedText = appNameTranslations.get(text);
     if (brandedText) return brandedText;
+    const ecoTranslation = ecoCatalogueTranslation(text, language, seen);
+    if (ecoTranslation) return ecoTranslation;
     const explicit = inlineTextTranslations[text]?.[language];
     if (explicit) return explicit;
     const key = inlineTranslationKeys.get(text);
@@ -7262,7 +7297,7 @@
   // the newly selected language. Static sections are already updated above.
   document.addEventListener('languageChanged', () => {
     const section = String(window.currentSection || '').toLowerCase();
-    if (!['eduinfo', 'communityinfo'].includes(section) || typeof window.loadSection !== 'function') return;
+    if (!['eduinfo', 'communityinfo', 'serviinfo'].includes(section) || typeof window.loadSection !== 'function') return;
     window.setTimeout(() => window.loadSection(section), 0);
   });
 

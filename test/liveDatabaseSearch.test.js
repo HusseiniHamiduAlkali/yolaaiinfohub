@@ -67,6 +67,7 @@ test('database search is restricted to published records and returns only bounde
   assert.equal(directories.query.filter.published, true);
   assert.ok(Array.isArray(directories.query.filter.$or));
   assert.equal(professionals.query.filter.status, 'published');
+  assert.ok(professionals.query.filter.$or.some(condition => Object.prototype.hasOwnProperty.call(condition, 'profession.en')));
   assert.equal(places.query.filter.status, 'published');
 });
 

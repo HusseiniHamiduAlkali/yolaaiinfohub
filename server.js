@@ -76,6 +76,7 @@ const { PROFILE_FIELDS, detailProfileType } = require('./server/navigationProfil
 const { searchProjectDatabase } = require('./server/liveDatabaseSearch');
 const { categories: professionalCategories, areas: professionalAreas, normalizeArea, slugify } = require('./server/professionalTaxonomy');
 const { isConfigured: isCloudinaryConfigured, uploadImage: uploadCloudinaryImage } = require('./server/cloudinary');
+const { parseLanguages, translateUniqueTexts } = require('./scripts/translationHelpers');
 const LIVE_DATABASE_SEARCH_TOOL = {
   functionDeclarations: [{
     name: 'search_project_database',
@@ -2357,6 +2358,39 @@ function normalizeLocalizedObject(value, fallback = '') {
   return normalized;
 }
 
+// These detail keys are editorial copy. Identifiers, dates, contact values,
+// people names, URLs, image paths, and machine-readable block types stay as
+// scalar values so they remain usable by the rest of the application.
+const LOCALIZABLE_COMMUNITY_DETAIL_KEYS = new Set([
+  'priority', 'issuingDepartment', 'affectedAreas', 'keyPoints', 'actions',
+  'role', 'section', 'kicker', 'takeaways', 'text', 'detail', 'authorDesk',
+  'authorBio', 'authorBeat', 'mission', 'about', 'label', 'hours', 'host',
+  'duration', 'schedule', 'venue', 'fee', 'ageRange', 'title', 'description',
+  'eligibility', 'providerType', 'services', 'facilities', 'serviceType',
+  'provider', 'coverage', 'stationType', 'tagline', 'price', 'status', 'partners',
+  'question', 'answer'
+]);
+
+function isLocalizableCommunityDetailKey(key, parentKey) {
+  // `type` normally describes editorial content (for example "Workshop"),
+  // except in a news body block where it is the structural `p`/`h3`/`quote`/
+  // `stat` value used by the renderer.
+  return LOCALIZABLE_COMMUNITY_DETAIL_KEYS.has(key) || (key === 'type' && parentKey !== 'bodyBlocks');
+}
+
+function normalizeCommunityDetailLocalization(value, key = '', parentKey = '') {
+  if (Array.isArray(value)) return value.map(item => normalizeCommunityDetailLocalization(item, key, parentKey));
+  if (!value || typeof value !== 'object' || value instanceof Date) {
+    return isLocalizableCommunityDetailKey(key, parentKey)
+      ? normalizeLocalizedObject(value || '')
+      : value;
+  }
+  return Object.fromEntries(Object.entries(value).map(([childKey, childValue]) => [
+    childKey,
+    normalizeCommunityDetailLocalization(childValue, childKey, key)
+  ]));
+}
+
 function getCommunityLocalizedValue(value, language = 'en') {
   // Legacy records used plain English strings. Treat them as English instead of
   // dropping them from a localized response while records are being migrated.
@@ -2367,6 +2401,115 @@ function getCommunityLocalizedValue(value, language = 'en') {
 }
 
 const LOCALIZED_LANGUAGE_KEYS = new Set(['en', 'ha', 'ff', 'yo', 'ig', 'pcm', 'ar', 'fr']);
+const AUTO_TRANSLATION_LANGUAGES = parseLanguages(process.env.AUTO_TRANSLATION_LANGUAGES);
+
+function isPlainLocalizedObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    && !(value instanceof Date) && Object.getPrototypeOf(value) === Object.prototype;
+}
+
+function collectLocalizedFields(value, path = '', fields = []) {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => collectLocalizedFields(item, `${path}.${index}`, fields));
+    return fields;
+  }
+  if (!isPlainLocalizedObject(value)) return fields;
+  const keys = Object.keys(value);
+  const isLocalized = typeof value.en === 'string' && value.en.trim()
+    && keys.every(key => LOCALIZED_LANGUAGE_KEYS.has(key));
+  if (isLocalized) {
+    fields.push({ path, source: value.en.trim(), value });
+    return fields;
+  }
+  Object.entries(value).forEach(([key, item]) => {
+    if (key !== '_id') collectLocalizedFields(item, path ? `${path}.${key}` : key, fields);
+  });
+  return fields;
+}
+
+async function populateMissingLocalizedValues(model, item) {
+  if (!item || !item._id || !isAutomaticTranslationConfigured()) return { skipped: true };
+  const raw = item.toObject ? item.toObject() : item;
+  const fields = collectLocalizedFields(raw);
+  if (!fields.length) return { skipped: true };
+  const updates = {};
+  const failures = [];
+  for (const language of AUTO_TRANSLATION_LANGUAGES) {
+    const sources = [...new Set(fields
+      .filter(field => !String(field.value[language] || '').trim())
+      .map(field => field.source))];
+    if (!sources.length) continue;
+    try {
+      const translations = await translateUniqueTexts(sources, language);
+      fields.forEach(field => {
+        if (!String(field.value[language] || '').trim()) {
+          const translated = translations.get(field.source);
+          if (translated) updates[`${field.path}.${language}`] = translated;
+        }
+      });
+    } catch (error) {
+      failures.push(`${language}: ${error.message}`);
+    }
+  }
+  if (Object.keys(updates).length) {
+    // Do not write translations for a revision that an editor has since changed.
+    await model.updateOne(
+      { _id: raw._id, updatedAt: raw.updatedAt },
+      { $set: updates },
+      { timestamps: false }
+    );
+  }
+  return { translatedFields: Object.keys(updates).length, failures };
+}
+
+function isAutomaticTranslationConfigured() {
+  return AUTO_TRANSLATION_LANGUAGES.length > 0 && Boolean(process.env.GEMINI_API_KEY || process.env.AI_API_KEY);
+}
+
+function scheduleLocalizedValues(model, item, label) {
+  if (!isAutomaticTranslationConfigured()) return false;
+  setImmediate(() => {
+    populateMissingLocalizedValues(model, item)
+      .then(result => {
+        if (result.translatedFields) console.info(`Localized ${result.translatedFields} ${label} fields for ${item._id}`);
+        if (result.failures?.length) console.warn(`Some ${label} translations failed for ${item._id}: ${result.failures.join('; ')}`);
+      })
+      .catch(error => console.error(`Automatic ${label} translation failed for ${item?._id}:`, error.message));
+  });
+  return true;
+}
+
+function mergeLocalizedPayloadWithExisting(payload, existing) {
+  if (typeof payload === 'string' && isPlainLocalizedObject(existing)
+    && typeof existing.en === 'string' && existing.en.trim()) {
+    return mergeLocalizedPayloadWithExisting({ en: payload }, existing);
+  }
+  if (Array.isArray(payload)) {
+    const current = Array.isArray(existing) ? existing : [];
+    return payload.map((value, index) => mergeLocalizedPayloadWithExisting(value, current[index]));
+  }
+  if (!isPlainLocalizedObject(payload)) return payload;
+
+  const payloadKeys = Object.keys(payload);
+  const payloadIsLocalized = typeof payload.en === 'string'
+    && payloadKeys.every(key => LOCALIZED_LANGUAGE_KEYS.has(key));
+  if (payloadIsLocalized) {
+    const oldValue = isPlainLocalizedObject(existing) ? existing : {};
+    // New English replaces all translations for that field; retranslation is
+    // queued after save. When English is unchanged, preserve reviewer-edited
+    // locales that the English-only admin form did not submit.
+    if (String(oldValue.en || '').trim() === payload.en.trim()) {
+      return { ...oldValue, ...payload };
+    }
+    return { en: payload.en.trim() };
+  }
+
+  const current = isPlainLocalizedObject(existing) ? existing : {};
+  return Object.fromEntries(Object.entries(payload).map(([key, value]) => [
+    key,
+    mergeLocalizedPayloadWithExisting(value, current[key])
+  ]));
+}
 
 function localizeCommunityDetails(value, language = 'en') {
   if (Array.isArray(value)) return value.map(item => localizeCommunityDetails(item, language));
@@ -2426,10 +2569,10 @@ function serializeCommunityContent(item, language = 'en') {
     },
     gallery,
     category,
-    tags: raw.tags || [],
+    tags: (raw.tags || []).map(tag => getCommunityLocalizedValue(tag, language)).filter(Boolean),
     source: raw.source || '',
     author: raw.author || '',
-    audience: raw.audience || [],
+    audience: (raw.audience || []).map(item => getCommunityLocalizedValue(item, language)).filter(Boolean),
     featured: Boolean(raw.featured),
     headline: Boolean(raw.headline),
     publishedAt: raw.publishedAt ? new Date(raw.publishedAt).toISOString() : null,
@@ -2491,8 +2634,12 @@ function normalizeCommunityPayload(body = {}) {
 
   payload.image = normalizeCommunityImage(payload.image || {});
   payload.gallery = Array.isArray(payload.gallery) ? payload.gallery.map(entry => normalizeCommunityImage(entry)).filter(item => item.url || item.alt || item.credit) : [];
-  payload.tags = Array.isArray(payload.tags) ? payload.tags.map(tag => String(tag).trim()).filter(Boolean) : [];
-  payload.audience = Array.isArray(payload.audience) ? payload.audience.map(item => String(item).trim()).filter(Boolean) : [];
+  payload.tags = Array.isArray(payload.tags)
+    ? payload.tags.map(tag => normalizeLocalizedObject(tag || '')).filter(tag => getCommunityLocalizedValue(tag, 'en'))
+    : [];
+  payload.audience = Array.isArray(payload.audience)
+    ? payload.audience.map(item => normalizeLocalizedObject(item || '')).filter(item => getCommunityLocalizedValue(item, 'en'))
+    : [];
   payload.links = Array.isArray(payload.links) ? payload.links.map(link => ({
     label: normalizeLocalizedObject(link?.label || ''),
     url: String(link?.url || '').trim()
@@ -2513,7 +2660,9 @@ function normalizeCommunityPayload(body = {}) {
     website: String(payload.contact?.website || payload.website || '').trim()
   };
 
-  payload.details = normalizeCommunityDetails(category, payload.details);
+  payload.details = normalizeCommunityDetailLocalization(
+    normalizeCommunityDetails(category, payload.details)
+  );
   payload.source = String(payload.source || '').trim();
   payload.author = String(payload.author || '').trim();
   payload.category = category;
@@ -3248,7 +3397,8 @@ app.post('/api/admin/content/community', requireContentAdmin, async (req, res) =
       published: requestBody.status ? requestBody.published : true
     });
     const item = await CommunityContent.create({ ...payload, createdBy: req.session.userId, updatedBy: req.session.userId });
-    res.status(201).json({ item: serializeCommunityContent(item, 'en') });
+    const translationsQueued = scheduleLocalizedValues(CommunityContent, item, 'community content');
+    res.status(201).json({ item: serializeCommunityContent(item, 'en'), translationsQueued });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'A community record with this slug already exists' });
     res.status(400).json({ error: error.message || 'Unable to create community record' });
@@ -3257,10 +3407,12 @@ app.post('/api/admin/content/community', requireContentAdmin, async (req, res) =
 
 app.put('/api/admin/content/community/:id', requireContentAdmin, async (req, res) => {
   try {
-    const payload = normalizeCommunityPayload(req.body);
+    const existing = await CommunityContent.findById(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Community record not found' });
+    const payload = mergeLocalizedPayloadWithExisting(normalizeCommunityPayload(req.body), existing.toObject());
     const item = await CommunityContent.findByIdAndUpdate(req.params.id, { ...payload, updatedBy: req.session.userId }, { new: true, runValidators: true });
-    if (!item) return res.status(404).json({ error: 'Community record not found' });
-    res.json({ item: serializeCommunityContent(item, 'en') });
+    const translationsQueued = scheduleLocalizedValues(CommunityContent, item, 'community content');
+    res.json({ item: serializeCommunityContent(item, 'en'), translationsQueued });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'A community record with this slug already exists' });
     res.status(400).json({ error: error.message || 'Unable to update community record' });
@@ -3293,6 +3445,19 @@ app.delete('/api/admin/content/community/:id', requireContentAdmin, async (req, 
   } catch (error) {
     console.error('Community delete error:', error);
     res.status(500).json({ error: 'Unable to delete community record' });
+  }
+});
+
+app.post('/api/admin/content/community/:id/translate', requireContentAdmin, async (req, res) => {
+  try {
+    const item = await CommunityContent.findById(req.params.id);
+    if (!item) return res.status(404).json({ error: 'Community record not found' });
+    if (!scheduleLocalizedValues(CommunityContent, item, 'community content')) {
+      return res.status(503).json({ error: 'Automatic translation is not configured. Add GEMINI_API_KEY or AI_API_KEY to the server environment.' });
+    }
+    res.status(202).json({ success: true, translationsQueued: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message || 'Unable to queue community translations' });
   }
 });
 
@@ -3437,7 +3602,8 @@ app.post('/api/admin/content/schools', requireContentAdmin, async (req, res) => 
   try {
     const payload = normalizeContentPayload(req.body);
     const item = await ContentItem.create({ ...payload, createdBy: req.session.userId, updatedBy: req.session.userId });
-    res.status(201).json({ item });
+    const translationsQueued = scheduleLocalizedValues(ContentItem, item, 'school content');
+    res.status(201).json({ item, translationsQueued });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'A school with this slug already exists' });
     res.status(400).json({ error: error.message || 'Unable to create school' });
@@ -3446,14 +3612,16 @@ app.post('/api/admin/content/schools', requireContentAdmin, async (req, res) => 
 
 app.put('/api/admin/content/schools/:id', requireContentAdmin, async (req, res) => {
   try {
-    const payload = normalizeContentPayload(req.body);
+    const existing = await ContentItem.findOne({ _id: req.params.id, category: 'school' });
+    if (!existing) return res.status(404).json({ error: 'School not found' });
+    const payload = mergeLocalizedPayloadWithExisting(normalizeContentPayload(req.body), existing.toObject());
     const item = await ContentItem.findOneAndUpdate(
       { _id: req.params.id, category: 'school' },
       { ...payload, updatedBy: req.session.userId },
       { new: true, runValidators: true }
     );
-    if (!item) return res.status(404).json({ error: 'School not found' });
-    res.json({ item });
+    const translationsQueued = scheduleLocalizedValues(ContentItem, item, 'school content');
+    res.json({ item, translationsQueued });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'A school with this slug already exists' });
     res.status(400).json({ error: error.message || 'Unable to update school' });
@@ -3471,55 +3639,94 @@ app.delete('/api/admin/content/schools/:id', requireContentAdmin, async (req, re
   }
 });
 
-function serializeProfessional(professional) {
+app.post('/api/admin/content/schools/:id/translate', requireContentAdmin, async (req, res) => {
+  try {
+    const item = await ContentItem.findOne({ _id: req.params.id, category: 'school' });
+    if (!item) return res.status(404).json({ error: 'School not found' });
+    if (!scheduleLocalizedValues(ContentItem, item, 'school content')) {
+      return res.status(503).json({ error: 'Automatic translation is not configured. Add GEMINI_API_KEY or AI_API_KEY to the server environment.' });
+    }
+    res.status(202).json({ success: true, translationsQueued: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message || 'Unable to queue school translations' });
+  }
+});
+
+function serializeProfessional(professional, language = 'en', { admin = false } = {}) {
   const raw = professional.toObject ? professional.toObject() : professional;
-  return {
+  const pricing = raw.pricing || {};
+  const item = {
     id: raw._id,
     slug: raw.slug,
     displayName: raw.displayName,
-    profession: raw.profession,
-    bio: raw.bio || '',
+    profession: getCommunityLocalizedValue(raw.profession, language),
+    bio: getCommunityLocalizedValue(raw.bio, language),
     category: raw.category,
-    serviceTags: raw.serviceTags || [],
+    serviceTags: (raw.serviceTags || []).map(tag => getCommunityLocalizedValue(tag, language)).filter(Boolean),
     postcode: raw.postcode || '',
-    services: raw.services || [],
+    services: (raw.services || []).map(service => ({
+      ...service,
+      name: getCommunityLocalizedValue(service?.name, language),
+      price: getCommunityLocalizedValue(service?.price, language)
+    })).filter(service => service.name),
     areas: raw.areas || [],
     languages: raw.languages || [],
     yearsExperience: raw.yearsExperience || 0,
-    pricing: raw.pricing || {},
+    pricing: { ...pricing, label: getCommunityLocalizedValue(pricing.label, language) },
     availability: raw.availability,
-    hours: raw.hours || '',
+    hours: getCommunityLocalizedValue(raw.hours, language),
+    // Availability parsing needs the editor's original English schedule even
+    // when `hours` is translated for display in the directory.
+    availabilitySchedule: getCommunityLocalizedValue(raw.hours, 'en'),
     image: raw.image || '',
     contact: raw.contact || {},
     verificationStatus: raw.verificationStatus,
     ratingAverage: raw.ratingAverage || 0,
     reviewCount: raw.reviewCount || 0,
-    reviews: raw.reviews || [],
+    reviews: (raw.reviews || []).map(review => ({
+      ...review,
+      comment: getCommunityLocalizedValue(review?.comment, language)
+    })),
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt
+  };
+  if (!admin) return item;
+  return {
+    ...item,
+    _id: raw._id,
+    status: raw.status,
+    verifiedAt: raw.verifiedAt,
+    verifiedBy: raw.verifiedBy,
+    legacySource: raw.legacySource || ''
   };
 }
 
 function normalizeProfessionalPayload(body = {}, { admin = false } = {}) {
   const displayName = String(body.displayName || body.fullName || '').trim();
-  const profession = String(body.profession || '').trim();
+  const profession = normalizeLocalizedObject(body.profession || '');
   const category = String(body.category || '').trim();
   const areas = (Array.isArray(body.areas) ? body.areas : [body.area]).filter(Boolean).map(normalizeArea);
-  const serviceTags = (Array.isArray(body.serviceTags) ? body.serviceTags : String(body.skills || '').split(',')).map(value => String(value).trim()).filter(Boolean);
+  const serviceTags = (Array.isArray(body.serviceTags) ? body.serviceTags : String(body.skills || '').split(','))
+    .map(value => normalizeLocalizedObject(value || ''))
+    .filter(value => getCommunityLocalizedValue(value, 'en'));
   const services = (Array.isArray(body.services) ? body.services : []).map(service => {
-    if (typeof service === 'string') return { name: service.trim(), price: '' };
-    return { name: String(service?.name || '').trim(), price: String(service?.price || '').trim() };
-  }).filter(service => service.name);
+    if (typeof service === 'string') return { name: normalizeLocalizedObject(service), price: {} };
+    return {
+      name: normalizeLocalizedObject(service?.name || ''),
+      price: normalizeLocalizedObject(service?.price || '')
+    };
+  }).filter(service => getCommunityLocalizedValue(service.name, 'en'));
   const languages = (Array.isArray(body.languages) ? body.languages : String(body.language || '').split(',')).map(value => String(value).trim()).filter(Boolean);
-  if (!displayName || !profession || !category || !areas.length) throw new Error('Name, profession, category, and at least one area are required');
+  if (!displayName || !getCommunityLocalizedValue(profession, 'en') || !category || !areas.length) throw new Error('Name, profession, category, and at least one area are required');
   if (!professionalCategories.includes(category)) throw new Error('Invalid professional category');
   if (areas.some(area => !professionalAreas.includes(area))) throw new Error('Invalid professional area');
 
   const rawSlug = String(body.slug || slugify(displayName)).trim().toLowerCase();
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawSlug)) throw new Error('Slug must contain lowercase letters, numbers, and hyphens only');
   const yearsExperience = Number(body.yearsExperience ?? body.experience ?? 0);
-  const pricingFrom = body.pricing?.from === '' || body.pricing?.from == null ? undefined : Number(body.pricing.from);
-  const pricingTo = body.pricing?.to === '' || body.pricing?.to == null ? undefined : Number(body.pricing.to);
+  const submittedPricing = body.pricing && typeof body.pricing === 'object' ? body.pricing : {};
+  const pricingFrom = submittedPricing.from === '' || submittedPricing.from == null ? undefined : Number(submittedPricing.from);
+  const pricingTo = submittedPricing.to === '' || submittedPricing.to == null ? undefined : Number(submittedPricing.to);
   if (!Number.isFinite(yearsExperience) || yearsExperience < 0 || yearsExperience > 100) throw new Error('Years of experience must be between 0 and 100');
   if (pricingFrom !== undefined && (!Number.isFinite(pricingFrom) || pricingFrom < 0)) throw new Error('Pricing minimum must be a valid non-negative number');
   if (pricingTo !== undefined && (!Number.isFinite(pricingTo) || pricingTo < 0)) throw new Error('Pricing maximum must be a valid non-negative number');
@@ -3528,7 +3735,7 @@ function normalizeProfessionalPayload(body = {}, { admin = false } = {}) {
     slug: rawSlug,
     displayName,
     profession,
-    bio: String(body.bio || '').trim(),
+    bio: normalizeLocalizedObject(body.bio || ''),
     category,
     serviceTags,
     postcode: normalizeNipostPostcode(body.postcode),
@@ -3537,13 +3744,13 @@ function normalizeProfessionalPayload(body = {}, { admin = false } = {}) {
     languages,
     yearsExperience,
     pricing: {
-      label: String(body.pricing?.label || body.price || '').trim(),
+      label: normalizeLocalizedObject(submittedPricing.label ?? body.price ?? ''),
       from: pricingFrom,
       to: pricingTo,
-      currency: String(body.pricing?.currency || 'NGN').trim().toUpperCase()
+      currency: String(submittedPricing.currency || 'NGN').trim().toUpperCase()
     },
     availability: ['available', 'busy', 'closed'].includes(body.availability) ? body.availability : 'available',
-    hours: String(body.hours || '').trim(),
+    hours: normalizeLocalizedObject(body.hours || ''),
     image: String(body.image || '').trim(),
     contact: {
       phone: String(body.contact?.phone || body.phone || '').trim(),
@@ -3563,8 +3770,8 @@ function normalizeProfessionalPayload(body = {}, { admin = false } = {}) {
       reviewer: String(review?.reviewer || '').trim(),
       rating: Number(review?.rating || 0),
       date: String(review?.date || '').trim(),
-      comment: String(review?.comment || '').trim()
-    })).filter(review => review.reviewer && review.comment && review.rating >= 1 && review.rating <= 5) : [];
+      comment: normalizeLocalizedObject(review?.comment || '')
+    })).filter(review => review.reviewer && getCommunityLocalizedValue(review.comment, 'en') && review.rating >= 1 && review.rating <= 5) : [];
     payload.legacySource = String(body.legacySource || '').trim();
   } else {
     payload.status = 'pending';
@@ -3582,8 +3789,9 @@ function buildProfessionalFilter(query, includeUnpublished = false) {
   if (search) {
     const searchRegex = new RegExp(escapeRegExp(search), 'i');
     filter.$or = [
-      { displayName: searchRegex }, { profession: searchRegex },
-      { bio: searchRegex }, { serviceTags: searchRegex }, { areas: searchRegex }
+      { displayName: searchRegex }, { 'profession.en': searchRegex }, { profession: searchRegex },
+      { 'bio.en': searchRegex }, { bio: searchRegex },
+      { 'serviceTags.en': searchRegex }, { serviceTags: searchRegex }, { areas: searchRegex }
     ];
   }
   if (category && category !== 'All') filter.category = category;
@@ -3607,6 +3815,7 @@ function professionalSort(sort) {
 
 app.get('/api/content/professionals', async (req, res) => {
   try {
+    const language = String(req.query.language || 'en').toLowerCase();
     const page = Math.max(Number.parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 100, 1), 200);
     const filter = buildProfessionalFilter(req.query);
@@ -3614,7 +3823,7 @@ app.get('/api/content/professionals', async (req, res) => {
       Professional.find(filter).sort(professionalSort(req.query.sort)).skip((page - 1) * limit).limit(limit),
       Professional.countDocuments(filter)
     ]);
-    res.json({ items: items.map(serializeProfessional), page, limit, total, categories: professionalCategories, areas: professionalAreas });
+    res.json({ items: items.map(item => serializeProfessional(item, language)), page, limit, total, categories: professionalCategories, areas: professionalAreas });
   } catch (error) {
     console.error('Professional list error:', error);
     res.status(500).json({ error: 'Unable to load professionals' });
@@ -4269,9 +4478,10 @@ app.delete('/api/admin/content/navigation-places/:id', requireContentAdmin, asyn
 
 app.get('/api/content/professionals/:slug', async (req, res) => {
   try {
+    const language = String(req.query.language || 'en').toLowerCase();
     const professional = await Professional.findOne({ slug: req.params.slug, status: 'published' });
     if (!professional) return res.status(404).json({ error: 'Professional not found' });
-    res.json({ item: serializeProfessional(professional) });
+    res.json({ item: serializeProfessional(professional, language) });
   } catch (error) {
     console.error('Professional detail error:', error);
     res.status(500).json({ error: 'Unable to load professional' });
@@ -4298,7 +4508,7 @@ app.get('/api/admin/content/professionals', requireContentAdmin, async (req, res
       Professional.find(filter).sort({ updatedAt: -1 }).skip((page - 1) * limit).limit(limit),
       Professional.countDocuments(filter)
     ]);
-    res.json({ items, page, limit, total, categories: professionalCategories, areas: professionalAreas });
+    res.json({ items: items.map(item => serializeProfessional(item, 'en', { admin: true })), page, limit, total, categories: professionalCategories, areas: professionalAreas });
   } catch (error) {
     console.error('Admin professional list error:', error);
     res.status(500).json({ error: 'Unable to load professional records' });
@@ -4312,7 +4522,8 @@ app.post('/api/admin/content/professionals', requireContentAdmin, async (req, re
     payload.createdBy = req.session.userId;
     payload.updatedBy = req.session.userId;
     const professional = await Professional.create(payload);
-    res.status(201).json({ item: professional });
+    const translationsQueued = scheduleLocalizedValues(Professional, professional, 'professional listing');
+    res.status(201).json({ item: serializeProfessional(professional, 'en', { admin: true }), translationsQueued });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'A professional with this slug already exists' });
     res.status(400).json({ error: error.message || 'Unable to create professional' });
@@ -4321,12 +4532,14 @@ app.post('/api/admin/content/professionals', requireContentAdmin, async (req, re
 
 app.put('/api/admin/content/professionals/:id', requireContentAdmin, async (req, res) => {
   try {
-    const payload = normalizeProfessionalPayload(req.body, { admin: true });
+    const existing = await Professional.findById(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Professional not found' });
+    const payload = mergeLocalizedPayloadWithExisting(normalizeProfessionalPayload(req.body, { admin: true }), existing.toObject());
     assertCanPublish(payload.status, payload.verificationStatus);
     payload.updatedBy = req.session.userId;
     const professional = await Professional.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
-    if (!professional) return res.status(404).json({ error: 'Professional not found' });
-    res.json({ item: professional });
+    const translationsQueued = scheduleLocalizedValues(Professional, professional, 'professional listing');
+    res.json({ item: serializeProfessional(professional, 'en', { admin: true }), translationsQueued });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'A professional with this slug already exists' });
     res.status(400).json({ error: error.message || 'Unable to update professional' });
@@ -4354,7 +4567,10 @@ app.patch('/api/admin/content/professionals/:id/moderation', requireContentAdmin
     updates.updatedBy = req.session.userId;
     const professional = await Professional.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
     if (!professional) return res.status(404).json({ error: 'Professional not found' });
-    res.json({ item: professional });
+    const translationsQueued = professional.status === 'published'
+      ? scheduleLocalizedValues(Professional, professional, 'professional listing')
+      : false;
+    res.json({ item: serializeProfessional(professional, 'en', { admin: true }), translationsQueued });
   } catch (error) {
     res.status(400).json({ error: error.message || 'Unable to update professional status' });
   }
@@ -4368,6 +4584,19 @@ app.delete('/api/admin/content/professionals/:id', requireContentAdmin, async (r
   } catch (error) {
     console.error('Professional delete error:', error);
     res.status(500).json({ error: 'Unable to delete professional' });
+  }
+});
+
+app.post('/api/admin/content/professionals/:id/translate', requireContentAdmin, async (req, res) => {
+  try {
+    const professional = await Professional.findById(req.params.id);
+    if (!professional) return res.status(404).json({ error: 'Professional not found' });
+    if (!scheduleLocalizedValues(Professional, professional, 'professional listing')) {
+      return res.status(503).json({ error: 'Automatic translation is not configured. Add GEMINI_API_KEY or AI_API_KEY to the server environment.' });
+    }
+    res.status(202).json({ success: true, translationsQueued: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message || 'Unable to queue professional translations' });
   }
 });
 

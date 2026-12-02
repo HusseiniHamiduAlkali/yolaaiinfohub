@@ -18,7 +18,7 @@ function collectFiles(directory, results = []) {
   return results;
 }
 
-function loadI18n({ pathname = '/index.html', language = 'en', mainContent = null, navbar = null, body = null, fetch } = {}) {
+function loadI18n({ pathname = '/index.html', language = 'en', mainContent = null, navbar = null, body = null, fetch, ecoTranslations } = {}) {
   const stored = new Map([['appLanguage', language]]);
   const listeners = new Map();
   const document = {
@@ -51,6 +51,7 @@ function loadI18n({ pathname = '/index.html', language = 'en', mainContent = nul
     setTimeout(callback) { callback(); },
     clearTimeout() {}
   };
+  sandbox.YolaEcoTranslations = ecoTranslations;
   sandbox.window = sandbox;
   vm.runInNewContext(i18nSource, sandbox);
   return { sandbox, listeners };
@@ -150,6 +151,30 @@ test('inline translations only touch local static UI and standalone-page text', 
   assert.equal(fetchCalls, 0);
 });
 
+test('EcoInfo catalogue translates JavaScript-rendered copy and value patterns', () => {
+  const textNode = text => ({ textContent: text, parentElement: { closest: () => null } });
+  const staticLabel = textNode('EcoInfo dashboard');
+  const dynamicLabel = textNode('Good air');
+  const body = {
+    textNodes: [staticLabel, dynamicLabel],
+    matches: () => false,
+    querySelectorAll: () => []
+  };
+  const page = loadI18n({
+    pathname: '/components/ecoinfo/index.html',
+    language: 'ha',
+    body,
+    ecoTranslations: {
+      'EcoInfo dashboard': { ha: 'Allon bayanan EcoInfo' },
+      Good: { ha: 'Mai kyau' },
+      '{{value}} air': { ha: '{{value}} iska' }
+    }
+  });
+  page.listeners.get('DOMContentLoaded')();
+  assert.equal(staticLabel.textContent, 'Allon bayanan EcoInfo');
+  assert.equal(dynamicLabel.textContent, 'Mai kyau iska');
+});
+
 test('hero, section titles, placeholders, see-all controls, and chat UI use local translations', () => {
   const textNode = text => ({ textContent: text, parentElement: { closest: () => null } });
   const input = {
@@ -234,5 +259,13 @@ test('standalone static pages load i18n while database profile pages do not', ()
   });
   const profile = fs.readFileSync(path.join(root, 'pages/profile.html'), 'utf8');
   assert.doesNotMatch(profile, /<script src="\/scripts\/i18n\.js"><\/script>/);
+  ['index', 'atmosphere', 'classify', 'community', 'learn', 'recycling', 'report', 'schedule'].forEach(page => {
+    const source = fs.readFileSync(path.join(root, 'components', 'ecoinfo', `${page}.html`), 'utf8');
+    assert.match(source, /<script src="\/scripts\/ecoinfoTranslations\.js"><\/script>/, `${page} loads the EcoInfo catalogue`);
+    assert.match(source, /<script src="\/scripts\/i18n\.js"><\/script>/, `${page} loads local i18n`);
+  });
+  const ecoAdmin = fs.readFileSync(path.join(root, 'components', 'admin', 'admin-eco.html'), 'utf8');
+  assert.match(ecoAdmin, /<script src="\/scripts\/ecoinfoTranslations\.js"><\/script>/, 'EcoInfo admin loads the EcoInfo catalogue');
+  assert.match(ecoAdmin, /<script src="\/scripts\/i18n\.js"><\/script>/, 'EcoInfo admin loads local i18n');
   assert.doesNotMatch(i18nSource, /\/api\/translate/);
 });

@@ -297,6 +297,7 @@
                 var slug = querySlug || (pathParts[0] === 'servi' && pathParts[1]);
                 if (!slug) return;
                 var base = typeof window.getApiBase === 'function' ? window.getApiBase() : (window.API_BASE || 'http://localhost:4000');
+                var language = typeof window.getAppLanguage === 'function' ? (window.getAppLanguage() || 'en') : (localStorage.getItem('appLanguage') || 'en');
                 var main = document.querySelector('.page-content');
                 main.addEventListener('click', function (event) {
                     var backLink = event.target.closest('.crumbs a');
@@ -324,7 +325,7 @@
                 }
                 function render(item, similar) {
                     var rating = Number(item.ratingAverage || 0).toFixed(1);
-                    var isAvailable = window.serviAvailability.isAvailable(item);
+                    var isAvailable = window.serviAvailability.isAvailable(Object.assign({}, item, { hours: item.availabilitySchedule || item.hours }));
                     var phone = item.contact && item.contact.phone ? item.contact.phone : '';
                     var whatsapp = item.contact && (item.contact.whatsapp || item.contact.phone) ? (item.contact.whatsapp || item.contact.phone).replace(/[^\d+]/g, '') : '';
                     var reviews = reviewRows(item);
@@ -341,8 +342,8 @@
                         '</div><aside class="contact-panel" aria-label="Contact this professional"><h2>Contact ' + escapeHtml(item.displayName) + '</h2><p>Reach this professional directly using the contact details below.</p><div class="contact-actions">' + (phone ? '<a class="btn btn-primary" href="tel:' + escapeHtml(phone) + '"><i class="fas fa-phone" aria-hidden="true"></i> Call now</a>' : '') + (whatsapp ? '<a class="btn btn-secondary" href="https://wa.me/' + escapeHtml(whatsapp.replace(/^\+/, '')) + '"><i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp</a>' : '') + (item.contact && item.contact.email ? '<a class="btn btn-secondary" href="mailto:' + escapeHtml(item.contact.email) + '"><i class="fas fa-envelope" aria-hidden="true"></i> Send a message</a>' : '') + '<a class="btn btn-secondary" href="/pages/report.html"><i class="fas fa-flag" aria-hidden="true"></i> Report this listing</a></div></aside></div>' +
                         (similar ? '<section class="section" aria-labelledby="sim-heading"><div class="section-header"><span class="section-eyebrow">Also in Yola</span><h2 id="sim-heading" class="section-title">Similar professionals</h2></div><div class="spotlight-strip">' + similarCards(similar, item) + '</div></section>' : '');
                 }
-                request('/api/content/professionals/' + encodeURIComponent(slug)).then(function (data) {
-                    return request('/api/content/professionals?category=' + encodeURIComponent(data.item.category) + '&limit=4').then(function (similar) { render(data.item, similar.items || []); });
+                request('/api/content/professionals/' + encodeURIComponent(slug) + '?language=' + encodeURIComponent(language)).then(function (data) {
+                    return request('/api/content/professionals?category=' + encodeURIComponent(data.item.category) + '&limit=4&language=' + encodeURIComponent(language)).then(function (similar) { render(data.item, similar.items || []); });
                 }).catch(function (error) { main.innerHTML = '<div class="profile-card"><h1>Profile unavailable</h1><p>' + escapeHtml(error.message) + '</p><a class="btn btn-secondary" href="/">Back to directory</a></div>'; });
             }());
         </script>

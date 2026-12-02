@@ -59,10 +59,10 @@
   });
   function populateOptions() { $('category').innerHTML = state.categories.map(function (value) { return '<option>' + escapeHtml(value) + '</option>'; }).join(''); $('areas').innerHTML = state.areas.map(function (value) { return '<option>' + escapeHtml(value) + '</option>'; }).join(''); }
   function renderRecords() { var filter = $('status-filter').value; var records = state.records.filter(function (record) { return !filter || record.status === filter; }); $('records').innerHTML = records.length ? records.map(function (record) { return '<button class="record ' + (state.selected && state.selected._id === record._id ? 'active' : '') + '" data-id="' + escapeHtml(record._id) + '" type="button"><strong>' + escapeHtml(record.displayName) + '</strong><span>' + escapeHtml(record.status) + ' · ' + escapeHtml(record.verificationStatus || 'unverified') + ' · ' + escapeHtml(record.category) + '</span></button>'; }).join('') : '<p class="muted">No listings found.</p>'; Array.prototype.forEach.call(document.querySelectorAll('[data-id]'), function (button) { button.addEventListener('click', function () { state.selected = state.records.find(function (record) { return record._id === button.dataset.id; }); fillForm(state.selected); renderRecords(); }); }); }
-  function clearForm() { state.selected = null; $('record-id').value = ''; $('professional-form').reset(); $('editor-title').textContent = 'New listing'; $('record-status').value = 'draft'; $('verification-status').value = 'unverified'; $('delete-record').hidden = true; Array.prototype.forEach.call($('areas').options, function (option) { option.selected = false; }); }
+  function clearForm() { state.selected = null; $('record-id').value = ''; $('professional-form').reset(); $('editor-title').textContent = 'New listing'; $('record-status').value = 'draft'; $('verification-status').value = 'unverified'; $('translate-record').hidden = true; $('delete-record').hidden = true; Array.prototype.forEach.call($('areas').options, function (option) { option.selected = false; }); }
   function formatServices(services) { return (services || []).map(function (service) { return service.name + (service.price ? ' | ' + service.price : ''); }).join('; '); }
   function parseServices(value) { return value.split(';').map(function (part) { var pieces = part.split('|'); return { name: pieces[0].trim(), price: (pieces[1] || '').trim() }; }).filter(function (service) { return service.name; }); }
-  function fillForm(record) { $('record-id').value = record._id; $('editor-title').textContent = 'Edit ' + record.displayName; $('display-name').value = record.displayName || ''; $('profession').value = record.profession || ''; $('slug').value = record.slug || ''; $('category').value = record.category || ''; $('years-experience').value = record.yearsExperience || 0; $('availability').value = record.availability || 'available'; $('record-status').value = record.status || 'draft'; $('verification-status').value = record.verificationStatus || 'unverified'; $('postcode').value = record.postcode || ''; $('phone').value = record.contact?.phone || ''; $('email').value = record.contact?.email || ''; $('image').value = record.image || ''; $('price').value = record.pricing?.label || ''; $('service-tags').value = (record.serviceTags || []).join(', '); $('services').value = formatServices(record.services); $('languages').value = (record.languages || []).join(', '); $('hours').value = record.hours || ''; $('bio').value = record.bio || ''; $('reviews').value = JSON.stringify(record.reviews || [], null, 2); Array.prototype.forEach.call($('areas').options, function (option) { option.selected = (record.areas || []).includes(option.value); }); $('delete-record').hidden = false; }
+  function fillForm(record) { $('record-id').value = record._id; $('editor-title').textContent = 'Edit ' + record.displayName; $('display-name').value = record.displayName || ''; $('profession').value = record.profession || ''; $('slug').value = record.slug || ''; $('category').value = record.category || ''; $('years-experience').value = record.yearsExperience || 0; $('availability').value = record.availability || 'available'; $('record-status').value = record.status || 'draft'; $('verification-status').value = record.verificationStatus || 'unverified'; $('postcode').value = record.postcode || ''; $('phone').value = record.contact?.phone || ''; $('email').value = record.contact?.email || ''; $('image').value = record.image || ''; $('price').value = record.pricing?.label || ''; $('service-tags').value = (record.serviceTags || []).join(', '); $('services').value = formatServices(record.services); $('languages').value = (record.languages || []).join(', '); $('hours').value = record.hours || ''; $('bio').value = record.bio || ''; $('reviews').value = JSON.stringify(record.reviews || [], null, 2); Array.prototype.forEach.call($('areas').options, function (option) { option.selected = (record.areas || []).includes(option.value); }); $('translate-record').hidden = false; $('delete-record').hidden = false; }
   function payload() { var reviews; try { reviews = JSON.parse($('reviews').value || '[]'); } catch (error) { throw new Error('Reviews must be valid JSON.'); } return { displayName: $('display-name').value.trim(), profession: $('profession').value.trim(), slug: $('slug').value.trim(), category: $('category').value, areas: Array.from($('areas').selectedOptions).map(function (option) { return option.value; }), yearsExperience: Number($('years-experience').value) || 0, availability: $('availability').value, status: $('record-status').value, verificationStatus: $('verification-status').value, postcode: $('postcode').value.trim(), phone: $('phone').value.trim(), email: $('email').value.trim(), image: $('image').value.trim(), price: $('price').value.trim(), serviceTags: $('service-tags').value.split(',').map(function (value) { return value.trim(); }).filter(Boolean), services: parseServices($('services').value), languages: $('languages').value.split(',').map(function (value) { return value.trim(); }).filter(Boolean), hours: $('hours').value.trim(), bio: $('bio').value.trim(), reviews: reviews }; }
   function loadRecords() {
     var limit = 200;
@@ -107,6 +107,17 @@
     }).finally(function () { button.disabled = false; });
   });
   $('new-record').addEventListener('click', function () { clearForm(); renderRecords(); }); $('reset-form').addEventListener('click', function () { state.selected ? fillForm(state.selected) : clearForm(); }); $('status-filter').addEventListener('change', renderRecords);
+  $('translate-record').addEventListener('click', function () {
+    var id = $('record-id').value;
+    if (!id) return;
+    var button = $('translate-record');
+    button.disabled = true;
+    status('Queuing translations for this listing…', 'info');
+    request('/api/admin/content/professionals/' + encodeURIComponent(id) + '/translate', { method: 'POST' })
+      .then(function () { status('Translations are being generated in the background. Check the public listing after selecting another language in a moment.', 'success'); })
+      .catch(function (error) { status(friendlyError(error, 'generate translations for this listing'), 'error'); })
+      .finally(function () { button.disabled = false; });
+  });
   $('professional-form').addEventListener('submit', function (event) {
     event.preventDefault();
     var id = $('record-id').value;
@@ -124,8 +135,9 @@
     request(id ? '/api/admin/content/professionals/' + encodeURIComponent(id) : '/api/admin/content/professionals', {
       method: id ? 'PUT' : 'POST',
       body: JSON.stringify(data)
-    }).then(function () {
+    }).then(function (response) {
       var savedMessage = data.status === 'published' ? 'Professional listing published successfully.' : 'Professional listing saved as ' + data.status + '.';
+      savedMessage += response.translationsQueued ? ' Translations are being generated in the background.' : ' Automatic translation is not configured on this server yet.';
       return loadRecords().then(function () {
         status(savedMessage, 'success');
       }, function () {

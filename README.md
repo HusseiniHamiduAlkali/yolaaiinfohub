@@ -79,6 +79,52 @@ the features being tested. Common settings include:
 
 Never commit `.env` files or expose backend-only secrets in browser code.
 
+## Database-backed translations
+
+Community, School, and ServiInfo professional records store each translatable field as language-keyed
+text (`en`, `ha`, `ff`, `yo`, `ig`, `pcm`, `ar`, and `fr`). When a content
+administrator creates or changes a record, the server keeps manually reviewed
+translations when English is unchanged. If English changes, it removes the
+now-stale language variants and generates new ones in the background. Deleting
+a record removes all of its language variants with it.
+
+Set `GEMINI_API_KEY` (or `AI_API_KEY`) in the deployed server environment. The
+optional `AUTO_TRANSLATION_LANGUAGES` setting accepts a comma-separated subset;
+when omitted, all seven non-English languages are generated. The Community and
+ServiInfo admin editors also have a **Generate translations** button to retry
+missing variants after a transient failure.
+
+For existing English-only records, first migrate their values, then generate
+the missing translations. Run these from an environment that can reach the
+production MongoDB cluster and has the Gemini key:
+
+```bash
+npm run migrate-localized-content:write
+npm run translate-content:write
+```
+
+Both commands are safe to re-run: the migration only wraps unmigrated English
+text, while translation generation fills missing languages without overwriting
+an existing human-reviewed translation.
+
+## EcoInfo interface translations
+
+EcoInfo’s template, standalone pages, JavaScript-rendered cards, alerts,
+schedule messages, and bundled tips/directories use the checked-in
+`scripts/ecoinfoTranslations.js` catalogue. Dynamic display patterns preserve
+live values (for example, temperatures and counts) while translating their
+surrounding copy. Generate or resume its non-English entries with:
+
+```bash
+npm run translate-ecoinfo
+npm run translate-ecoinfo:write
+```
+
+The dry run reports the missing entries. The write command sends only public
+EcoInfo interface copy—not user reports, photos, account data, or database
+submissions—to Gemini. It is safe to re-run after a network interruption and
+only fills missing language variants.
+
 ## Notifications and weekly newsletter
 
 Active administrators can publish announcements from

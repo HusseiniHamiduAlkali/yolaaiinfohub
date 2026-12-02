@@ -7,6 +7,7 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const ContentItem = require('../server/contentItemModel');
 const CommunityContent = require('../server/communityContentModel');
+const Professional = require('../server/professionalModel');
 const { parseLanguages, translateUniqueTexts } = require('./translationHelpers');
 
 const LANGUAGE_KEYS = new Set(['en', 'ha', 'ff', 'yo', 'ig', 'pcm', 'ar', 'fr']);
@@ -52,10 +53,15 @@ async function run() {
   if (!process.env.GEMINI_API_KEY && !process.env.AI_API_KEY) throw new Error('GEMINI_API_KEY or AI_API_KEY is required');
   await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
   try {
-    const [community, content] = await Promise.all([CommunityContent.find({}).lean(), ContentItem.find({}).lean()]);
+    const [community, content, professionals] = await Promise.all([
+      CommunityContent.find({}).lean(),
+      ContentItem.find({}).lean(),
+      Professional.find({}).lean()
+    ]);
     const records = [
       ...community.map(record => ({ collection: 'community', model: CommunityContent, record })),
-      ...content.map(record => ({ collection: 'content', model: ContentItem, record }))
+      ...content.map(record => ({ collection: 'content', model: ContentItem, record })),
+      ...professionals.map(record => ({ collection: 'professional', model: Professional, record }))
     ].map(entry => ({ ...entry, fields: collectMissingTranslations(entry.record) }))
       .filter(entry => entry.fields.length);
 
@@ -71,7 +77,7 @@ async function run() {
       const translations = await translateUniqueTexts(uniqueMissing, language, {
         onProgress: progress => console.log(`  ${progress.language}: ${progress.completed}/${progress.total}`)
       });
-      const operations = { community: [], content: [] };
+      const operations = { community: [], content: [], professional: [] };
       for (const entry of records) {
         const set = {};
         entry.fields.forEach(field => {
@@ -87,6 +93,7 @@ async function run() {
       }
       if (operations.community.length) await CommunityContent.bulkWrite(operations.community, { ordered: false });
       if (operations.content.length) await ContentItem.bulkWrite(operations.content, { ordered: false });
+      if (operations.professional.length) await Professional.bulkWrite(operations.professional, { ordered: false });
     }
     console.log(JSON.stringify(summary, null, 2));
   } finally {

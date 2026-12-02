@@ -119,9 +119,14 @@
     }, true);
   }
 
-  function professionals() {
-    return requestJson('professionals', function () {
-      return fetchJson(apiBase() + '/api/content/professionals?limit=200');
+  function professionals(language) {
+    var selectedLanguage = language || (typeof window.getAppLanguage === 'function' ? window.getAppLanguage() : 'en');
+    return requestJson('professionals:' + selectedLanguage, function () {
+      var endpoint = apiBase() + '/api/content/professionals?limit=200';
+      // Keep the English URL stable for installations and cache tests that
+      // predate localization, but isolate every non-English response.
+      if (selectedLanguage !== 'en') endpoint += '&language=' + encodeURIComponent(selectedLanguage);
+      return fetchJson(endpoint);
     }, true);
   }
 
@@ -151,7 +156,7 @@
     var language = typeof window.getAppLanguage === 'function' ? window.getAppLanguage() : 'en';
     var requestsToPreload = [
       ['NaviInfo', navigationPlaces],
-      ['ServiInfo', professionals],
+      ['ServiInfo', function () { return professionals(language); }],
       ['EduInfo', function () { return schools(language); }],
       ['CommunityInfo announcements', function () { return communityCategory('community-announcements'); }],
       ['CommunityInfo top stories and bulletins', function () { return communityCategory('top-stories'); }],

@@ -443,6 +443,7 @@
     document.getElementById('community-form').reset();
     document.getElementById('record-id').value = '';
     document.getElementById('editor-title').textContent = 'New record';
+    document.getElementById('translate-record').hidden = true;
     document.getElementById('delete-record').hidden = true;
     document.getElementById('record-status').value = 'published';
     document.getElementById('category').value = 'community-announcements';
@@ -457,6 +458,7 @@
     const item = record || {};
     document.getElementById('record-id').value = item.id || '';
     document.getElementById('editor-title').textContent = item.title ? 'Edit ' + item.title : 'Edit record';
+    document.getElementById('translate-record').hidden = !item.id;
     document.getElementById('delete-record').hidden = !item.id;
 
     setValue('category', item.category || 'community-announcements');
@@ -614,6 +616,18 @@
     clearForm();
   });
 
+  document.getElementById('translate-record').addEventListener('click', () => {
+    const id = document.getElementById('record-id').value;
+    if (!id) return;
+    const translateButton = document.getElementById('translate-record');
+    translateButton.disabled = true;
+    status('Queuing translations for this record…', 'info');
+    request('/api/admin/content/community/' + encodeURIComponent(id) + '/translate', { method: 'POST' })
+      .then(() => status('Translations are being generated in the background. Check the public record after selecting another language in a moment.', 'success'))
+      .catch((error) => status(friendlyRequestError(error), 'error'))
+      .finally(() => { translateButton.disabled = false; });
+  });
+
   document.getElementById('delete-record').addEventListener('click', () => {
     const id = document.getElementById('record-id').value;
     if (!id || !window.confirm('Delete this community record?')) return;
@@ -660,14 +674,17 @@
       .then((data) => {
         const saved = data.item;
         const savedStatus = (saved && saved.status) || payload.status;
+        const translationNotice = data.translationsQueued
+          ? 'Translations are being generated in the background.'
+          : 'Automatic translation is not configured on this server yet.';
         return loadRecords(saved && saved.id, { showStatus: false }).then((loaded) => {
           if (!loaded) {
             status('Your changes were saved, but the records list could not refresh. Reload this page to confirm the latest status.', 'error');
             return;
           }
           status(savedStatus === 'published'
-            ? '“' + recordTitle + '” is published and available on the community page.'
-            : '“' + recordTitle + '” was saved as ' + savedStatus + '. It will not appear publicly until published.', 'success');
+            ? '“' + recordTitle + '” is published and available on the community page. ' + translationNotice
+            : '“' + recordTitle + '” was saved as ' + savedStatus + '. ' + translationNotice, 'success');
         });
       })
       .catch((error) => status(friendlyRequestError(error), 'error'))

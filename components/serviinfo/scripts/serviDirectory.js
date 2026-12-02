@@ -30,6 +30,10 @@
     return '/components/serviinfo/servi-profile.html?slug=' + encodeURIComponent(slug);
   }
 
+  function currentLanguage() {
+    return typeof window.getAppLanguage === 'function' ? (window.getAppLanguage() || 'en') : 'en';
+  }
+
   function addInlineCardHours(directory) {
     Array.prototype.forEach.call(directory.querySelectorAll('.pro-card'), function (card) {
       if (card.dataset.hoursAdded === 'true') return;
@@ -43,7 +47,9 @@
 
   function cardTemplate(item) {
     var rating = Number(item.ratingAverage || 0).toFixed(1);
-    var isAvailable = window.serviAvailability.isAvailable(item);
+    var isAvailable = window.serviAvailability.isAvailable(Object.assign({}, item, {
+      hours: item.availabilitySchedule || item.hours
+    }));
     var isVerified = item.verificationStatus === 'verified';
     var area = item.areas && item.areas.length ? item.areas[0] : 'Yola';
     var tags = (item.serviceTags || []).slice(0, 4);
@@ -64,9 +70,12 @@
     if (!directory || directory.dataset.apiLoaded === 'true') return Promise.resolve(false);
     addInlineCardHours(directory);
     var errorState = document.getElementById('directoryError');
+    var language = currentLanguage();
+    var endpoint = apiBase() + '/api/content/professionals?limit=200'
+      + (language === 'en' ? '' : '&language=' + encodeURIComponent(language));
     var directoryRequest = window.cardDataCache
-      ? window.cardDataCache.professionals()
-      : fetch(apiBase() + '/api/content/professionals?limit=200', { credentials: 'include' });
+      ? window.cardDataCache.professionals(language)
+      : fetch(endpoint, { credentials: 'include' });
     return directoryRequest
       .then(function (response) {
         if (response && typeof response.json === 'function') {

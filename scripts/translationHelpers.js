@@ -30,6 +30,14 @@ function cleanJsonArray(value, expectedLength) {
   }
 }
 
+function safeTranslationError(error) {
+  const message = String(error?.message || error || 'Translation request failed')
+    .replace(/([?&]key=)[^\s&)]+/gi, '$1[redacted]');
+  const safeError = new Error(message);
+  safeError.retryable = Boolean(error?.retryable);
+  return safeError;
+}
+
 async function requestTranslations(texts, language, { retries = 3 } = {}) {
   const apiKey = process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
   if (!apiKey) throw new Error('GEMINI_API_KEY or AI_API_KEY is required');
@@ -39,7 +47,7 @@ async function requestTranslations(texts, language, { retries = 3 } = {}) {
   const prompt = [
     `Translate each JSON array item from English to ${target}.`,
     'Return only a valid JSON array of translated strings in exactly the same order.',
-    'Preserve official names, people names, numbers, units, dates, URLs, phone numbers, email addresses, and HTML-free punctuation when they should not be translated.',
+    'Preserve official names, people names, numbers, units, dates, URLs, phone numbers, email addresses, and HTML-free punctuation when they should not be translated. Preserve every {{value}} placeholder exactly.',
     'Use natural, locally understandable language. Do not add explanations or markdown.',
     JSON.stringify(texts)
   ].join('\n\n');
@@ -47,9 +55,12 @@ async function requestTranslations(texts, language, { retries = 3 } = {}) {
   let lastError;
   for (let attempt = 0; attempt < retries; attempt += 1) {
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
         body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] })
       });
       const raw = await response.text();
@@ -70,8 +81,8 @@ async function requestTranslations(texts, language, { retries = 3 } = {}) {
       }
       return translated;
     } catch (error) {
-      lastError = error;
-      if (!error.retryable || attempt === retries - 1) break;
+      lastError = safeTranslationError(error);
+      if (!lastError.retryable || attempt === retries - 1) break;
       await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
     }
   }
@@ -90,4 +101,4 @@ async function translateUniqueTexts(texts, language, { batchSize = 20, onProgres
   return translations;
 }
 
-module.exports = { LANGUAGE_LABELS, parseLanguages, requestTranslations, translateUniqueTexts };
+module.exports = { LANGUAGE_LABELS, parseLanguages, requestTranslations, translateUniqueTexts, safeTranslationError };

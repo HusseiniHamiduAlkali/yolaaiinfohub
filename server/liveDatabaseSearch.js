@@ -38,7 +38,9 @@ const SOURCES = [
     name: 'professionals',
     modelName: 'Professional',
     filter: { status: 'published' },
-    searchFields: ['displayName', 'profession', 'bio', 'category', 'serviceTags', 'areas'],
+    // Keep scalar fields here while legacy records are being migrated, and
+    // search the English source fields for newly localized professional data.
+    searchFields: ['displayName', 'profession.en', 'profession', 'bio.en', 'bio', 'category', 'serviceTags.en', 'serviceTags', 'areas'],
     projection: 'slug displayName profession bio category serviceTags postcode services areas languages pricing availability hours contact verificationStatus ratingAverage reviewCount',
   },
   {

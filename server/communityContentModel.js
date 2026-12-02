@@ -206,10 +206,12 @@ const communityContentSchema = new mongoose.Schema({
     lowercase: true,
     default: 'community-announcements'
   },
-  tags: { type: [String], default: [] },
+  // Tags and audience labels appear as public chips; support legacy strings
+  // and translated `{ en, ha, ... }` values.
+  tags: { type: [mongoose.Schema.Types.Mixed], default: [] },
   source: { type: String, trim: true, default: '' },
   author: { type: String, trim: true, default: '' },
-  audience: { type: [String], default: [] },
+  audience: { type: [mongoose.Schema.Types.Mixed], default: [] },
   featured: { type: Boolean, default: false, index: true },
   headline: { type: Boolean, default: false },
   publishedAt: { type: Date, default: Date.now, index: true },

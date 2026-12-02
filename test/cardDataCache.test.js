@@ -79,6 +79,25 @@ test('simultaneous consumers share the same in-flight request', async () => {
   assert.equal(results[0], results[1]);
 });
 
+test('professional directory caches each requested language separately', async () => {
+  const urls = [];
+  const { cache } = createCache(async url => {
+    urls.push(url);
+    return jsonResponse([{ slug: 'professional' }]);
+  });
+
+  await Promise.all([
+    cache.professionals('en'),
+    cache.professionals('ha'),
+    cache.professionals('ha')
+  ]);
+
+  assert.deepEqual(urls.sort(), [
+    'https://api.example.test/api/content/professionals?limit=200',
+    'https://api.example.test/api/content/professionals?limit=200&language=ha'
+  ].sort());
+});
+
 test('all directory card datasets survive an app reload without another request', async () => {
   const sessionStorage = new Map();
   let fetchCount = 0;

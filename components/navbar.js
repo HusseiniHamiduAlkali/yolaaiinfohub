@@ -247,6 +247,7 @@ function renderNavbar(isLoading = false) {
               <span data-i18n="ecoinfo">EcoInfo</span></button>
             </li>
             
+            <!--
             <li><button data-section="agroinfo" onclick="window.loadSection('agroinfo')">
                 <svg viewBox="0 0 24 24" width="24" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 18V7"/>
@@ -258,6 +259,7 @@ function renderNavbar(isLoading = false) {
                 <span data-i18n="agroinfo">AgroInfo</span>
               </button>
             </li>
+            -->
 
             <li><button data-section="serviinfo" onclick="window.loadSection('serviinfo')">
                 <!-- ============ 11. TOOLBOX ============= -->
@@ -613,7 +615,7 @@ function renderNavbar(isLoading = false) {
 
         [
           { name: 'Home', section: 'home', i18n: 'home' },
-          { name: 'AgroInfo', section: 'agroinfo', i18n: 'agroinfo' },
+          /*{ name: 'AgroInfo', section: 'agroinfo', i18n: 'agroinfo' },*/
           { name: 'NaviInfo', section: 'naviinfo', i18n: 'naviinfo' },
           { name: 'CommunityInfo', section: 'communityinfo', i18n: 'communityinfo' },
           { name: 'EcoInfo', section: 'ecoinfo', i18n: 'ecoinfo' },

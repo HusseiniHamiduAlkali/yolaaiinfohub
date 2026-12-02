@@ -22,6 +22,8 @@
     "translate-content:write": "node scripts/backfill-localized-translations.js --write",
     "translate-inline": "node scripts/backfill-inline-translations.js",
     "translate-inline:write": "node scripts/backfill-inline-translations.js --write",
+    "translate-ecoinfo": "node scripts/translate-ecoinfo.js",
+    "translate-ecoinfo:write": "node scripts/translate-ecoinfo.js --write",
     "import-professionals": "node scripts/import-professionals.js",
     "import-professionals:write": "node scripts/import-professionals.js --write",
     "initialize-school-profiles": "node scripts/initialize-school-profiles.js",
