@@ -115,7 +115,7 @@ const state = {
   activeId: null,
   attachments: [],
   starMode: false,
-  liveCall: { active: false, muted: false, timer: null, seconds: 0, stream: null, socket: null, inputContext: null, outputContext: null, source: null, processor: null, playbackSources: new Set(), inputReady: false, greetingPending: false, userAudioEnabled: false, micEnableTimer: null, mapRouteHandoffTimer: null, pendingMapRoute: null, playbackStarted: false, outputTime: 0, sentAudioChunks: 0, receivedAudioChunks: 0, processedAudioFrames: 0, lastAudioFrameLength: 0, lastAudioSampleRate: 0, lastPcmSampleCount: 0, currentLocation: null, locationRequestPending: false },
+  liveCall: { active: false, muted: false, timer: null, seconds: 0, stream: null, socket: null, inputContext: null, outputContext: null, source: null, processor: null, playbackSources: new Set(), inputReady: false, greetingPending: false, userAudioEnabled: false, micEnableTimer: null, mapRouteHandoffTimer: null, pendingMapRoute: null, playbackStarted: false, outputTime: 0, sentAudioChunks: 0, receivedAudioChunks: 0, processedAudioFrames: 0, lastAudioFrameLength: 0, lastAudioSampleRate: 0, lastPcmSampleCount: 0, currentLocation: null, currentLocationDetails: null, locationRequestPending: false, locationRequestPurpose: null },
   currentAbort: null,
 };
 let threadOwner = null;
@@ -479,8 +479,8 @@ function getCurrentBrowserLocation() {
 
     const requestLocation = (attempt) => {
       const options = attempt === 0
-        ? { enableHighAccuracy: false, timeout: 20000, maximumAge: 120000 }
-        : { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 };
+        ? { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+        : { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 };
 
       navigator.geolocation.getCurrentPosition((position) => {
         const lat = Number(position.coords.latitude);
@@ -492,7 +492,16 @@ function getCurrentBrowserLocation() {
           resolve({ location: null, errorCode: 'invalid' });
           return;
         }
-        resolve({ location: { lat, lng, label: 'My current location' }, errorCode: null });
+        const accuracy = Number(position.coords.accuracy);
+        resolve({
+          location: {
+            lat,
+            lng,
+            label: 'My current location',
+            ...(Number.isFinite(accuracy) && accuracy > 0 ? { accuracyMeters: accuracy } : {}),
+          },
+          errorCode: null,
+        });
       }, (error) => {
         const errorCode = window.YolaMapLocationIntent.locationErrorCode(error);
         if (window.YolaMapLocationIntent.shouldRetryLocation(errorCode, attempt)) {
@@ -747,15 +756,40 @@ async function sendMessage() {
   }
 
   const previousAssistantReply = t.messages.slice(0, -2).reverse().find((message) => message.role === 'assistant')?.content || '';
+  const describeCurrentLocation = window.YolaMapLocationIntent.isLocationDescriptionRequest(text);
   const confirmsLocationOffer = /^(yes|yeah|yep|sure|okay|ok|please do|go ahead)\b/i.test(text.trim()) &&
     window.YolaMapLocationIntent.assistantOfferedCurrentLocation(previousAssistantReply);
-  if (window.YolaMapLocationIntent.isCurrentLocationRequest(text) || confirmsLocationOffer) {
+  if (window.YolaMapLocationIntent.isCurrentLocationRequest(text) ||
+    describeCurrentLocation || confirmsLocationOffer) {
     showToast('Requesting your current location…', 25000);
     const locationResult = await getCurrentBrowserLocation();
+    let currentLocationDetails;
+    let currentLocationDescriptionError;
+    if (locationResult.location && describeCurrentLocation) {
+      try {
+        currentLocationDetails = await window.YolaGoogleMaps.reverseGeocode(
+          locationResult.location.lat,
+          locationResult.location.lng,
+        );
+        if (locationResult.location.accuracyMeters) {
+          currentLocationDetails.accuracyMeters = locationResult.location.accuracyMeters;
+        }
+      } catch (error) {
+        currentLocationDescriptionError = 'lookup-failed';
+        showToast('Your location was found, but its address could not be resolved.');
+        console.warn(
+          'Could not resolve the requested current location:',
+          window.YolaGoogleMaps?.safeErrorMessage(error) || 'Google reverse geocoding failed.',
+        );
+      }
+    }
     requestBody.mapContext = {
       currentLocation: locationResult.location || undefined,
       currentLocationUnavailable: !locationResult.location,
       currentLocationError: locationResult.errorCode || undefined,
+      describeCurrentLocation,
+      currentLocationDetails,
+      currentLocationDescriptionError,
     };
   }
 
@@ -1192,7 +1226,7 @@ function handleLiveMessage(lc, rawData) {
   let message;
   try { message = JSON.parse(rawData); } catch { return; }
   if (message.type === 'map-location-request') {
-    requestLiveCurrentLocation(lc);
+    requestLiveCurrentLocation(lc, message.purpose === 'describe' ? 'describe' : 'route');
     return;
   }
   if (message.type === 'map-route-ready') {
@@ -1244,6 +1278,9 @@ function handleLiveMessage(lc, rawData) {
     });
     setupPayload.setup.systemInstruction.parts.push({
       text: 'When an origin is missing, ask whether the caller wants the app to request browser location permission or whether they prefer to provide a starting point. Do not imply that a permission prompt is already open; the app can only request location after the caller responds. Do not claim you cannot access location before that has been attempted. If permission is declined or location is unavailable, ask the caller to provide a starting point.'
+    });
+    setupPayload.setup.systemInstruction.parts.push({
+      text: 'If the caller explicitly asks where they are, what their current address is, or what area/city they are in, call describe_current_location. This requests browser location only for that explicit request and returns reverse-geocoded address details. Give the best available address and area details. Treat accuracyMeters as an approximate radius; when it is over 100 metres, explain that the address is approximate. Never state raw coordinates unless explicitly requested. Do not call this tool for route requests alone, and do not claim location is available only for route calculations.'
     });
     lc.socket.send(JSON.stringify(setupPayload));
     showToast('Live call started — speak whenever you like.');
@@ -1321,41 +1358,61 @@ function scheduleLiveMapHandoff(lc, delay) {
   }, Math.max(0, delay));
 }
 
-function requestLiveCurrentLocation(lc) {
-  if (lc.currentLocation) {
-    sendLiveLocationMessage(lc, { mapLocation: lc.currentLocation });
+async function requestLiveCurrentLocation(lc, purpose = 'route') {
+  if (lc.locationRequestPending) {
+    if (purpose === 'describe') lc.locationRequestPurpose = 'describe';
     return;
   }
-  if (lc.locationRequestPending) return;
-  if (!navigator.geolocation) {
-    showToast('Location is unavailable here. Open Yola over HTTPS or provide a starting point.');
-    sendLiveLocationMessage(lc, { mapLocationError: 'unsupported' });
+  lc.locationRequestPending = true;
+  lc.locationRequestPurpose = purpose;
+  let location = lc.currentLocation;
+  let errorCode = null;
+  if (!location) {
+    showToast('Checking your current location…', 25000);
+    const result = await getCurrentBrowserLocation();
+    location = result.location;
+    errorCode = result.errorCode;
+  }
+
+  if (!lc.active) {
+    lc.locationRequestPending = false;
+    lc.locationRequestPurpose = null;
+    return;
+  }
+  if (!location) {
+    lc.locationRequestPending = false;
+    lc.locationRequestPurpose = null;
+    sendLiveLocationMessage(lc, { mapLocationError: errorCode || 'unknown' });
     return;
   }
 
-  lc.locationRequestPending = true;
-  showToast('Requesting permission to use your current location…', 25000);
-  navigator.geolocation.getCurrentPosition((position) => {
-    if (!lc.active) return;
-    lc.locationRequestPending = false;
-    const lat = Number(position.coords.latitude);
-    const lng = Number(position.coords.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
-      lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-      console.error('Browser geolocation returned invalid coordinates.');
-      showToast('Your browser returned an invalid location. Please provide a starting point.');
-      sendLiveLocationMessage(lc, { mapLocationError: 'invalid' });
-      return;
+  lc.currentLocation = location;
+  const requestPurpose = lc.locationRequestPurpose || purpose;
+  let locationDetails = requestPurpose === 'describe' ? lc.currentLocationDetails : null;
+  let locationDescriptionError;
+  if (requestPurpose === 'describe' && !locationDetails) {
+    try {
+      locationDetails = await window.YolaGoogleMaps.reverseGeocode(location.lat, location.lng);
+      if (location.accuracyMeters) locationDetails.accuracyMeters = location.accuracyMeters;
+      lc.currentLocationDetails = locationDetails;
+    } catch (error) {
+      locationDescriptionError = 'lookup-failed';
+      console.warn(
+        'Could not resolve a readable current location:',
+        window.YolaGoogleMaps?.safeErrorMessage?.(error) || 'Google reverse geocoding failed.',
+      );
     }
-    lc.currentLocation = { lat, lng, label: 'My current location' };
-    sendLiveLocationMessage(lc, { mapLocation: lc.currentLocation });
-  }, (error) => {
-    if (!lc.active) return;
-    lc.locationRequestPending = false;
-    console.warn('Could not access the current location for the live call:', error);
-    showToast(locationErrorMessage(error, true));
-    sendLiveLocationMessage(lc, { mapLocationError: 'permission-denied' });
-  }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 120000 });
+  }
+
+  lc.locationRequestPending = false;
+  lc.locationRequestPurpose = null;
+  sendLiveLocationMessage(lc, {
+    mapLocation: {
+      ...location,
+      ...(locationDetails ? { locationDetails } : {}),
+      ...(locationDescriptionError ? { locationDescriptionError } : {}),
+    },
+  });
 }
 
 function sendLiveLocationMessage(lc, message) {
@@ -1442,7 +1499,9 @@ function endLiveCall() {
   lc.greetingPending = false;
   lc.userAudioEnabled = false;
   lc.currentLocation = null;
+  lc.currentLocationDetails = null;
   lc.locationRequestPending = false;
+  lc.locationRequestPurpose = null;
   lc.pendingMapRoute = null;
   clearTimeout(lc.mapRouteHandoffTimer);
   lc.mapRouteHandoffTimer = null;
@@ -1468,7 +1527,9 @@ function streamCleanup(lc) {
   lc.greetingPending = false;
   lc.userAudioEnabled = false;
   lc.currentLocation = null;
+  lc.currentLocationDetails = null;
   lc.locationRequestPending = false;
+  lc.locationRequestPurpose = null;
   lc.pendingMapRoute = null;
   clearTimeout(lc.mapRouteHandoffTimer);
   lc.mapRouteHandoffTimer = null;

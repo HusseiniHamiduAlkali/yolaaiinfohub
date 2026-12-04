@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const {
   assistantOfferedCurrentLocation,
   isCurrentLocationRequest,
+  isLocationDescriptionRequest,
   locationErrorCode,
   shouldRetryLocation,
 } = require('../components/AI/mapLocationIntent');
@@ -38,6 +39,18 @@ test('location intent recognizes common current-position wording', () => {
 
 test('location intent does not prompt for unrelated destination-only questions', () => {
   assert.equal(isCurrentLocationRequest('How do I get to Yola Airport?'), false);
+});
+
+test('location-description intent distinguishes "where am I" from route-origin requests', () => {
+  for (const text of [
+    'Where am I?',
+    'Tell me where I am.',
+    'What city am I in?',
+    'What is my current address?',
+  ]) {
+    assert.equal(isLocationDescriptionRequest(text), true, text);
+  }
+  assert.equal(isLocationDescriptionRequest('How do I get to the airport from where I am?'), false);
 });
 
 test('location confirmations require an assistant location offer', () => {

@@ -38,6 +38,69 @@
     return String(message).replace(/([?&]key=)[^&\s"'<>]+/gi, '$1[redacted]');
   }
 
+  function geocodeV4(endpoint, query) {
+    return getApiKey().then(function (apiKey) {
+      var url = 'https://geocode.googleapis.com/v4/geocode/' + endpoint +
+        '?key=' + encodeURIComponent(apiKey) + (query ? '&' + query : '');
+      var controller = new AbortController();
+      var timeout = setTimeout(function () { controller.abort(); }, 15000);
+      return fetch(url, { signal: controller.signal })
+        .then(function (response) {
+          return response.json().then(function (body) {
+            if (!response.ok) {
+              throw new Error(body.error && body.error.message || 'Google Geocoding API returned HTTP ' + response.status + '.');
+            }
+            return body;
+          });
+        })
+        .finally(function () {
+          clearTimeout(timeout);
+        });
+    });
+  }
+
+  function firstAddressComponent(components, types) {
+    var match = components.find(function (component) {
+      return Array.isArray(component.types) && component.types.some(function (type) {
+        return types.indexOf(type) !== -1;
+      });
+    });
+    return match ? String(match.longText || match.shortText || '').trim().slice(0, 160) : '';
+  }
+
+  function reverseGeocode(lat, lng) {
+    var latitude = Number(lat);
+    var longitude = Number(lng);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      return Promise.reject(new Error('Valid coordinates are required for location lookup.'));
+    }
+
+    return geocodeV4('location/' + encodeURIComponent(latitude + ',' + longitude))
+      .then(function (body) {
+        var result = Array.isArray(body.results) ? body.results[0] : null;
+        if (!result) throw new Error('Google could not resolve a readable address for this location.');
+
+        var components = Array.isArray(result.addressComponents) ? result.addressComponents : [];
+        var formattedAddress = String(result.formattedAddress || '').trim().slice(0, 500);
+        var location = {
+          formattedAddress: formattedAddress,
+          placeName: firstAddressComponent(components, ['point_of_interest', 'premise', 'establishment']) ||
+            formattedAddress.split(',')[0].trim().slice(0, 160),
+          neighborhood: firstAddressComponent(components, ['neighborhood', 'sublocality', 'sublocality_level_1']),
+          locality: firstAddressComponent(components, ['locality', 'postal_town', 'administrative_area_level_3']),
+          district: firstAddressComponent(components, ['administrative_area_level_2']),
+          region: firstAddressComponent(components, ['administrative_area_level_1']),
+          country: firstAddressComponent(components, ['country']),
+          postalCode: firstAddressComponent(components, ['postal_code']),
+        };
+        if (!Object.values(location).some(Boolean)) {
+          throw new Error('Google returned no readable address details for this location.');
+        }
+        return location;
+      });
+  }
+
   function loadGoogleMaps() {
     if (window.google && window.google.maps) return Promise.resolve(window.google.maps);
     if (loadingPromise) return loadingPromise;
@@ -76,5 +139,7 @@
   window.YolaGoogleMaps.load = loadGoogleMaps;
   window.YolaGoogleMaps.getApiKey = getApiKey;
   window.YolaGoogleMaps.safeErrorMessage = safeErrorMessage;
+  window.YolaGoogleMaps.geocodeV4 = geocodeV4;
+  window.YolaGoogleMaps.reverseGeocode = reverseGeocode;
   window.ensureGoogleMapsSDK = loadGoogleMaps;
 })(window);

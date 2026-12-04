@@ -159,7 +159,8 @@
   <script src="components/navbar.js?t=20261129-responsive-nav-2" defer></script>
   <script src="scripts/auth.js?t=20260308" defer></script>
   <script src="components/AI/chatHistoryManager.js?t=20260308" defer></script>
-  <script src="components/AI/chatHandler.js?t=20261204-location-retry" defer></script>
+  <script src="components/AI/mapLocationIntent.js?v=20261205-location-description-live" defer></script>
+  <script src="components/AI/chatHandler.js?t=20261205-location-description-live" defer></script>
   <script src="scripts/searchHandler.js?t=20260308" defer></script>
   <script src="components/AI/voiceCallHandler.js?t=20261126" defer></script>
   <script src="scripts/settings.js?t=20261121" defer></script>
@@ -175,7 +176,7 @@
   
   <script src="scripts/apiConfig.js"></script>
   <script src="scripts/cardDataCache.js?t=20261126"></script>
-  <script src="scripts/googleMaps.js?v=20261204-key-log-redaction"></script>
+  <script src="scripts/googleMaps.js?v=20261205-location-description-live"></script>
 
 
   <script>
@@ -328,7 +329,7 @@
   const script = document.createElement('script');
   // Keep the stable URL cacheable; remove the script element before reloading it.
   script.src = section === 'naviinfo'
-    ? baseSrc + '?v=20261204-key-log-redaction'
+    ? baseSrc + '?v=20261205-location-description-live'
     : baseSrc;
         script.setAttribute('data-section-script', 'true');
         script.onload = () => {

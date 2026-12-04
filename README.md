@@ -69,6 +69,9 @@ the features being tested. Common settings include:
 - `GEMINI_API_KEY` or `AI_API_KEY` — AI features
 - `OPEN_ROUTER_API_KEY` — OpenRouter free models in the chat
 - `MAPS_API_KEY` — Google Maps features
+- Enable the Google Geocoding API for `MAPS_API_KEY` to provide a readable
+  address when a user explicitly asks where they are. Browser location remains
+  permission-gated, and raw coordinates are not included in assistant replies.
 - `MAPS_SERVER_API_KEY` — optional server-only Google Routes API key for AI
   route calculations; if omitted, `MAPS_API_KEY` is used. Enable the Routes
   API for this key and use a server-restricted key where possible. Do not

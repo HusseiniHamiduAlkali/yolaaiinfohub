@@ -1395,21 +1395,10 @@ window.renderSection = function() {
        Map click -> reverse geocode
        -------------------------------------------------------- */
     function geocodeV4(endpoint, query) {
-        if (!window.YolaGoogleMaps || typeof window.YolaGoogleMaps.getApiKey !== 'function') {
+        if (!window.YolaGoogleMaps || typeof window.YolaGoogleMaps.geocodeV4 !== 'function') {
             return Promise.reject(new Error('Google Maps key loader is unavailable.'));
         }
-        return window.YolaGoogleMaps.getApiKey().then(function (apiKey) {
-            var url = 'https://geocode.googleapis.com/v4/geocode/' + endpoint +
-                '?key=' + encodeURIComponent(apiKey) + (query ? '&' + query : '');
-            return fetch(url);
-        }).then(function (response) {
-            return response.json().then(function (body) {
-                if (!response.ok) {
-                    throw new Error(body.error && body.error.message || 'Geocoding API v4 returned HTTP ' + response.status + '.');
-                }
-                return body;
-            });
-        });
+        return window.YolaGoogleMaps.geocodeV4(endpoint, query);
     }
 
     function geocodeResultToPlace(result, fallbackLocation) {
