@@ -5,8 +5,10 @@ import { buildQuotes, overviewStats } from "../../public/js/shared/analytics.js"
 import {
   Announcement,
   Business,
+  Category,
   Commodity,
   Market,
+  MarketCommodity,
   Price,
   Submission,
   getSettings,
@@ -23,6 +25,7 @@ const requireFullAdmin = (req, res, next) => {
 };
 
 const bad = (res, error) => res.status(400).json({ error });
+const normalizedName = (value) => String(value || "").trim().toLocaleLowerCase("en").replace(/\s+/g, " ");
 
 /* -------------------------------- dashboard ------------------------------- */
 
@@ -37,6 +40,28 @@ router.get("/overview", async (_req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+});
+
+router.get("/catalog", async (_req, res, next) => {
+  try {
+    const [categories, markets, commodities, marketCommodities, prices] = await Promise.all([
+      Category.find().sort({ sortOrder: 1, name: 1 }).lean(),
+      Market.find().sort({ name: 1 }).lean(),
+      Commodity.find().sort({ name: 1 }).lean(),
+      MarketCommodity.find().sort({ updatedAt: -1 }).lean(),
+      Price.find({ demo: { $ne: true } }).sort({ date: -1 }).limit(200).lean(),
+    ]);
+    const strip = (rows) => rows.map(({ _id, ...row }) => row);
+    return res.json({
+      categories: strip(categories),
+      markets: strip(markets),
+      commodities: strip(commodities),
+      marketCommodities: strip(marketCommodities),
+      prices: strip(prices),
+    });
+  } catch (error) {
+    return next(error);
   }
 });
 
@@ -69,12 +94,23 @@ router.patch("/submissions/:id", async (req, res, next) => {
     if (parsed.data.status === "approved" && submission.kind === "price") {
       const p = submission.payload ?? {};
       if (p.commodityId && p.marketId && Number(p.price) > 0) {
+        const [commodity, market, association] = await Promise.all([
+          Commodity.findOne({ id: String(p.commodityId), active: { $ne: false } }),
+          Market.findOne({ id: String(p.marketId), active: { $ne: false } }),
+          MarketCommodity.findOne({ marketId: String(p.marketId), commodityId: String(p.commodityId) }),
+        ]);
+        if (!commodity || !market) return bad(res, "The submitted market or commodity is no longer active");
+        const units = association?.units?.length ? association.units : commodity.units || [];
+        if (!units.includes(String(p.unit || "kg"))) return bad(res, "The submitted measurement unit is not configured for this market");
         const now = new Date().toISOString();
         await Price.create({
           id: newId("pr"),
           commodityId: String(p.commodityId),
           marketId: String(p.marketId),
           unit: p.unit ? String(p.unit) : "kg",
+          variety: p.variety ? String(p.variety) : "",
+          priceType: p.priceType === "wholesale" ? "wholesale" : "retail",
+          livestock: p.livestock || null,
           price: Number(p.price),
           date: now,
           source: "Community submission (approved)",
@@ -82,6 +118,15 @@ router.patch("/submissions/:id", async (req, res, next) => {
           status: "VERIFIED",
           lastVerifiedAt: now,
         });
+        await MarketCommodity.findOneAndUpdate(
+          { marketId: String(p.marketId), commodityId: String(p.commodityId) },
+          {
+            $set: { availability: "available", updatedAt: now },
+            $addToSet: { units: String(p.unit || "kg") },
+            $setOnInsert: { id: newId("mca") },
+          },
+          { upsert: true, setDefaultsOnInsert: true },
+        );
       }
     }
     if (parsed.data.status === "approved" && submission.kind === "business") {
@@ -116,15 +161,29 @@ router.patch("/submissions/:id", async (req, res, next) => {
 
 /* --------------------------------- prices --------------------------------- */
 
+const livestockSchema = z.object({
+  animalType: z.string().trim().max(80).optional(),
+  breed: z.string().trim().max(100).optional(),
+  sex: z.enum(["male", "female", "unknown"]).optional(),
+  ageGroup: z.enum(["calf", "young", "adult", "old"]).optional(),
+  weightKg: z.coerce.number().positive().max(100_000).optional(),
+  condition: z.string().trim().max(300).optional(),
+  animalsAvailable: z.coerce.number().int().min(0).max(1_000_000).optional(),
+});
+
 const priceSchema = z.object({
   commodityId: z.string().trim().min(1),
   marketId: z.string().trim().min(1),
   unit: z.string().trim().min(1).max(40),
+  variety: z.string().trim().max(80).optional(),
+  priceType: z.enum(["retail", "wholesale"]).default("retail"),
   price: z.coerce.number().positive().max(100_000_000),
   minPrice: z.coerce.number().positive().max(100_000_000).optional(),
   maxPrice: z.coerce.number().positive().max(100_000_000).optional(),
-  date: z.string().trim().optional(),
+  date: z.string().datetime({ offset: true }).or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),
   source: z.string().trim().max(120).optional(),
+  notes: z.string().trim().max(600).optional(),
+  livestock: livestockSchema.optional(),
   status: z.enum(["VERIFIED", "PENDING", "OUTDATED", "COMMUNITY SUBMITTED"]).optional(),
 });
 
@@ -134,11 +193,20 @@ router.post("/prices", async (req, res, next) => {
     if (!parsed.success) return bad(res, parsed.error.issues[0]?.message ?? "Invalid price");
     const d = parsed.data;
     const [commodity, market] = await Promise.all([
-      Commodity.findOne({ id: d.commodityId }),
-      Market.findOne({ id: d.marketId }),
+      Commodity.findOne({ id: d.commodityId, active: { $ne: false } }),
+      Market.findOne({ id: d.marketId, active: { $ne: false } }),
     ]);
     if (!commodity || !market) return bad(res, "Unknown commodity or market");
-    const date = d.date ? new Date(d.date).toISOString() : new Date().toISOString();
+    const association = await MarketCommodity.findOne({ marketId: d.marketId, commodityId: d.commodityId });
+    const validUnits = [...new Set([
+      ...(association?.units?.length ? association.units : commodity.units || []),
+      ...(commodity.defaultUnit ? [commodity.defaultUnit] : []),
+    ])];
+    if (!validUnits.includes(d.unit)) return bad(res, "Choose a measurement unit configured for this commodity");
+    const parsedDate = d.date ? new Date(d.date) : new Date();
+    if (!Number.isFinite(parsedDate.getTime())) return bad(res, "Enter a valid recording date");
+    if (parsedDate.getTime() > Date.now()) return bad(res, "A price update cannot be dated in the future");
+    const date = parsedDate.toISOString();
     const created = await Price.create({
       id: newId("pr"),
       ...d,
@@ -148,6 +216,15 @@ router.post("/prices", async (req, res, next) => {
       status: d.status ?? "VERIFIED",
       lastVerifiedAt: date,
     });
+    await MarketCommodity.findOneAndUpdate(
+      { marketId: d.marketId, commodityId: d.commodityId },
+      {
+        $set: { availability: "available", updatedAt: new Date().toISOString() },
+        $addToSet: { units: d.unit },
+        $setOnInsert: { id: newId("mca") },
+      },
+      { upsert: true, setDefaultsOnInsert: true },
+    );
     return res.status(201).json(created.toJSON());
   } catch (error) {
     return next(error);
@@ -155,13 +232,7 @@ router.post("/prices", async (req, res, next) => {
 });
 
 router.delete("/prices/:id", async (req, res, next) => {
-  try {
-    const result = await Price.deleteOne({ id: req.params.id });
-    if (!result.deletedCount) return res.status(404).json({ error: "Price record not found" });
-    return res.json({ ok: true });
-  } catch (error) {
-    return next(error);
-  }
+  return res.status(409).json({ error: "Price history is retained. Record a newer price or mark the existing record outdated instead." });
 });
 
 /* --------------------------------- markets -------------------------------- */
@@ -171,12 +242,16 @@ const marketSchema = z.object({
   name: z.string().trim().min(2).max(160),
   area: z.string().trim().max(120).optional(),
   address: z.string().trim().max(200).optional(),
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
+  lat: z.coerce.number().min(-90).max(90).optional(),
+  lng: z.coerce.number().min(-180).max(180).optional(),
   openingHours: z.string().trim().max(120).optional(),
   description: z.string().trim().max(600).optional(),
   phone: z.string().trim().max(40).optional(),
   categories: z.array(z.string().trim().max(60)).optional(),
+  marketType: z.string().trim().max(80).optional(),
+  specializations: z.array(z.string().trim().max(100)).max(30).optional(),
+  active: z.boolean().optional(),
+  catalogueManaged: z.boolean().optional(),
 });
 
 router.post("/markets", async (req, res, next) => {
@@ -184,10 +259,16 @@ router.post("/markets", async (req, res, next) => {
     const parsed = marketSchema.safeParse(req.body);
     if (!parsed.success) return bad(res, parsed.error.issues[0]?.message ?? "Invalid market");
     const d = parsed.data;
+    if ((d.lat === undefined) !== (d.lng === undefined)) return bad(res, "Provide both map coordinates or leave both blank");
+    if (!d.id) {
+      const existing = await Market.find().select("id name").lean();
+      const duplicate = existing.find((market) => normalizedName(market.name) === normalizedName(d.name));
+      if (duplicate) return res.status(409).json({ error: `A market with this name already exists (${duplicate.id})` });
+    }
     const id = d.id || newId("mkt");
     const updated = await Market.findOneAndUpdate(
       { id },
-      { ...d, id },
+      { ...d, id, updatedAt: new Date().toISOString() },
       { new: true, upsert: true, setDefaultsOnInsert: true },
     );
     return res.json(updated.toJSON());
@@ -196,14 +277,33 @@ router.post("/markets", async (req, res, next) => {
   }
 });
 
+router.patch("/markets/:id", async (req, res, next) => {
+  try {
+    const parsed = marketSchema.partial().omit({ id: true }).safeParse(req.body);
+    if (!parsed.success) return bad(res, parsed.error.issues[0]?.message ?? "Invalid market update");
+    if ((parsed.data.lat === undefined) !== (parsed.data.lng === undefined) && ("lat" in parsed.data || "lng" in parsed.data)) {
+      return bad(res, "Provide both map coordinates or leave both blank");
+    }
+    const market = await Market.findOneAndUpdate(
+      { id: req.params.id },
+      { ...parsed.data, updatedAt: new Date().toISOString() },
+      { new: true, runValidators: true },
+    );
+    if (!market) return res.status(404).json({ error: "Market not found" });
+    return res.json(market.toJSON());
+  } catch (error) {
+    return next(error);
+  }
+});
+
 router.delete("/markets/:id", requireFullAdmin, async (req, res, next) => {
   try {
-    const result = await Market.deleteOne({ id: req.params.id });
-    if (!result.deletedCount) return res.status(404).json({ error: "Market not found" });
-    await Price.deleteMany({ marketId: req.params.id });
-    const settings = await getSettings();
-    settings.featuredMarkets = settings.featuredMarkets.filter((m) => m !== req.params.id);
-    await settings.save();
+    const market = await Market.findOne({ id: req.params.id });
+    if (!market) return res.status(404).json({ error: "Market not found" });
+    const references = await Price.countDocuments({ marketId: req.params.id });
+    if (references) return res.status(409).json({ error: "This market has price history. Deactivate it instead to preserve its records." });
+    await MarketCommodity.deleteMany({ marketId: req.params.id });
+    await market.deleteOne();
     return res.json({ ok: true });
   } catch (error) {
     return next(error);
@@ -215,10 +315,20 @@ router.delete("/markets/:id", requireFullAdmin, async (req, res, next) => {
 const commoditySchema = z.object({
   id: z.string().trim().min(2).max(60).optional(),
   name: z.string().trim().min(2).max(160),
+  englishName: z.string().trim().max(160).optional(),
+  localName: z.string().trim().max(120).optional(),
   category: z.string().trim().max(60).optional(),
-  units: z.array(z.string().trim().max(40)).min(1),
+  categoryId: z.string().trim().max(60).optional(),
+  categoryIds: z.array(z.string().trim().max(60)).max(15).optional(),
+  subcategory: z.string().trim().max(100).optional(),
+  description: z.string().trim().max(600).optional(),
+  units: z.array(z.string().trim().min(1).max(40)).min(1).max(30),
+  defaultUnit: z.string().trim().min(1).max(40).optional(),
   variants: z.array(z.string().trim().max(60)).optional(),
+  aliases: z.array(z.string().trim().max(100)).optional(),
+  image: z.string().trim().max(300).optional(),
   icon: z.string().trim().max(40).optional(),
+  active: z.boolean().optional(),
 });
 
 router.post("/commodities", async (req, res, next) => {
@@ -226,10 +336,32 @@ router.post("/commodities", async (req, res, next) => {
     const parsed = commoditySchema.safeParse(req.body);
     if (!parsed.success) return bad(res, parsed.error.issues[0]?.message ?? "Invalid commodity");
     const d = parsed.data;
+    const categoryIds = [...new Set([...(d.categoryIds || []), ...(d.categoryId ? [d.categoryId] : [])])];
+    if (categoryIds.length) {
+      const categoryCount = await Category.countDocuments({ id: { $in: categoryIds }, active: true });
+      if (categoryCount !== categoryIds.length) return bad(res, "Choose active catalogue categories");
+    }
+    const defaultUnit = d.defaultUnit || d.units[0];
+    if (!d.units.includes(defaultUnit)) return bad(res, "The default unit must be included in the unit list");
+    if (!d.id) {
+      const existing = await Commodity.find().select("id name englishName").lean();
+      const nameKey = normalizedName(d.englishName || d.name);
+      const duplicate = existing.find((commodity) =>
+        normalizedName(commodity.englishName || commodity.name) === nameKey ||
+        normalizedName(commodity.name) === normalizedName(d.name));
+      if (duplicate) return res.status(409).json({ error: `A commodity with this name already exists (${duplicate.id})` });
+    }
     const id = d.id || newId("cmd");
     const updated = await Commodity.findOneAndUpdate(
       { id },
-      { ...d, id, defaultUnit: d.units[0] },
+      {
+        ...d,
+        id,
+        englishName: d.englishName || d.name,
+        categoryIds,
+        defaultUnit,
+        updatedAt: new Date().toISOString(),
+      },
       { new: true, upsert: true, setDefaultsOnInsert: true },
     );
     return res.json(updated.toJSON());
@@ -238,12 +370,88 @@ router.post("/commodities", async (req, res, next) => {
   }
 });
 
+router.patch("/commodities/:id", async (req, res, next) => {
+  try {
+    const parsed = z.object({ active: z.boolean() }).safeParse(req.body);
+    if (!parsed.success) return bad(res, "Invalid commodity update");
+    const commodity = await Commodity.findOneAndUpdate(
+      { id: req.params.id },
+      { ...parsed.data, updatedAt: new Date().toISOString() },
+      { new: true },
+    );
+    if (!commodity) return res.status(404).json({ error: "Commodity not found" });
+    return res.json(commodity.toJSON());
+  } catch (error) {
+    return next(error);
+  }
+});
+
 router.delete("/commodities/:id", requireFullAdmin, async (req, res, next) => {
   try {
-    const result = await Commodity.deleteOne({ id: req.params.id });
-    if (!result.deletedCount) return res.status(404).json({ error: "Commodity not found" });
-    await Price.deleteMany({ commodityId: req.params.id });
+    const commodity = await Commodity.findOne({ id: req.params.id });
+    if (!commodity) return res.status(404).json({ error: "Commodity not found" });
+    const references = await Promise.all([
+      Price.countDocuments({ commodityId: req.params.id }),
+      MarketCommodity.countDocuments({ commodityId: req.params.id }),
+    ]);
+    if (references.some(Boolean)) return res.status(409).json({ error: "This commodity is referenced by availability or price history. Deactivate it instead to preserve its records." });
+    await commodity.deleteOne();
     return res.json({ ok: true });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+/* ------------------------- market/commodity availability ---------------- */
+
+const marketCommoditySchema = z.object({
+  marketId: z.string().trim().min(1).max(60),
+  commodityId: z.string().trim().min(1).max(60),
+  availability: z.enum(["available", "not_sold", "temporarily_unavailable", "seasonal", "unknown"]),
+  units: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
+  notes: z.string().trim().max(600).optional(),
+});
+
+router.post("/market-commodities", async (req, res, next) => {
+  try {
+    const parsed = marketCommoditySchema.safeParse(req.body);
+    if (!parsed.success) return bad(res, parsed.error.issues[0]?.message ?? "Invalid market availability");
+    const data = parsed.data;
+    const [market, commodity] = await Promise.all([
+      Market.findOne({ id: data.marketId }),
+      Commodity.findOne({ id: data.commodityId }),
+    ]);
+    if (!market || !commodity) return bad(res, "Choose an existing market and commodity");
+    const id = `mca-${data.marketId}-${data.commodityId}`.slice(0, 120);
+    const units = [...new Set(data.units || [])];
+    if (data.availability === "available" && !units.length) {
+      units.push(commodity.defaultUnit || commodity.units?.[0] || "kg");
+    }
+    const updated = await MarketCommodity.findOneAndUpdate(
+      { marketId: data.marketId, commodityId: data.commodityId },
+      {
+        ...data,
+        units,
+        id,
+        updatedAt: new Date().toISOString(),
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true, runValidators: true },
+    );
+    return res.json(updated.toJSON());
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.delete("/market-commodities/:id", async (req, res, next) => {
+  try {
+    const association = await MarketCommodity.findOneAndUpdate(
+      { id: req.params.id },
+      { availability: "not_sold", updatedAt: new Date().toISOString() },
+      { new: true },
+    );
+    if (!association) return res.status(404).json({ error: "Market availability record not found" });
+    return res.json(association.toJSON());
   } catch (error) {
     return next(error);
   }

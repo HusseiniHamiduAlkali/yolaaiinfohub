@@ -3,26 +3,46 @@
   'use strict';
 
   var loadingPromise;
+  var apiKeyPromise;
 
   function apiBase() {
     return window.getApiBase ? window.getApiBase() : '';
+  }
+
+  function getApiKey() {
+    if (!apiKeyPromise) {
+      apiKeyPromise = fetch(apiBase() + '/api/maps-key')
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error('Google Maps API key endpoint returned HTTP ' + response.status + '. Start the Node backend to use maps.');
+          }
+          return response.json();
+        })
+        .then(function (body) {
+          if (!body.apiKey) throw new Error(body.error || 'Google Maps API key is not configured.');
+          return body.apiKey;
+        });
+      apiKeyPromise.catch(function () {
+        apiKeyPromise = null;
+      });
+    }
+    return apiKeyPromise;
+  }
+
+  function safeErrorMessage(error) {
+    var message = error && error.stack
+      ? error.stack
+      : error && error.message
+        ? error.message
+        : String(error || 'Unknown Google Maps error');
+    return String(message).replace(/([?&]key=)[^&\s"'<>]+/gi, '$1[redacted]');
   }
 
   function loadGoogleMaps() {
     if (window.google && window.google.maps) return Promise.resolve(window.google.maps);
     if (loadingPromise) return loadingPromise;
 
-    loadingPromise = fetch(apiBase() + '/api/maps-key')
-      .then(function (response) {
-        if (!response.ok) {
-          throw new Error('Google Maps API key endpoint returned HTTP ' + response.status + '. Start the Node backend to use maps.');
-        }
-        return response.json();
-      })
-      .then(function (body) {
-        if (!body.apiKey) throw new Error(body.error || 'Google Maps API key is not configured.');
-        return body.apiKey;
-      })
+    loadingPromise = getApiKey()
       .then(function (apiKey) {
         return new Promise(function (resolve, reject) {
           var callbackName = '__yolaGoogleMapsReady';
@@ -54,5 +74,7 @@
 
   window.YolaGoogleMaps = window.YolaGoogleMaps || {};
   window.YolaGoogleMaps.load = loadGoogleMaps;
+  window.YolaGoogleMaps.getApiKey = getApiKey;
+  window.YolaGoogleMaps.safeErrorMessage = safeErrorMessage;
   window.ensureGoogleMapsSDK = loadGoogleMaps;
 })(window);

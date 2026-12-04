@@ -115,7 +115,7 @@ const state = {
   activeId: null,
   attachments: [],
   starMode: false,
-  liveCall: { active: false, muted: false, timer: null, seconds: 0, stream: null, socket: null, inputContext: null, outputContext: null, source: null, processor: null, playbackSources: new Set(), inputReady: false, greetingPending: false, userAudioEnabled: false, micEnableTimer: null, playbackStarted: false, outputTime: 0, sentAudioChunks: 0, receivedAudioChunks: 0, processedAudioFrames: 0, lastAudioFrameLength: 0, lastAudioSampleRate: 0, lastPcmSampleCount: 0 },
+  liveCall: { active: false, muted: false, timer: null, seconds: 0, stream: null, socket: null, inputContext: null, outputContext: null, source: null, processor: null, playbackSources: new Set(), inputReady: false, greetingPending: false, userAudioEnabled: false, micEnableTimer: null, mapRouteHandoffTimer: null, pendingMapRoute: null, playbackStarted: false, outputTime: 0, sentAudioChunks: 0, receivedAudioChunks: 0, processedAudioFrames: 0, lastAudioFrameLength: 0, lastAudioSampleRate: 0, lastPcmSampleCount: 0, currentLocation: null, locationRequestPending: false },
   currentAbort: null,
 };
 let threadOwner = null;
@@ -298,6 +298,11 @@ function renderMessage(m) {
   wrap.dataset.id = m.id;
   const avatar = document.createElement('div');
   avatar.className = 'msg-avatar';
+  const shouldShowActions =
+    m.role === 'assistant' &&
+    m.status !== 'loading' &&
+    (m.status === 'error' || m.status === 'complete' || Boolean(String(m.content || '').trim()));
+
   if (m.role === 'assistant') {
     //avatar.innerHTML = `<img src="Data/Images/yolarflogo.jpg" alt="AI" />`;
     avatar.innerHTML = `<div>AI</div>`;
@@ -332,9 +337,10 @@ function renderMessage(m) {
   const body = document.createElement('div');
   body.className = 'msg-body';
   body.innerHTML = renderMarkdown(m.content || '');
+  if (m.mapRoute) appendMapRouteMetrics(body, m.mapRoute);
   bubble.appendChild(body);
 
-  if (m.role === 'assistant') {
+  if (shouldShowActions) {
     const actions = document.createElement('div');
     actions.className = 'msg-actions';
     actions.innerHTML = `
@@ -368,14 +374,15 @@ function renderMessage(m) {
     bubble.appendChild(actions);
   }
 
-  const time = document.createElement('div');
-  time.className = 'msg-time';
-  time.textContent = formatTime(m.createdAt);
-
   const col = document.createElement('div');
   col.style.cssText = 'display:flex;flex-direction:column;min-width:0;max-width:100%; margin-top: 6px';
   col.appendChild(bubble);
-  col.appendChild(time);
+  if (m.status !== 'loading') {
+    const time = document.createElement('div');
+    time.className = 'msg-time';
+    time.textContent = formatTime(m.createdAt);
+    col.appendChild(time);
+  }
 
   wrap.appendChild(avatar);
   wrap.appendChild(col);
@@ -390,6 +397,24 @@ function renderMarkdown(text) {
   } catch {
     return escapeHtml(text);
   }
+}
+
+function mapRoutePointLabel(point, fallback) {
+  if (typeof point === 'string') return point;
+  if (point && typeof point.label === 'string') return point.label;
+  return fallback;
+}
+
+function appendMapRouteMetrics(container, route) {
+  if (!container || !route || typeof route.distance !== 'string' || typeof route.duration !== 'string') return;
+  const metrics = document.createElement('div');
+  metrics.className = 'map-route-metrics';
+  const endpoints = document.createElement('strong');
+  endpoints.textContent = `${mapRoutePointLabel(route.origin, 'Starting point')} → ${mapRoutePointLabel(route.destination, 'Destination')}`;
+  const values = document.createElement('span');
+  values.textContent = `${route.distance} · ${route.duration}`;
+  metrics.append(endpoints, values);
+  container.appendChild(metrics);
 }
 
 function escapeHtml(s) {
@@ -444,11 +469,75 @@ function getFriendlyErrorMessage(err) {
   return 'Unable to send your message. Please try again.';
 }
 
+function getCurrentBrowserLocation() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      showToast('Location is unavailable here. Open Yola over HTTPS or enter a starting point.');
+      resolve({ location: null, errorCode: 'unsupported' });
+      return;
+    }
+
+    const requestLocation = (attempt) => {
+      const options = attempt === 0
+        ? { enableHighAccuracy: false, timeout: 20000, maximumAge: 120000 }
+        : { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 };
+
+      navigator.geolocation.getCurrentPosition((position) => {
+        const lat = Number(position.coords.latitude);
+        const lng = Number(position.coords.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+          lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+          console.error('Browser geolocation returned invalid coordinates.');
+          showToast('Your browser returned an invalid location. Enter a starting point instead.');
+          resolve({ location: null, errorCode: 'invalid' });
+          return;
+        }
+        resolve({ location: { lat, lng, label: 'My current location' }, errorCode: null });
+      }, (error) => {
+        const errorCode = window.YolaMapLocationIntent.locationErrorCode(error);
+        if (window.YolaMapLocationIntent.shouldRetryLocation(errorCode, attempt)) {
+          showToast('A location fix is not available yet. Retrying once…', 12000);
+          setTimeout(() => requestLocation(attempt + 1), 1000);
+          return;
+        }
+        console.warn('Could not access the current location:', error);
+        showToast(locationErrorMessage(error));
+        resolve({ location: null, errorCode });
+      }, options);
+    };
+
+    requestLocation(0);
+  });
+}
+
+function locationErrorMessage(error, liveCall = false) {
+  const startingPoint = liveCall ? 'Please provide a starting point.' : 'You can enter a starting point instead.';
+  if (error?.code === 1) {
+    return `Location permission was denied. Allow it in your browser site settings. ${startingPoint}`;
+  }
+  if (error?.code === 2) {
+    return `Your device could not determine a location. Check its location services. ${startingPoint}`;
+  }
+  if (error?.code === 3) {
+    return `The location request timed out. Try again. ${startingPoint}`;
+  }
+  return `Could not access your current location. Check browser permissions. ${startingPoint}`;
+}
+
+function handoffMapRouteToParent(route) {
+  if (window.parent === window) {
+    console.error('Could not hand off the AI route because the chat is not inside the Yola app.');
+    return;
+  }
+  window.parent.postMessage({ type: 'yola-open-map-route', route }, window.location.origin);
+}
+
 async function completeChatRequest(requestBody, aiMsg, bodyEl, thread) {
   const controller = new AbortController();
   state.currentAbort = controller;
   const sendButton = $('#send-btn');
   if (sendButton) sendButton.disabled = true;
+  let mapRoute = null;
 
   try {
     const res = await fetch(buildApiUrl('/api/chat'), {
@@ -478,6 +567,22 @@ async function completeChatRequest(requestBody, aiMsg, bodyEl, thread) {
       throw error;
     }
 
+    const routeHeader = res.headers.get('X-Yola-Map-Route');
+    if (routeHeader) {
+      try {
+        mapRoute = JSON.parse(decodeURIComponent(routeHeader));
+        aiMsg.mapRoute = {
+          origin: mapRoutePointLabel(mapRoute.origin, 'Starting point'),
+          destination: mapRoutePointLabel(mapRoute.destination, 'Destination'),
+          travelMode: mapRoute.travelMode,
+          distance: mapRoute.distance,
+          duration: mapRoute.duration,
+        };
+      } catch (error) {
+        console.error('Could not read the calculated map route hand-off:', error);
+      }
+    }
+
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let acc = '';
@@ -494,8 +599,11 @@ async function completeChatRequest(requestBody, aiMsg, bodyEl, thread) {
       aiMsg.content = '_(no response)_';
       bodyEl.innerHTML = renderMarkdown(aiMsg.content);
     }
+    if (aiMsg.mapRoute) appendMapRouteMetrics(bodyEl, aiMsg.mapRoute);
+    aiMsg.status = 'complete';
   } catch (err) {
     console.error(err);
+    aiMsg.status = 'error';
     if (err.provider === 'gemini' && err.modelUnavailable) {
       const modelSelect = $('#model-select');
       const selectedModel = Array.from(modelSelect?.options || []).find((option) => option.value === requestBody.model);
@@ -518,11 +626,16 @@ async function completeChatRequest(requestBody, aiMsg, bodyEl, thread) {
   } finally {
     state.currentAbort = null;
     if (sendButton) sendButton.disabled = false;
+    if (aiMsg.status === 'loading') aiMsg.status = 'complete';
     thread.updatedAt = Date.now();
     saveThreads();
     renderThreads();
+    renderActive();
     if (state.liveCall.active && aiMsg.content && !aiMsg.content.startsWith('⚠️')) {
       speakAndContinue(aiMsg.content);
+    }
+    if (mapRoute && aiMsg.content && !aiMsg.content.startsWith('⚠️')) {
+      handoffMapRouteToParent(mapRoute);
     }
   }
 }
@@ -574,6 +687,7 @@ async function sendMessage() {
     id: 'm_' + Math.random().toString(36).slice(2, 10),
     role: 'assistant',
     content: '',
+    status: 'loading',
     createdAt: Date.now(),
   };
   t.messages.push(aiMsg);
@@ -630,6 +744,19 @@ async function sendMessage() {
       },
       ...requestBody.messages,
     ];
+  }
+
+  const previousAssistantReply = t.messages.slice(0, -2).reverse().find((message) => message.role === 'assistant')?.content || '';
+  const confirmsLocationOffer = /^(yes|yeah|yep|sure|okay|ok|please do|go ahead)\b/i.test(text.trim()) &&
+    window.YolaMapLocationIntent.assistantOfferedCurrentLocation(previousAssistantReply);
+  if (window.YolaMapLocationIntent.isCurrentLocationRequest(text) || confirmsLocationOffer) {
+    showToast('Requesting your current location…', 25000);
+    const locationResult = await getCurrentBrowserLocation();
+    requestBody.mapContext = {
+      currentLocation: locationResult.location || undefined,
+      currentLocationUnavailable: !locationResult.location,
+      currentLocationError: locationResult.errorCode || undefined,
+    };
   }
 
   await completeChatRequest(requestBody, aiMsg, bodyEl, t);
@@ -886,6 +1013,16 @@ async function startLiveCall() {
     lc.lastAudioFrameLength = 0;
     lc.lastAudioSampleRate = 0;
     lc.lastPcmSampleCount = 0;
+    lc.currentLocation = null;
+    lc.locationRequestPending = false;
+    lc.pendingMapRoute = null;
+    clearTimeout(lc.mapRouteHandoffTimer);
+    lc.mapRouteHandoffTimer = null;
+    const liveMapResult = $('#live-call-map-result');
+    if (liveMapResult) {
+      liveMapResult.textContent = '';
+      liveMapResult.hidden = true;
+    }
     lc.stream = stream;
     lc.socket = socket;
     lc.seconds = 0;
@@ -1054,11 +1191,33 @@ function scheduleLiveMicrophoneEnable(lc, delay) {
 function handleLiveMessage(lc, rawData) {
   let message;
   try { message = JSON.parse(rawData); } catch { return; }
+  if (message.type === 'map-location-request') {
+    requestLiveCurrentLocation(lc);
+    return;
+  }
+  if (message.type === 'map-route-ready') {
+    if (!message.route || typeof message.route.distance !== 'string' ||
+      typeof message.route.duration !== 'string') {
+      console.error('Gemini Live returned an invalid route hand-off.');
+      showToast('The route could not be opened. Please try asking for directions again.');
+      return;
+    }
+    const result = $('#live-call-map-result');
+    if (result) {
+      const originLabel = mapRoutePointLabel(message.route.origin, 'Starting point');
+      const destinationLabel = mapRoutePointLabel(message.route.destination, 'Destination');
+      result.textContent = `${originLabel} → ${destinationLabel}: ${message.route.distance} · ${message.route.duration}. Opening the route on the map after this response…`;
+      result.hidden = false;
+    }
+    lc.pendingMapRoute = message.route;
+    scheduleLiveMapHandoff(lc, 20000);
+    return;
+  }
   if (message.type === 'live-ready') {
     const configuredModel = window.AI_LIVE_MODEL || 'gemini-3.8-live';
     const model = configuredModel.startsWith('models/') ? configuredModel : `models/${configuredModel}`;
     const safeModel = /gemini-(3\.8-live|3\.5-live-translate-preview)/.test(model) ? model : 'models/gemini-3.8-live';
-    lc.socket.send(JSON.stringify({
+    const setupPayload = {
       setup: {
         model: safeModel,
         generationConfig: {
@@ -1077,9 +1236,16 @@ function handleLiveMessage(lc, rawData) {
           }
         },
         proactivity: { proactiveAudio: true },
-        systemInstruction: { parts: [{ text: 'You are the single Yola AI Info Hub voice assistant speaking to the current caller. Use one consistent voice and a consistent, natural speaking style. The only supported spoken languages are English and Hausa. Respond to speech only when the caller is speaking English or Hausa. Ignore speech in all other languages and ask the caller in English or Hausa to repeat. When the caller mixes languages, respond only if the request is understandable in English or Hausa. Reply in the same supported language the caller used. Respond only to clear speech directed to you; ignore unrelated conversations, television, and other background voices. If the caller’s request is unclear, ask them to repeat instead of replying to background speech. Be concise and helpful. For questions about specific Yola places, schools, professionals, services, community information, events, or announcements, search the published project database with search_project_database before answering. Use only its public records, never claim you checked the database unless the tool succeeds, and do not invent local details.' }] }
+        systemInstruction: { parts: [{ text: 'You are the single Yola AI Info Hub voice assistant speaking to the current caller. Use one consistent voice and a consistent, natural speaking style. The only supported spoken languages are English, Hausa, Fulfulde, Arabic, French, Yoruba, Igbo and Nigerian Pidgin (But try understanding of the spoken words in English and Hausa from the user\'s voice because they are more likely to speak in the two languages, it\s only if you can\'t figure out the spoken words in the two English and Hausa, then you proceed to understanding them in the other listed languages). Respond to speech only when the caller is speaking in one of the listed eight languages. Ignore speech in all other languages and ask the caller in English or Hausa to repeat. When the caller mixes languages, respond only if the request is understandable in one of the eight languages. Reply in the same supported language the caller used. Respond only to clear speech directed to you; ignore unrelated conversations, television, and other background voices. If the caller’s request is unclear, ask them to repeat instead of replying to background speech. Be concise and helpful. For questions about specific Yola places, schools, professionals, services, community information, events, or announcements, search the published project database with search_project_database before answering. Use only its public records, never claim you checked the database unless the tool succeeds, and do not invent local details.' }] }
       }
-    }));
+    };
+    setupPayload.setup.systemInstruction.parts.push({
+      text: 'For trips, directions, distance, or travel-time requests, call calculate_map_route when both origin and destination are known. Default to driving unless the caller asks to walk or cycle. State the function result exactly and never estimate. Offer route help when a trip makes it useful; ask for missing details and suggest the user may choose their current location. If current location is requested, wait for the user-controlled browser permission. On success, the app will show the result and open the drawn route in NaviInfo.'
+    });
+    setupPayload.setup.systemInstruction.parts.push({
+      text: 'When an origin is missing, ask whether the caller wants the app to request browser location permission or whether they prefer to provide a starting point. Do not imply that a permission prompt is already open; the app can only request location after the caller responds. Do not claim you cannot access location before that has been attempted. If permission is declined or location is unavailable, ask the caller to provide a starting point.'
+    });
+    lc.socket.send(JSON.stringify(setupPayload));
     showToast('Live call started — speak whenever you like.');
     return;
   }
@@ -1139,9 +1305,63 @@ function handleLiveMessage(lc, rawData) {
     const remainingAudioMs = lc.outputContext
       ? Math.max(0, lc.outputTime - lc.outputContext.currentTime) * 1000
       : 0;
+    if (lc.pendingMapRoute) scheduleLiveMapHandoff(lc, remainingAudioMs + 250);
     lc.greetingPending = false;
     scheduleLiveMicrophoneEnable(lc, remainingAudioMs + 250);
   }
+}
+
+function scheduleLiveMapHandoff(lc, delay) {
+  clearTimeout(lc.mapRouteHandoffTimer);
+  lc.mapRouteHandoffTimer = setTimeout(() => {
+    lc.mapRouteHandoffTimer = null;
+    const route = lc.pendingMapRoute;
+    lc.pendingMapRoute = null;
+    if (route) handoffMapRouteToParent(route);
+  }, Math.max(0, delay));
+}
+
+function requestLiveCurrentLocation(lc) {
+  if (lc.currentLocation) {
+    sendLiveLocationMessage(lc, { mapLocation: lc.currentLocation });
+    return;
+  }
+  if (lc.locationRequestPending) return;
+  if (!navigator.geolocation) {
+    showToast('Location is unavailable here. Open Yola over HTTPS or provide a starting point.');
+    sendLiveLocationMessage(lc, { mapLocationError: 'unsupported' });
+    return;
+  }
+
+  lc.locationRequestPending = true;
+  showToast('Requesting permission to use your current location…', 25000);
+  navigator.geolocation.getCurrentPosition((position) => {
+    if (!lc.active) return;
+    lc.locationRequestPending = false;
+    const lat = Number(position.coords.latitude);
+    const lng = Number(position.coords.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+      lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      console.error('Browser geolocation returned invalid coordinates.');
+      showToast('Your browser returned an invalid location. Please provide a starting point.');
+      sendLiveLocationMessage(lc, { mapLocationError: 'invalid' });
+      return;
+    }
+    lc.currentLocation = { lat, lng, label: 'My current location' };
+    sendLiveLocationMessage(lc, { mapLocation: lc.currentLocation });
+  }, (error) => {
+    if (!lc.active) return;
+    lc.locationRequestPending = false;
+    console.warn('Could not access the current location for the live call:', error);
+    showToast(locationErrorMessage(error, true));
+    sendLiveLocationMessage(lc, { mapLocationError: 'permission-denied' });
+  }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 120000 });
+}
+
+function sendLiveLocationMessage(lc, message) {
+  if (!lc.socket || lc.socket.readyState !== WebSocket.OPEN) return false;
+  lc.socket.send(JSON.stringify(message));
+  return true;
 }
 
 function stopLiveAudioPlayback(lc) {
@@ -1221,6 +1441,11 @@ function endLiveCall() {
   lc.inputReady = false;
   lc.greetingPending = false;
   lc.userAudioEnabled = false;
+  lc.currentLocation = null;
+  lc.locationRequestPending = false;
+  lc.pendingMapRoute = null;
+  clearTimeout(lc.mapRouteHandoffTimer);
+  lc.mapRouteHandoffTimer = null;
   lc.micEnableTimer = null;
   lc.playbackStarted = false;
   lc.outputTime = 0;
@@ -1242,6 +1467,11 @@ function streamCleanup(lc) {
   lc.outputContext = null;
   lc.greetingPending = false;
   lc.userAudioEnabled = false;
+  lc.currentLocation = null;
+  lc.locationRequestPending = false;
+  lc.pendingMapRoute = null;
+  clearTimeout(lc.mapRouteHandoffTimer);
+  lc.mapRouteHandoffTimer = null;
   lc.micEnableTimer = null;
   lc.playbackStarted = false;
 }

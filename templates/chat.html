@@ -437,6 +437,26 @@ html[data-theme="dark"] .bubble a { color: var(--saffron); }
 }
 .live-status { font-size: 0.85rem; font-weight: 600; }
 .call-duration { font-variant-numeric: tabular-nums; color: var(--muted); margin-left: auto; }
+.live-map-result {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.84rem;
+}
+.map-route-metrics {
+  display: grid;
+  gap: 3px;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.84rem;
+}
+.map-route-metrics span { color: var(--muted); }
 
 .composer {
   display: flex; align-items: flex-end; gap: 6px;
@@ -705,6 +725,7 @@ html[data-theme="dark"] .thread-list::-webkit-scrollbar-thumb { background: rgba
           <button class="ghost-btn danger" id="live-mute-btn" title="Mute">Mute</button>
           <button class="ghost-btn danger" id="live-end-btn" title="End call">End</button>
         </div>
+        <div class="live-map-result" id="live-call-map-result" role="status" aria-live="polite" hidden></div>
         <form class="composer" id="composer" autocomplete="off">
           <button type="button" class="icon-btn compose-btn" id="record-btn" title="Record voice">
             <svg viewBox="0 0 24 24" width="19" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
@@ -753,6 +774,7 @@ html[data-theme="dark"] .thread-list::-webkit-scrollbar-thumb { background: rgba
   <script src="../scripts/apiConfig.js"></script>
   <script type="module" src="/app.js"></script>
   <script src="/scripts/i18n.js" defer></script>
-  <script src="/components/AI/chatHandler.js?v=20261129-live-en-ha-voice-note-status" defer></script>
+  <script src="/components/AI/mapLocationIntent.js?v=20261204-location-retry" defer></script>
+  <script src="/components/AI/chatHandler.js?v=20261204-location-retry" defer></script>
 </body>
 </html>

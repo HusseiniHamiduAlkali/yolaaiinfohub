@@ -1,4 +1,3 @@
-.dealz-header-links { display: flex; flex: 0 0 auto; gap: .6rem; }
 .dealz-admin { display: grid; gap: 1rem; }
 .dealz-admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .dealz-admin-toolbar p { margin: 0; color: var(--muted); font-size: .8rem; }
@@ -46,8 +45,6 @@
   .dealz-admin-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .dealz-header-links { width: 100%; }
-  .dealz-header-links .back-link { flex: 1 1 auto; }
   .dealz-admin-stats, .dealz-admin-fields { grid-template-columns: 1fr; }
   .dealz-admin-toolbar { align-items: stretch; flex-direction: column; }
   .dealz-admin-record, .dealz-admin-form { padding: 1rem; }

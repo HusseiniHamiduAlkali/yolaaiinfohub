@@ -77,6 +77,7 @@ const { searchProjectDatabase } = require('./server/liveDatabaseSearch');
 const { categories: professionalCategories, areas: professionalAreas, normalizeArea, slugify } = require('./server/professionalTaxonomy');
 const { isConfigured: isCloudinaryConfigured, uploadImage: uploadCloudinaryImage } = require('./server/cloudinary');
 const { parseLanguages, translateUniqueTexts } = require('./scripts/translationHelpers');
+const { calculateMapRoute, isCurrentLocation } = require('./server/mapRoutes');
 const LIVE_DATABASE_SEARCH_TOOL = {
   functionDeclarations: [{
     name: 'search_project_database',
@@ -90,6 +91,38 @@ const LIVE_DATABASE_SEARCH_TOOL = {
         },
       },
       required: ['query'],
+    },
+  }],
+};
+const MAP_ROUTE_FUNCTION_NAME = 'calculate_map_route';
+const OPENAI_MAP_ROUTE_TOOL = {
+  type: 'function',
+  function: {
+    name: MAP_ROUTE_FUNCTION_NAME,
+    description: 'Calculate verified distance and travel time for a route. Call only when both the starting point and destination are known; ask for missing details instead of guessing. Default to driving unless the user asks to walk or cycle. Use "My current location" only when the user has granted location access.',
+    parameters: {
+      type: 'object',
+      properties: {
+        origin: { type: 'string', description: 'Starting address or "My current location" when permission was granted.' },
+        destination: { type: 'string', description: 'Destination address or place name.' },
+        travelMode: { type: 'string', enum: ['DRIVING', 'WALKING', 'BICYCLING'] },
+      },
+      required: ['origin', 'destination'],
+    },
+  },
+};
+const GEMINI_MAP_ROUTE_TOOL = {
+  functionDeclarations: [{
+    name: MAP_ROUTE_FUNCTION_NAME,
+    description: OPENAI_MAP_ROUTE_TOOL.function.description,
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        origin: { type: 'STRING', description: 'Starting address or "My current location" when permission was granted.' },
+        destination: { type: 'STRING', description: 'Destination address or place name.' },
+        travelMode: { type: 'STRING', enum: ['DRIVING', 'WALKING', 'BICYCLING'] },
+      },
+      required: ['origin', 'destination'],
     },
   }],
 };
@@ -844,11 +877,41 @@ app.use(helmet({
   // The current public pages contain inline bootstrap scripts and inline event
   // handlers.  Allow those first-party scripts to execute while the pages are
   // progressively moved to external scripts; do not permit arbitrary remote
-  // scripts. TensorFlow is the one intentional third-party script dependency.
+  // scripts. Google Maps and TensorFlow are the intentional third-party
+  // script dependencies.
   contentSecurityPolicy: {
     directives: {
-      scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net'],
-      scriptSrcAttr: ["'unsafe-inline'"]
+      scriptSrc: [
+        "'self'",
+        "'unsafe-inline'",
+        'https://cdn.jsdelivr.net',
+        'https://maps.googleapis.com',
+        'https://maps.gstatic.com'
+      ],
+      scriptSrcAttr: ["'unsafe-inline'"],
+      connectSrc: [
+        "'self'",
+        'http://localhost:*',
+        'http://127.0.0.1:*',
+        'https://yolaaiinfohub-authentication.onrender.com',
+        'https://*.googleapis.com',
+        'https://*.gstatic.com',
+        'https://*.google.com',
+        'data:',
+        'blob:'
+      ],
+      imgSrc: [
+        "'self'",
+        'data:',
+        'blob:',
+        'https://*.googleapis.com',
+        'https://*.gstatic.com',
+        'https://*.google.com'
+      ],
+      frameSrc: ["'self'", 'https://*.google.com'],
+      fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      workerSrc: ["'self'", 'blob:']
     }
   }
 }));
@@ -1357,9 +1420,25 @@ async function fetchGoogleSearchGrounding(query) {
   }
 }
 
-async function buildLocalKnowledgePrompt(messages) {
+async function buildLocalKnowledgePrompt(messages, mapContext = {}) {
   const knowledge = readLocalKnowledgeBase();
-  if (!knowledge.text) return messages;
+  const mapAssistantInstruction = 'For requests about route directions, distance, or travel time, use the calculate_map_route function when both endpoints are known. Default to driving unless the user asks to walk or cycle. State its returned distance and duration exactly; never estimate them. If a trip/destination makes route help useful, offer it. Do not call the function with missing endpoints; ask for the missing starting point/destination and explicitly ask whether the user wants the app to request browser location permission or whether they prefer to type an origin. Do not imply that a permission prompt is already open; the app can only request location after the user responds. Do not claim that you cannot access location before the user has tried that option. If the user declines or permission fails, ask them to type a starting point. If route calculation succeeds, tell the user the measured distance and time and that the map is opening; the app will open the drawn route automatically.';
+  const locationErrorInstructions = {
+    'permission-denied': 'The browser or operating system explicitly denied location permission. Ask the user to check both browser site permission and operating-system location permission, or type a starting point.',
+    'position-unavailable': 'The browser permission request did not report a denial, but the operating system/browser could not determine coordinates. Do not tell the user to enable browser site permission again. Suggest checking operating-system location services and retrying, or typing a starting point.',
+    timeout: 'The browser location request timed out. Suggest retrying or typing a starting point; do not claim permission was denied.',
+    unsupported: 'Browser location is unavailable in this context. Suggest using HTTPS or typing a starting point.',
+    invalid: 'The browser returned invalid coordinates. Ask the user to retry or type a starting point.',
+  };
+  const mapContextInstruction = mapContext.currentLocation
+    ? ' The user granted browser location access for this request. You may use "My current location" as the route origin when appropriate. Never reveal the coordinates.'
+    : mapContext.currentLocationUnavailable
+      ? ` The user requested current location, but the request did not return usable coordinates. ${locationErrorInstructions[mapContext.currentLocationError] || 'Ask them to retry or type a starting point. Do not assume browser permission was denied.'}`
+      : '';
+  if (!knowledge.text) {
+    const mapPrompt = `You are Yola AI assistant. ${mapAssistantInstruction}${mapContextInstruction}`;
+    return [{ role: 'user', parts: [{ type: 'text', text: mapPrompt }] }].concat(messages || []);
+  }
 
   const userQuery = extractUserQuery(messages);
   const relevantKnowledge = getRelevantKnowledgeSnippet(userQuery, knowledge);
@@ -1390,8 +1469,8 @@ async function buildLocalKnowledgePrompt(messages) {
   2. If the local files contain relevant information, answer from those files first and say that the answer is based on the local project data.
   3. If the local files do not contain enough information, use your general knowledge and say that you are supplementing with general knowledge.
   4. If web grounding results are available, use them to support current or factual answers and mention the relevant source briefly when helpful.
-  5. Do not claim that the local data is empty unless you have checked it and found no relevant match.
-  6. If you see a relevant local excerpt, use it directly rather than listing file names or file paths.${clinicHint}
+  5. If you see a relevant local excerpt, use it directly rather than listing file names or file paths.${clinicHint}
+  6. ${mapAssistantInstruction}${mapContextInstruction}
 
 USER QUESTION:
 ${userQuery || 'No specific question provided.'}
@@ -1407,10 +1486,44 @@ function extractGeminiText(data) {
   return parts.map((part) => part.text || '').join('').trim();
 }
 
-function sendPlainTextChatResponse(res, content) {
+function sendPlainTextChatResponse(res, content, mapRoute) {
+  if (mapRoute) {
+    res.setHeader('X-Yola-Map-Route', encodeURIComponent(JSON.stringify(mapRoute)));
+    res.setHeader('Access-Control-Expose-Headers', 'X-Yola-Map-Route');
+  }
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.write(content || '_(no response)_');
   res.end();
+}
+
+function mapRouteModelResult(route) {
+  const pointLabel = (point) => typeof point === 'string'
+    ? point
+    : point && typeof point.label === 'string'
+      ? point.label
+      : 'My current location';
+  return {
+    origin: pointLabel(route.origin),
+    destination: pointLabel(route.destination),
+    travelMode: route.travelMode,
+    distance: route.distance,
+    duration: route.duration,
+    distanceMeters: route.distanceMeters,
+    durationMillis: route.durationMillis,
+  };
+}
+
+async function runMapRouteTool(args, mapContext = {}) {
+  try {
+    const route = await calculateMapRoute(args, {
+      apiKey: process.env.MAPS_SERVER_API_KEY || process.env.MAPS_API_KEY,
+      currentLocation: mapContext.currentLocation,
+    });
+    return { route, result: mapRouteModelResult(route) };
+  } catch (error) {
+    console.error('AI map route calculation failed:', error.message || error);
+    return { error: error.message || 'The route could not be calculated.' };
+  }
 }
 
 function buildLocalFallbackReply(messages) {
@@ -1440,7 +1553,7 @@ function buildLocalFallbackReply(messages) {
   return `I was unable to reach the external AI service, so I am answering using the local project data for your request: "${query}". Here is the most relevant local excerpt:\n\n${relevantKnowledge}`;
 }
 
-async function callGeminiGenerate(apiKey, model, geminiMessages) {
+async function callGeminiGenerate(apiKey, model, geminiMessages, useMapTools = true) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), GEMINI_REQUEST_TIMEOUT_MS);
   try {
@@ -1450,6 +1563,7 @@ async function callGeminiGenerate(apiKey, model, geminiMessages) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: geminiMessages,
+        ...(useMapTools ? { tools: [GEMINI_MAP_ROUTE_TOOL] } : {}),
         generationConfig: {
           temperature: 0.7,
           maxOutputTokens: 2000,
@@ -1482,22 +1596,22 @@ async function callGeminiGenerate(apiKey, model, geminiMessages) {
 // Supports: OpenAI (GPT-5.5, GPT-5-mini) and Google (Gemini 2.5 Flash, Gemini 2.5 Pro)
 app.post('/api/chat', async (req, res) => {
   try {
-    const { model, messages } = req.body;
+    const { model, messages, mapContext = {} } = req.body;
 
     if (!model || !messages) {
       return res.status(400).json({ error: 'Missing model or messages' });
     }
 
-    const contextualMessages = await buildLocalKnowledgePrompt(messages);
+    const contextualMessages = await buildLocalKnowledgePrompt(messages, mapContext);
 
     if (OPENROUTER_MODEL_IDS.has(model)) {
-      return handleOpenRouterChat(req, res, model, contextualMessages);
+      return handleOpenRouterChat(req, res, model, contextualMessages, mapContext);
     }
     if (model.startsWith('openai/')) {
-      return handleOpenAIChat(req, res, model, contextualMessages);
+      return handleOpenAIChat(req, res, model, contextualMessages, mapContext);
     }
     if (model.startsWith('google/')) {
-      return handleGeminiChat(req, res, model, contextualMessages);
+      return handleGeminiChat(req, res, model, contextualMessages, mapContext);
     }
 
     return res.status(400).json({ error: `Unknown model provider: ${model}` });
@@ -1557,7 +1671,7 @@ app.get('/api/local-knowledge-files', (req, res) => {
   }
 });
 
-async function handleOpenRouterChat(req, res, model, messages) {
+async function handleOpenRouterChat(req, res, model, messages, mapContext = {}) {
   const apiKey = process.env.OPEN_ROUTER_API_KEY;
   if (!apiKey) {
     return res.status(500).json({
@@ -1571,25 +1685,27 @@ async function handleOpenRouterChat(req, res, model, messages) {
       role: message.role === 'user' ? 'user' : 'assistant',
       content: openaiContentFromParts(message.parts),
     }));
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const request = (conversation, tools = true) => fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model,
-        messages: openrouterMessages,
+        messages: conversation,
         max_tokens: 2000,
+        ...(tools ? { tools: [OPENAI_MAP_ROUTE_TOOL], tool_choice: 'auto' } : {}),
       }),
     });
 
-    const rawText = await response.text();
-    let data;
-    try {
-      data = rawText ? JSON.parse(rawText) : {};
-    } catch {
-      data = { error: { message: rawText } };
+    let response = await request(openrouterMessages);
+    let rawText = await response.text();
+    let data = parseProviderResponse(rawText);
+    if (!response.ok) {
+      const errorText = String(data?.error?.message || data?.message || rawText || '');
+      if (response.status === 400 && /tool|function|unsupported/i.test(errorText)) {
+        response = await request(openrouterMessages, false);
+        rawText = await response.text();
+        data = parseProviderResponse(rawText);
+      }
     }
 
     if (!response.ok) {
@@ -1602,6 +1718,49 @@ async function handleOpenRouterChat(req, res, model, messages) {
       });
     }
 
+    let routeHandoff = null;
+    const firstMessage = data?.choices?.[0]?.message;
+    if (Array.isArray(firstMessage?.tool_calls) && firstMessage.tool_calls.length) {
+      openrouterMessages.push(firstMessage);
+      for (const toolCall of firstMessage.tool_calls) {
+        if (toolCall?.function?.name !== MAP_ROUTE_FUNCTION_NAME) {
+          openrouterMessages.push({
+            role: 'tool',
+            tool_call_id: toolCall.id,
+            content: JSON.stringify({ error: 'This function is not available.' }),
+          });
+          continue;
+        }
+        let args;
+        try {
+          args = JSON.parse(toolCall.function.arguments || '{}');
+        } catch {
+          args = null;
+        }
+        const result = args
+          ? await runMapRouteTool(args, mapContext)
+          : { error: 'The route function arguments were invalid. Ask the user for the route details again.' };
+        if (result.route) routeHandoff = result.route;
+        openrouterMessages.push({
+          role: 'tool',
+          tool_call_id: toolCall.id,
+          content: JSON.stringify(result.result ? { route: result.result } : { error: result.error }),
+        });
+      }
+
+      response = await request(openrouterMessages, false);
+      rawText = await response.text();
+      data = parseProviderResponse(rawText);
+      if (!response.ok) {
+        const status = response.status >= 400 && response.status <= 599 ? response.status : 502;
+        return res.status(status).json({
+          error: data?.error?.message || data?.message || 'OpenRouter could not complete the route response.',
+          provider: 'openrouter',
+          quotaExceeded: status === 402 || status === 429,
+        });
+      }
+    }
+
     const content = data?.choices?.[0]?.message?.content;
     if (typeof content !== 'string' || !content.trim()) {
       return res.status(502).json({
@@ -1609,7 +1768,7 @@ async function handleOpenRouterChat(req, res, model, messages) {
         provider: 'openrouter',
       });
     }
-    return sendPlainTextChatResponse(res, content);
+    return sendPlainTextChatResponse(res, content, routeHandoff);
   } catch (error) {
     console.error('OpenRouter handler error:', error.message);
     return res.status(502).json({
@@ -1619,8 +1778,16 @@ async function handleOpenRouterChat(req, res, model, messages) {
   }
 }
 
+function parseProviderResponse(rawText) {
+  try {
+    return rawText ? JSON.parse(rawText) : {};
+  } catch {
+    return { error: { message: rawText } };
+  }
+}
+
 // ============ OPENAI HANDLER ============
-async function handleOpenAIChat(req, res, model, messages) {
+async function handleOpenAIChat(req, res, model, messages, mapContext = {}) {
   const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 
   if (!OPENAI_API_KEY) {
@@ -1638,7 +1805,7 @@ async function handleOpenAIChat(req, res, model, messages) {
       content: openaiContentFromParts(msg.parts),
     }));
 
-    const response = await fetch(`${openaiBaseUrl.replace(/\/$/, '')}/chat/completions`, {
+    const request = (conversation, tools = true) => fetch(`${openaiBaseUrl.replace(/\/$/, '')}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1646,29 +1813,71 @@ async function handleOpenAIChat(req, res, model, messages) {
       },
       body: JSON.stringify({
         model: actualModel,
-        messages: openaiMessages,
+        messages: conversation,
         temperature: 0.7,
         max_tokens: 2000,
         stream: false,
+        ...(tools ? { tools: [OPENAI_MAP_ROUTE_TOOL], tool_choice: 'auto' } : {}),
       }),
     });
 
-    const rawText = await response.text();
-    let data = null;
-    try {
-      data = rawText ? JSON.parse(rawText) : null;
-    } catch {
-      data = { raw: rawText };
+    let response = await request(openaiMessages);
+    let rawText = await response.text();
+    let data = parseProviderResponse(rawText);
+    if (!response.ok && response.status === 400 &&
+      /tool|function|unsupported/i.test(String(data?.error?.message || rawText || ''))) {
+      response = await request(openaiMessages, false);
+      rawText = await response.text();
+      data = parseProviderResponse(rawText);
     }
-
     if (!response.ok) {
       console.error('OpenAI API error:', data);
       const fallback = buildLocalFallbackReply(messages);
       return sendPlainTextChatResponse(res, fallback);
     }
 
+    let routeHandoff = null;
+    const firstMessage = data?.choices?.[0]?.message;
+    if (Array.isArray(firstMessage?.tool_calls) && firstMessage.tool_calls.length) {
+      openaiMessages.push(firstMessage);
+      for (const toolCall of firstMessage.tool_calls) {
+        if (toolCall?.function?.name !== MAP_ROUTE_FUNCTION_NAME) {
+          openaiMessages.push({
+            role: 'tool',
+            tool_call_id: toolCall.id,
+            content: JSON.stringify({ error: 'This function is not available.' }),
+          });
+          continue;
+        }
+        let args;
+        try {
+          args = JSON.parse(toolCall.function.arguments || '{}');
+        } catch {
+          args = null;
+        }
+        const result = args
+          ? await runMapRouteTool(args, mapContext)
+          : { error: 'The route function arguments were invalid. Ask the user for the route details again.' };
+        if (result.route) routeHandoff = result.route;
+        openaiMessages.push({
+          role: 'tool',
+          tool_call_id: toolCall.id,
+          content: JSON.stringify(result.result ? { route: result.result } : { error: result.error }),
+        });
+      }
+
+      response = await request(openaiMessages, false);
+      rawText = await response.text();
+      data = parseProviderResponse(rawText);
+      if (!response.ok) {
+        console.error('OpenAI route response error:', data);
+        const fallback = buildLocalFallbackReply(messages);
+        return sendPlainTextChatResponse(res, fallback);
+      }
+    }
+
     const content = data?.choices?.[0]?.message?.content || '';
-    sendPlainTextChatResponse(res, typeof content === 'string' ? content : JSON.stringify(content));
+    sendPlainTextChatResponse(res, typeof content === 'string' ? content : JSON.stringify(content), routeHandoff);
   } catch (error) {
     console.error('OpenAI handler error:', error);
     const fallback = buildLocalFallbackReply(messages);
@@ -1677,7 +1886,7 @@ async function handleOpenAIChat(req, res, model, messages) {
 }
 
 // ============ GEMINI HANDLER ============
-async function handleGeminiChat(req, res, model, messages) {
+async function handleGeminiChat(req, res, model, messages, mapContext = {}) {
   const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
 
   if (!GEMINI_API_KEY) {
@@ -1717,14 +1926,40 @@ async function handleGeminiChat(req, res, model, messages) {
           continue;
         }
 
-        const content = extractGeminiText(data);
+        let routeHandoff = null;
+        let content = extractGeminiText(data);
+        const candidateContent = data?.candidates?.[0]?.content;
+        const functionCall = candidateContent?.parts?.find((part) => part?.functionCall)?.functionCall;
+        if (functionCall?.name === MAP_ROUTE_FUNCTION_NAME) {
+          const result = await runMapRouteTool(functionCall.args || {}, mapContext);
+          routeHandoff = result.route || null;
+          const followUpMessages = geminiMessages.concat(
+            candidateContent,
+            {
+              role: 'user',
+              parts: [{
+                functionResponse: {
+                  name: MAP_ROUTE_FUNCTION_NAME,
+                  response: result.result ? { route: result.result } : { error: result.error },
+                },
+              }],
+            },
+          );
+          const followUp = await callGeminiGenerate(GEMINI_API_KEY, candidateModel, followUpMessages, false);
+          if (!followUp.response.ok) {
+            lastFailure = new Error(`Gemini route response returned ${followUp.response.status}`);
+            console.error(`Gemini route response failed for ${candidateModel}:`, followUp.data);
+            continue;
+          }
+          content = extractGeminiText(followUp.data);
+        }
         if (!content) {
           lastFailure = new Error('Gemini returned an empty response');
           console.error(`Gemini returned an empty response for ${candidateModel}`);
           continue;
         }
 
-        return sendPlainTextChatResponse(res, content);
+        return sendPlainTextChatResponse(res, content, routeHandoff);
       } catch (error) {
         lastFailure = error;
         console.error(`Gemini request failed for ${candidateModel}:`, error.message || error);
@@ -5971,9 +6206,15 @@ app.use('/api/dealz', (req, res, next) => {
 app.use('/api/nipost', nipostRouter);
 
 const dealzPublicDir = path.join(__dirname, 'components', 'dealzinfo', 'public');
+const dealzAppPages = new Set([
+  'index', 'prices', 'compare', 'trends', 'currency', 'calendar',
+  'businesses', 'business', 'watchlist', 'submit', 'admin-tools', 'markets', 'market',
+  'map', 'history', 'alerts',
+]);
 app.use((req, res, next) => {
   if (req.method !== 'GET') return next();
   let requested;
+  let serveDealzAppShell = false;
   try {
     if (req.path === '/dealzinfo' || req.path === '/dealzinfo/') {
       requested = path.join(dealzPublicDir, 'index.html');
@@ -5989,9 +6230,28 @@ app.use((req, res, next) => {
   } catch (_error) {
     return next();
   }
-  if (!requested.startsWith(__dirname + path.sep) || !fs.existsSync(requested) || !fs.statSync(requested).isFile()) return next();
+  if (!requested.startsWith(__dirname + path.sep)) return next();
+  if (!fs.existsSync(requested) || !fs.statSync(requested).isFile()) {
+    const page = req.path === '/dealzinfo' || req.path === '/dealzinfo/'
+      ? 'index'
+      : req.path.match(/^\/dealzinfo\/([a-z0-9-]+)\.html$/i)?.[1]?.toLowerCase();
+    if (!dealzAppPages.has(page)) return next();
+    const query = new URLSearchParams(req.url.split('?')[1] || '');
+    if (query.get('section') !== 'dealzinfo' || query.get('dealzPage') !== page) {
+      query.set('section', 'dealzinfo');
+      query.set('dealzPage', page);
+      return res.redirect(302, `${req.path}?${query.toString()}`);
+    }
+    requested = path.join(__dirname, 'index.html');
+    serveDealzAppShell = true;
+  }
   fs.readFile(requested, 'utf8', (error, html) => {
-    if (error || /\/scripts\/i18n\.js/.test(html)) return next();
+    if (error) return next();
+    if (serveDealzAppShell) {
+      const output = html.replace(/<head(\s[^>]*)?>/i, '$&\n  <base href="/">');
+      return res.type('html').send(output);
+    }
+    if (/\/scripts\/i18n\.js/.test(html)) return next();
     const loader = '<script src="/scripts/i18n.js"></script>';
     const output = /<\/body>/i.test(html)
       ? html.replace(/<\/body>/i, `  ${loader}\n</body>`)
@@ -6047,12 +6307,59 @@ function startServer(portToUse = PORT) {
       let upstreamMessages = 0;
       let toolCallsInWindow = 0;
       let toolWindowStartedAt = Date.now();
+      let liveCurrentLocation = null;
+      let locationRequestPromise = null;
+      let finishLocationRequest = null;
+      let locationRequestTimer = null;
+
+      function requestLiveLocation() {
+        if (liveCurrentLocation) return Promise.resolve(liveCurrentLocation);
+        if (locationRequestPromise) return locationRequestPromise;
+        if (client.readyState !== WebSocket.OPEN) return Promise.resolve(null);
+
+        locationRequestPromise = new Promise((resolve) => {
+          finishLocationRequest = resolve;
+          locationRequestTimer = setTimeout(() => {
+            locationRequestPromise = null;
+            finishLocationRequest = null;
+            locationRequestTimer = null;
+            resolve(null);
+          }, 15000);
+        });
+        client.send(JSON.stringify({ type: 'map-location-request' }));
+        return locationRequestPromise;
+      }
+
+      function completeLocationRequest(location) {
+        if (!finishLocationRequest) return;
+        clearTimeout(locationRequestTimer);
+        locationRequestTimer = null;
+        const resolve = finishLocationRequest;
+        finishLocationRequest = null;
+        locationRequestPromise = null;
+        resolve(location);
+      }
 
       async function handleLiveToolCall(toolCall) {
         const functionCalls = Array.isArray(toolCall?.functionCalls) ? toolCall.functionCalls : [];
         if (!functionCalls.length || upstream.readyState !== WebSocket.OPEN) return;
 
+        const mapRoutes = [];
         const functionResponses = await Promise.all(functionCalls.map(async (functionCall) => {
+          if (functionCall.name === MAP_ROUTE_FUNCTION_NAME) {
+            let currentLocation = liveCurrentLocation;
+            if (isCurrentLocation(functionCall.args?.origin) && !currentLocation) {
+              currentLocation = await requestLiveLocation();
+            }
+            const result = await runMapRouteTool(functionCall.args || {}, { currentLocation });
+            if (result.route) mapRoutes.push(result.route);
+            return {
+              id: functionCall.id,
+              name: functionCall.name,
+              response: result.result ? { route: result.result } : { error: result.error },
+            };
+          }
+
           if (functionCall.name !== 'search_project_database') {
             return {
               id: functionCall.id,
@@ -6107,6 +6414,11 @@ function startServer(portToUse = PORT) {
         if (upstream.readyState === WebSocket.OPEN) {
           upstream.send(JSON.stringify({ toolResponse: { functionResponses } }));
         }
+        mapRoutes.forEach((route) => {
+          if (client.readyState === WebSocket.OPEN) {
+            client.send(JSON.stringify({ type: 'map-route-ready', route }));
+          }
+        });
       }
 
       upstream.on('open', () => {
@@ -6142,24 +6454,42 @@ function startServer(portToUse = PORT) {
       });
       client.on('message', (data, isBinary) => {
         clientMessages++;
-        if (upstream.readyState !== WebSocket.OPEN) return;
         if (!isBinary) {
           try {
             const message = JSON.parse(data.toString());
+            if (message.mapLocation) {
+              const lat = Number(message.mapLocation.lat);
+              const lng = Number(message.mapLocation.lng);
+              if (Number.isFinite(lat) && Number.isFinite(lng) &&
+                lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                liveCurrentLocation = { lat, lng, label: 'My current location' };
+                completeLocationRequest(liveCurrentLocation);
+              } else {
+                completeLocationRequest(null);
+              }
+              return;
+            }
+            if (message.mapLocationError) {
+              completeLocationRequest(null);
+              return;
+            }
+            if (upstream.readyState !== WebSocket.OPEN) return;
             if (message.toolResponse) return;
             if (message.setup) {
-              message.setup.tools = [LIVE_DATABASE_SEARCH_TOOL];
+              message.setup.tools = [LIVE_DATABASE_SEARCH_TOOL, GEMINI_MAP_ROUTE_TOOL];
               return upstream.send(JSON.stringify(message));
             }
           } catch {
             // Forward non-JSON text frames unchanged; Gemini will validate them.
           }
         }
+        if (upstream.readyState !== WebSocket.OPEN) return;
         upstream.send(data, { binary: isBinary });
       });
       client.on('close', (code, reason) => {
         console.warn('Gemini Live client closed:', { code, reason: reason.toString(), clientMessages, upstreamMessages });
         clientClosed = true;
+        completeLocationRequest(null);
         if (upstream.readyState === WebSocket.OPEN || upstream.readyState === WebSocket.CONNECTING) upstream.close();
       });
     });

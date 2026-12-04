@@ -5,6 +5,16 @@ import { daysBetween, directionOf } from "./format.js";
 
 export const pairKey = (commodityId, marketId) => `${commodityId}:${marketId}`;
 
+const priceTypeOf = (record) => record.priceType || "retail";
+const normalizedVariety = (record) => String(record.variety || "").trim().toLocaleLowerCase("en");
+const quoteKey = (record) => [
+  record.commodityId,
+  record.marketId,
+  normalizedVariety(record),
+  record.unit || "",
+  priceTypeOf(record),
+].join(":");
+
 function byDateDesc(a, b) {
   return new Date(b.date).getTime() - new Date(a.date).getTime();
 }
@@ -20,7 +30,7 @@ export function buildQuotes(state, now = new Date()) {
   const markets = new Map(state.markets.map((m) => [m.id, m]));
   const grouped = new Map();
   for (const p of state.prices) {
-    const key = pairKey(p.commodityId, p.marketId);
+    const key = quoteKey(p);
     const list = grouped.get(key);
     if (list) list.push(p);
     else grouped.set(key, [p]);
@@ -41,6 +51,8 @@ export function buildQuotes(state, now = new Date()) {
       change,
       direction: directionOf(change),
       staleDays,
+      variety: record.variety || "",
+      priceType: priceTypeOf(record),
       commodity,
       market,
     });
@@ -52,9 +64,27 @@ export function isStale(staleDays) {
   return staleDays >= 3;
 }
 
-export function compareAcrossMarkets(quotes, commodityId) {
-  const rows = quotes
-    .filter((q) => q.commodity.id === commodityId)
+export function compareAcrossMarkets(quotes, commodityId, options = {}) {
+  const candidates = quotes.filter((q) => q.commodity.id === commodityId && q.record.status === "VERIFIED");
+  if (!candidates.length) return null;
+
+  const dimensions = candidates
+    .filter((q) =>
+      (options.unit === undefined || q.record.unit === options.unit) &&
+      (options.variety === undefined || normalizedVariety(q) === normalizedVariety({ variety: options.variety })) &&
+      (options.priceType === undefined || q.priceType === options.priceType))
+    .sort((a, b) => byDateDesc(a.record, b.record))[0];
+  const unit = options.unit ?? dimensions?.record.unit;
+  const variety = options.variety ?? dimensions?.record.variety ?? "";
+  const priceType = options.priceType ?? dimensions?.priceType ?? "retail";
+  const maxAgeDays = options.maxAgeDays ?? 30;
+  const rows = candidates
+    .filter((q) =>
+      q.record.unit === unit &&
+      normalizedVariety(q.record) === normalizedVariety({ variety }) &&
+      q.priceType === priceType &&
+      q.staleDays <= maxAgeDays &&
+      q.market.catalogueManaged !== false)
     .sort((a, b) => a.record.price - b.record.price);
   if (!rows.length) return null;
   const prices = rows.map((r) => r.record.price);
@@ -63,6 +93,10 @@ export function compareAcrossMarkets(quotes, commodityId) {
   const average = prices.reduce((a, b) => a + b, 0) / prices.length;
   return {
     rows,
+    unit,
+    variety,
+    priceType,
+    maxAgeDays,
     cheapest: rows[0],
     priciest: rows[rows.length - 1],
     min,
@@ -73,14 +107,29 @@ export function compareAcrossMarkets(quotes, commodityId) {
   };
 }
 
-export function trendSeries(state, commodityId, marketId, fromDays, now = new Date()) {
+export function trendSeries(state, commodityId, marketId, fromDays, now = new Date(), options = {}) {
   const cutoff = now.getTime() - fromDays * 86_400_000;
-  const records = state.prices.filter(
+  const candidates = state.prices.filter(
     (p) =>
       p.commodityId === commodityId &&
       (marketId === "all" || p.marketId === marketId) &&
-      new Date(p.date).getTime() >= cutoff,
+      p.status === "VERIFIED" &&
+      new Date(p.date).getTime() >= cutoff &&
+      new Date(p.date).getTime() <= now.getTime(),
   );
+  const selected = candidates
+    .filter((p) =>
+      (options.unit === undefined || p.unit === options.unit) &&
+      (options.variety === undefined || normalizedVariety(p) === normalizedVariety({ variety: options.variety })) &&
+      (options.priceType === undefined || priceTypeOf(p) === options.priceType))
+    .sort(byDateDesc)[0];
+  const unit = options.unit ?? selected?.unit;
+  const variety = options.variety ?? selected?.variety ?? "";
+  const priceType = options.priceType ?? selected?.priceType ?? "retail";
+  const records = candidates.filter((p) =>
+    (!unit || p.unit === unit) &&
+    normalizedVariety(p) === normalizedVariety({ variety }) &&
+    priceTypeOf(p) === priceType);
   const buckets = new Map();
   for (const r of records) {
     const day = String(r.date).slice(0, 10);

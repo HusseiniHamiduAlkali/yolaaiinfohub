@@ -11,7 +11,7 @@ import {
   trendSeries,
   trendStats,
 } from "../../public/js/shared/analytics.js";
-import { Announcement, Business, Commodity, Market, Price, Submission, getSettings, newId } from "../models.js";
+import { Announcement, Business, Category, Commodity, Market, MarketCommodity, Price, Submission, getSettings, newId } from "../models.js";
 import { loadState } from "../state.js";
 
 const router = Router();
@@ -21,11 +21,17 @@ const router = Router();
 router.get("/bootstrap", async (_req, res, next) => {
   try {
     const state = await loadState();
-    const settings = await getSettings();
+    const [settings, categories, marketCommodities] = await Promise.all([
+      getSettings(),
+      Category.find({ active: true }).sort({ sortOrder: 1, name: 1 }).lean(),
+      MarketCommodity.find().lean(),
+    ]);
     const quotes = buildQuotes(state);
     res.json({
       markets: state.markets,
       commodities: state.commodities,
+      categories: categories.map(({ _id, ...category }) => category),
+      marketCommodities: marketCommodities.map(({ _id, ...association }) => association),
       businesses: state.businesses,
       announcements: state.announcements.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       featuredMarkets: settings.featuredMarkets,
@@ -65,9 +71,49 @@ router.get("/markets/:id", async (req, res, next) => {
 
 router.get("/commodities", async (_req, res, next) => {
   try {
-    res.json(await Commodity.find().sort({ name: 1 }));
+    res.json(await Commodity.find({ active: { $ne: false } }).sort({ name: 1 }));
   } catch (error) {
     next(error);
+  }
+});
+
+router.get("/categories", async (_req, res, next) => {
+  try {
+    res.json(await Category.find({ active: true }).sort({ sortOrder: 1, name: 1 }).lean());
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/market-commodities", async (req, res, next) => {
+  try {
+    const filter = {};
+    if (req.query.marketId) filter.marketId = String(req.query.marketId);
+    if (req.query.commodityId) filter.commodityId = String(req.query.commodityId);
+    if (req.query.availability) filter.availability = String(req.query.availability);
+    const rows = await MarketCommodity.find(filter).sort({ updatedAt: -1 }).lean();
+    return res.json(rows.map(({ _id, ...row }) => row));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get("/catalog", async (_req, res, next) => {
+  try {
+    const [categories, commodities, markets, marketCommodities] = await Promise.all([
+      Category.find({ active: true }).sort({ sortOrder: 1, name: 1 }).lean(),
+      Commodity.find({ active: { $ne: false } }).sort({ name: 1 }).lean(),
+      Market.find({ catalogueManaged: true, active: { $ne: false } }).sort({ name: 1 }).lean(),
+      MarketCommodity.find().lean(),
+    ]);
+    return res.json({
+      categories: categories.map(({ _id, ...row }) => row),
+      commodities: commodities.map(({ _id, ...row }) => row),
+      markets: markets.map(({ _id, ...row }) => row),
+      marketCommodities: marketCommodities.map(({ _id, ...row }) => row),
+    });
+  } catch (error) {
+    return next(error);
   }
 });
 
@@ -92,13 +138,16 @@ router.get("/quotes", async (_req, res, next) => {
 
 router.get("/prices", async (req, res, next) => {
   try {
-    const { commodityId, marketId, status } = req.query;
+    const { commodityId, marketId, status, unit, variety, priceType } = req.query;
     const limit = Math.min(Number(req.query.limit) || 100, 2000);
     const skip = Math.max(Number(req.query.skip) || 0, 0);
-    const filter = {};
+    const filter = { demo: { $ne: true } };
     if (commodityId && commodityId !== "all") filter.commodityId = String(commodityId);
     if (marketId && marketId !== "all") filter.marketId = String(marketId);
     if (status && status !== "all") filter.status = String(status);
+    if (unit && unit !== "all") filter.unit = String(unit);
+    if (variety && variety !== "all") filter.variety = String(variety);
+    if (priceType && priceType !== "all") filter.priceType = String(priceType);
 
     const [items, total] = await Promise.all([
       Price.find(filter).sort({ date: -1 }).skip(skip).limit(limit),
@@ -113,8 +162,19 @@ router.get("/prices", async (req, res, next) => {
 router.get("/compare/:commodityId", async (req, res, next) => {
   try {
     const state = await loadState();
-    const result = compareAcrossMarkets(buildQuotes(state), req.params.commodityId);
-    if (!result) return res.status(404).json({ error: "No prices recorded for this commodity yet" });
+    const maxAgeDays = Math.min(Math.max(Number(req.query.maxAgeDays) || 30, 1), 30);
+    const validPrices = state.prices.filter((record) =>
+      record.status === "VERIFIED" &&
+      Number.isFinite(new Date(record.date).getTime()) &&
+      new Date(record.date).getTime() <= Date.now() &&
+      (Date.now() - new Date(record.date).getTime()) / 86_400_000 <= maxAgeDays);
+    const result = compareAcrossMarkets(buildQuotes({ ...state, prices: validPrices }), req.params.commodityId, {
+      unit: req.query.unit ? String(req.query.unit) : undefined,
+      variety: req.query.variety === undefined ? undefined : String(req.query.variety),
+      priceType: req.query.priceType ? String(req.query.priceType) : undefined,
+      maxAgeDays,
+    });
+    if (!result) return res.status(404).json({ error: "No recent verified prices use the same variety, unit and price type across these markets" });
     return res.json(result);
   } catch (error) {
     return next(error);
@@ -128,8 +188,30 @@ router.get("/trends", async (req, res, next) => {
     const days = Math.min(Math.max(Number(req.query.days) || 90, 7), 365);
     if (!commodityId) return res.status(400).json({ error: "commodityId is required" });
     const state = await loadState();
-    const points = trendSeries(state, commodityId, marketId, days);
-    return res.json({ points, stats: trendStats(points) });
+    const options = {
+      unit: req.query.unit ? String(req.query.unit) : undefined,
+      variety: req.query.variety === undefined ? undefined : String(req.query.variety),
+      priceType: req.query.priceType ? String(req.query.priceType) : undefined,
+    };
+    const cutoff = Date.now() - days * 86_400_000;
+    const dimensions = state.prices
+      .filter((record) =>
+        record.commodityId === commodityId &&
+        (marketId === "all" || record.marketId === marketId) &&
+        record.status === "VERIFIED" &&
+        new Date(record.date).getTime() >= cutoff &&
+        new Date(record.date).getTime() <= Date.now() &&
+        (options.unit === undefined || record.unit === options.unit) &&
+        (options.variety === undefined || String(record.variety || "").trim().toLocaleLowerCase("en") === options.variety.trim().toLocaleLowerCase("en")) &&
+        (options.priceType === undefined || (record.priceType || "retail") === options.priceType))
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+    const selected = {
+      unit: options.unit ?? dimensions?.unit,
+      variety: options.variety ?? dimensions?.variety ?? "",
+      priceType: options.priceType ?? dimensions?.priceType ?? "retail",
+    };
+    const points = trendSeries(state, commodityId, marketId, days, new Date(), selected);
+    return res.json({ points, stats: trendStats(points), ...selected });
   } catch (error) {
     return next(error);
   }
@@ -171,6 +253,15 @@ const submitLimiter = rateLimit({
 });
 
 const text = (max) => z.string().trim().max(max);
+const livestockSchema = z.object({
+  animalType: text(80).optional(),
+  breed: text(100).optional(),
+  sex: z.enum(["male", "female", "unknown"]).optional(),
+  ageGroup: z.enum(["calf", "young", "adult", "old"]).optional(),
+  weightKg: z.coerce.number().positive().max(100_000).optional(),
+  condition: text(300).optional(),
+  animalsAvailable: z.coerce.number().int().min(0).max(1_000_000).optional(),
+});
 
 const submissionSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -182,7 +273,10 @@ const submissionSchema = z.discriminatedUnion("kind", [
       commodityId: text(60).min(1),
       marketId: text(60).min(1),
       unit: text(40).min(1),
+      variety: text(80).optional(),
+      priceType: z.enum(["retail", "wholesale"]).optional(),
       price: z.coerce.number().positive().max(100_000_000),
+      livestock: livestockSchema.optional(),
     }),
   }),
   z.object({
@@ -220,12 +314,17 @@ router.post("/submissions", submitLimiter, async (req, res, next) => {
     const data = parsed.data;
 
     if (data.kind === "price") {
-      const [commodity, market] = await Promise.all([
-        Commodity.findOne({ id: data.payload.commodityId }),
-        Market.findOne({ id: data.payload.marketId }),
+      const [commodity, market, association] = await Promise.all([
+        Commodity.findOne({ id: data.payload.commodityId, active: { $ne: false } }),
+        Market.findOne({ id: data.payload.marketId, active: { $ne: false } }),
+        MarketCommodity.findOne({ marketId: data.payload.marketId, commodityId: data.payload.commodityId }),
       ]);
       if (!commodity || !market) {
         return res.status(400).json({ error: "Choose a commodity and market from the lists" });
+      }
+      const allowedUnits = association?.units?.length ? association.units : commodity.units || [];
+      if (!allowedUnits.includes(data.payload.unit)) {
+        return res.status(400).json({ error: "Choose a measurement unit configured for this commodity and market" });
       }
     }
 

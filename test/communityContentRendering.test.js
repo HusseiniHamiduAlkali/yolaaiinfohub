@@ -10,6 +10,8 @@ const agroSource = fs.readFileSync(path.join(__dirname, '../components/agroinfo.
 const eduSource = fs.readFileSync(path.join(__dirname, '../components/eduinfo.js'), 'utf8');
 const naviSource = fs.readFileSync(path.join(__dirname, '../components/naviinfo.js'), 'utf8');
 const naviDirectorySource = fs.readFileSync(path.join(__dirname, '../components/naviinfo/scripts/naviDirectory.js'), 'utf8');
+const naviTemplate = fs.readFileSync(path.join(__dirname, '../templates/navi.html'), 'utf8');
+const naviStyles = fs.readFileSync(path.join(__dirname, '../components/naviinfo/styles/maps.css'), 'utf8');
 const serviSource = fs.readFileSync(path.join(__dirname, '../components/serviinfo.js'), 'utf8');
 const serviDirectorySource = fs.readFileSync(path.join(__dirname, '../components/serviinfo/scripts/serviDirectory.js'), 'utf8');
 const serviFiltersSource = fs.readFileSync(path.join(__dirname, '../components/serviinfo/scripts/serviFiltersHandler.js'), 'utf8');
@@ -625,11 +627,51 @@ test('database-backed template loaders refresh fallback state when records load'
   assert.match(naviSource, /group\.dataset\.databaseBacked = 'true'/);
   assert.match(naviDirectorySource, /group\.dataset\.apiLoaded = 'true'/);
   assert.match(naviDirectorySource, /window\.setupInlineOfflineCardFallback\(\)/);
-  assert.match(naviSource, /initExpandableCardSections\(\);\s*if \(window\.setupInlineOfflineCardFallback\)\s*\{\s*window\.setupInlineOfflineCardFallback\(\)/);
+  assert.match(naviSource, /const naviDirectoryCardsEnabled = section && section\.dataset\.naviDirectoryCards !== 'hibernated'/);
+  assert.match(naviSource, /naviDirectoryCardsEnabled && window\.loadNaviDirectory/);
+  assert.match(naviSource, /if \(naviDirectoryCardsEnabled\) \{\s*initExpandableCardSections\(\)/);
   assert.match(serviSource, /group\.dataset\.databaseBacked = 'true'/);
   assert.match(serviDirectorySource, /group\.dataset\.apiLoaded = 'true'/);
   assert.match(serviDirectorySource, /window\.setupInlineOfflineCardFallback\(\)/);
   assert.match(serviSource, /if \(window\.initServiFilters\) window\.initServiFilters\(\);\s*if \(window\.setupInlineOfflineCardFallback\)/);
+});
+
+test('NaviInfo hibernates directory cards while keeping the Google Places explorer active', () => {
+  assert.match(naviTemplate, /<section class="info-section" data-navi-directory-cards="hibernated">/);
+  assert.match(naviStyles, /\.info-section\[data-navi-directory-cards="hibernated"\] \.section3:not\(\[data-category="Maps"\]\)\s*\{\s*display:\s*none\s*!important;/);
+  assert.match(naviSource, /if \(typeof window\.initYolaGoogleMap === 'function'\) window\.initYolaGoogleMap\(\);/);
+});
+
+test('NaviInfo combines category searches without truncating displayed Google Places', () => {
+  assert.match(naviTemplate, /Category searches combine subcategories/);
+  assert.match(naviSource, /function runPlaceSearchBatch\(jobs, label\)/);
+  assert.match(naviSource, /var subcategories = subcategory \? \[subcategory\] : explorerSubcategories\(category\)/);
+  assert.match(naviSource, /maxResultCount: 20/);
+  assert.doesNotMatch(naviSource, /lastResults\.slice\(0,\s*20\)|results\.slice\(0,\s*20\)/);
+  assert.match(naviSource, /if \(openNowOnly\) request\.isOpenNow = true/);
+  assert.match(naviSource, /openNowOnly = event\.target\.checked;\s*runExplorerSearch\(\);/);
+});
+
+test('NaviInfo defaults to labeled satellite imagery and keeps native Street View without map-only chips', () => {
+  assert.match(naviSource, /mapTypeId: 'hybrid'/);
+  assert.match(naviSource, /streetViewControl: true/);
+  assert.doesNotMatch(naviSource, /#categoryChips|map-chip|function nearbySearch\(/);
+  assert.doesNotMatch(naviTemplate, /categoryChips|map-chip/);
+});
+
+test('NaviInfo paginates fetched place results and provides a map current-location control', () => {
+  assert.match(naviSource, /var PLACES_PAGE_SIZE = 12/);
+  assert.match(naviSource, /Show more places \('/);
+  assert.match(naviSource, /appendResults\(visibleCount, nextCount\)/);
+  assert.match(naviSource, /appendCards\(visibleCount, nextCount\)/);
+  assert.match(naviTemplate, /id="focusMapLocation"/);
+  assert.match(naviSource, /function focusMapOnCurrentLocation\(\)/);
+  assert.match(naviSource, /navigator\.geolocation\.getCurrentPosition/);
+  assert.match(naviSource, /map\.panTo\(coordinates\)/);
+  assert.match(naviSource, /userLocationMarker\.append\(dot\)/);
+  assert.match(naviSource, /on\(\$\('focusMapLocation'\), 'click', focusMapOnCurrentLocation\)/);
+  assert.match(naviStyles, /\.explorer-show-more/);
+  assert.match(naviStyles, /\.map-user-location-dot/);
 });
 
 test('empty database lists clear template cards after a successful request so deleted records stay deleted', async () => {

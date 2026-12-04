@@ -8,7 +8,6 @@ if (!window.commonAILoaded) {
 
 
 window.renderSection = function() {
-  console.log('communityinfo.renderSection running');
   if (typeof window.ensureNavbarLoaded === 'function') {
     window.ensureNavbarLoaded();
   }
@@ -19,48 +18,77 @@ window.renderSection = function() {
     link.id = 'global-css';
     document.head.appendChild(link);
   }
-  return fetch('templates/dealz.html').then(r => r.text()).then(html => {
+  return fetch('templates/dealz.html').then(r => {
+    if (!r.ok) throw new Error(`Template request failed (${r.status})`);
+    return r.text();
+  }).then(html => {
     document.getElementById('main-content').innerHTML = html;
-    
 
-      // Scroll reveal for service cards in the servi template
-      if ('IntersectionObserver' in window) {
-        const revealCards = document.querySelectorAll('.section4');
-        let lastScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-        let scrollDirection = 'down';
+    const aliases = {
+      index: 'All', overview: 'All', all: 'All',
+      prices: 'Prices', compare: 'Compare', trends: 'Trends',
+      markets: 'Markets', market: 'Markets', businesses: 'Businesses', business: 'Businesses',
+      currency: 'Currency', watchlist: 'Watchlist', history: 'History', alerts: 'Alerts',
+      calendar: 'Calendar', map: 'Maps', maps: 'Maps', submit: 'Test'
+    };
+    const normalisePage = (value) => aliases[String(value || '').trim().toLowerCase()] || 'All';
+    const sections = [...document.querySelectorAll('#main-content main.section3[data-category]')];
+    const chips = [...document.querySelectorAll('#main-content [data-filter]')];
+    const searchInput = document.querySelector('#main-content #searchInput');
+    const clearButton = document.querySelector('#main-content #clearBtn');
+    let activeCategory = normalisePage(new URLSearchParams(location.search).get('dealzPage'));
 
-        window.addEventListener('scroll', () => {
-          const currentY = window.scrollY || document.documentElement.scrollTop || 0;
-          if (currentY > lastScrollY) {
-            scrollDirection = 'down';
-          } else if (currentY < lastScrollY) {
-            scrollDirection = 'up';
-          }
-          lastScrollY = currentY;
-        }, { passive: true });
-
-        if (revealCards.length) {
-          const cardObserver = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-              if (entry.isIntersecting) {
-                entry.target.classList.remove('hiding');
-                entry.target.classList.add('showing');
-                if (scrollDirection === 'up') {
-                  entry.target.classList.add('instant');
-                  requestAnimationFrame(() => entry.target.classList.remove('instant'));
-                }
-              } else if (scrollDirection === 'down') {
-                entry.target.classList.add('hiding');
-                entry.target.classList.remove('showing');
-              }
-            });
-          }, { threshold: 0.2, rootMargin: '100px 0px' });
-          revealCards.forEach(card => cardObserver.observe(card));
-        }
+    function showCategory(category, { updateUrl = false, focus = false } = {}) {
+      activeCategory = normalisePage(category);
+      // The template intentionally keeps legacy guide content alongside the
+      // current view. Only the final version of a category is exposed.
+      const matches = sections.filter(section => section.dataset.category.toLowerCase() === activeCategory.toLowerCase());
+      const visible = matches.at(-1);
+      sections.forEach(section => {
+        const isVisible = section === visible;
+        section.hidden = !isVisible;
+        section.setAttribute('aria-hidden', String(!isVisible));
+      });
+      chips.forEach(chip => {
+        const selected = normalisePage(chip.dataset.filter) === activeCategory;
+        chip.classList.toggle('active', selected);
+        chip.setAttribute('aria-selected', String(selected));
+        chip.tabIndex = selected ? 0 : -1;
+      });
+      if (updateUrl) {
+        const url = new URL(location.href);
+        url.searchParams.set('section', 'dealzinfo');
+        url.searchParams.set('dealzPage', activeCategory === 'All' ? 'index' : activeCategory.toLowerCase());
+        history.pushState({ dealzPage: activeCategory }, '', `${url.pathname}?${url.searchParams}`);
       }
+      if (focus && visible) visible.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
 
+    chips.forEach(chip => chip.addEventListener('click', () => showCategory(chip.dataset.filter, { updateUrl: true, focus: true })));
+    window.addEventListener('popstate', () => showCategory(new URLSearchParams(location.search).get('dealzPage')));
+    showCategory(activeCategory);
+
+    function filterCards() {
+      const query = searchInput?.value.trim().toLocaleLowerCase() || '';
+      clearButton.hidden = !query;
+      const active = sections.find(section => !section.hidden);
+      if (!active) return;
+      active.querySelectorAll('.card').forEach(card => {
+        card.hidden = Boolean(query) && !card.textContent.toLocaleLowerCase().includes(query);
+      });
+    }
+    searchInput?.addEventListener('input', filterCards);
+    clearButton?.addEventListener('click', () => {
+      searchInput.value = '';
+      filterCards();
+      searchInput.focus();
+    });
+
+    import('/components/dealzinfo/public/js/shell.js').catch(err => {
+      console.error('Failed to load DealzInfo modules:', err);
+    });
   }).catch(err => {
-    console.error('Failed to load home template:', err);
+    console.error('Failed to load DealzInfo template:', err);
     document.getElementById('main-content').innerHTML = '<p>Failed to load content.</p>';
   });  
 };

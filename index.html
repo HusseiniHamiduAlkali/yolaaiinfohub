@@ -44,6 +44,7 @@
   <link rel="stylesheet" href="styles/dark-mode.css">
   <link rel="stylesheet" href="styles/auth.css">
   <link rel="stylesheet" href="fontawesome/css/all.min.css">
+  <link rel="modulepreload" href="/components/dealzinfo/public/js/shell.js">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="image" href="Data/Images/home/gemini-palace3.webp" type="image/webp" fetchpriority="high">
@@ -76,7 +77,7 @@
   <button class="floating-chat-btn" id="open-chat-btn" type="button" aria-label="Open AI chat">💬</button>
   
   <div class="chat-container">
-  <iframe id="chat-iframe" data-src="templates/chat.html" title="Yola AI Chat" style="width:100%; height:100%;"></iframe>
+  <iframe id="chat-iframe" data-src="templates/chat.html" title="Yola AI Chat" allow="microphone; geolocation" style="width:100%; height:100%;"></iframe>
   <script>
     (function(){
       function ensureChatIframeLoaded() {
@@ -106,10 +107,45 @@
       document.getElementById('open-chat-btn')?.addEventListener('click', openChat);
       document.querySelector('.chat-backdrop')?.addEventListener('click', hideChat);
 
+      function isMapRoutePoint(point) {
+        if (typeof point === 'string') return Boolean(point.trim()) && point.length <= 200;
+        if (!point || point.lat == null || point.lng == null ||
+          String(point.lat).trim() === '' || String(point.lng).trim() === '') return false;
+        const lat = Number(point.lat);
+        const lng = Number(point.lng);
+        return Number.isFinite(lat) && Number.isFinite(lng) &&
+          lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+      }
+
+      function openMapRoute(route) {
+        const supportedModes = ['DRIVING', 'WALKING', 'BICYCLING'];
+        if (!route || !isMapRoutePoint(route.origin) || !isMapRoutePoint(route.destination) ||
+          !supportedModes.includes(route.travelMode)) {
+          console.error('AI route hand-off was invalid; the NaviInfo map was not opened.');
+          return;
+        }
+        window.__yolaPendingMapRoute = route;
+        hideChat();
+        if (typeof window.loadSection !== 'function') {
+          console.error('Could not open the NaviInfo section for the requested AI route.');
+          return;
+        }
+        Promise.resolve(window.loadSection('naviinfo'))
+          .then(() => {
+            window.showNavigationMap?.();
+            document.querySelector('.section3[data-category="Maps"]')
+              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          })
+          .catch((error) => console.error('Could not load the NaviInfo route:', error));
+      }
+
       window.addEventListener('message', (ev) => {
         try {
+          if (ev.origin !== window.location.origin ||
+            ev.source !== document.getElementById('chat-iframe')?.contentWindow) return;
           const d = ev.data;
           if (d && d.type === 'yola-hide-chat') hideChat();
+          if (d && d.type === 'yola-open-map-route') openMapRoute(d.route);
         } catch (e) { /* ignore */ }
       });
     })();
@@ -123,7 +159,7 @@
   <script src="components/navbar.js?t=20261129-responsive-nav-2" defer></script>
   <script src="scripts/auth.js?t=20260308" defer></script>
   <script src="components/AI/chatHistoryManager.js?t=20260308" defer></script>
-  <script src="components/AI/chatHandler.js?t=20261129-live-en-ha-voice-note-status" defer></script>
+  <script src="components/AI/chatHandler.js?t=20261204-location-retry" defer></script>
   <script src="scripts/searchHandler.js?t=20260308" defer></script>
   <script src="components/AI/voiceCallHandler.js?t=20261126" defer></script>
   <script src="scripts/settings.js?t=20261121" defer></script>
@@ -139,7 +175,7 @@
   
   <script src="scripts/apiConfig.js"></script>
   <script src="scripts/cardDataCache.js?t=20261126"></script>
-  <script src="scripts/googleMaps.js"></script>
+  <script src="scripts/googleMaps.js?v=20261204-key-log-redaction"></script>
 
 
   <script>
@@ -291,7 +327,9 @@
 
   const script = document.createElement('script');
   // Keep the stable URL cacheable; remove the script element before reloading it.
-  script.src = baseSrc;
+  script.src = section === 'naviinfo'
+    ? baseSrc + '?v=20261204-key-log-redaction'
+    : baseSrc;
         script.setAttribute('data-section-script', 'true');
         script.onload = () => {
           if (!isCurrentNavigation()) {
@@ -334,7 +372,9 @@
       if (section === 'naviinfo') {
         return promise.then(() => {
           if (!isCurrentNavigation()) return;
-          return window.ensureGoogleMapsSDK().catch(e => { console.warn('Google Maps load failed', e); });
+          return window.ensureGoogleMapsSDK().catch(e => {
+            console.warn('Google Maps load failed:', window.YolaGoogleMaps.safeErrorMessage(e));
+          });
         });
       } else {
         return promise;

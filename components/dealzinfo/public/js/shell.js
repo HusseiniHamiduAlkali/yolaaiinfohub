@@ -64,3 +64,6 @@ document.querySelectorAll(".stat .value").forEach((node) => {
 });
 
 if (document.querySelector(".live-panel[data-live]")) import("./live.js");
+
+// v4 feature layer (search, tour, photos, live features per page)
+import("./features/boot.js");

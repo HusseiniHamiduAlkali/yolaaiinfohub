@@ -21,6 +21,9 @@ window.ensureNavbarLoaded = window.ensureNavbarLoaded || function(cb) {
   }
 };
 
+function safeGoogleMapsError(error) {
+  return window.YolaGoogleMaps.safeErrorMessage(error);
+}
 
 // Register the section initialization
 if (typeof window.registerSectionInit === 'function' && typeof window.initNaviInfo === 'function') {
@@ -98,25 +101,33 @@ window.renderSection = function() {
 
     return fetch('templates/navi.html').then(r => r.text()).then(html => {
     document.getElementById('main-content').innerHTML = html;
-    document.querySelectorAll('.section3[data-category]').forEach((group) => {
-      if (group.querySelector('.section4-container')) {
-        group.dataset.databaseBacked = 'true';
-      }
-    });
-    if (window.setupInlineOfflineCardFallback) {
-      window.setupInlineOfflineCardFallback();
-    }
-
-      const naviDirectoryLoad = window.loadNaviDirectory ? window.loadNaviDirectory() : Promise.resolve(false);
-      return naviDirectoryLoad.then(function () {
-        initExpandableCardSections();
+      const section = document.querySelector('.info-section');
+      const naviDirectoryCardsEnabled = section && section.dataset.naviDirectoryCards !== 'hibernated';
+      if (naviDirectoryCardsEnabled) {
+        document.querySelectorAll('.section3[data-category]').forEach((group) => {
+          if (group.querySelector('.section4-container')) {
+            group.dataset.databaseBacked = 'true';
+          }
+        });
         if (window.setupInlineOfflineCardFallback) {
           window.setupInlineOfflineCardFallback();
+        }
+    }
+
+      const naviDirectoryLoad = naviDirectoryCardsEnabled && window.loadNaviDirectory
+        ? window.loadNaviDirectory()
+        : Promise.resolve(false);
+      return naviDirectoryLoad.then(function () {
+        if (naviDirectoryCardsEnabled) {
+          initExpandableCardSections();
+          if (window.setupInlineOfflineCardFallback) {
+            window.setupInlineOfflineCardFallback();
+          }
         }
       if (typeof window.initializeSearchHandlers === 'function') window.initializeSearchHandlers();
       if (typeof window.initYolaGoogleMap === 'function') window.initYolaGoogleMap();
 
-      if ('IntersectionObserver' in window) {
+        if (naviDirectoryCardsEnabled && 'IntersectionObserver' in window) {
         const revealCards = document.querySelectorAll('.section4');
         let lastScrollY = window.scrollY || document.documentElement.scrollTop || 0;
         let scrollDirection = 'down';
@@ -207,19 +218,175 @@ window.renderSection = function() {
         cream: '#f5f0e0'
     };
 
+    var EXPLORER_CATEGORIES = {
+        accommodation: {
+            label: 'Accommodation and Hospitality', legacy: ['Hotels'],
+            subcategories: 'Hotels|Motels|Guest houses|Lodges|Resorts|Hostels|Serviced apartments|Short-let apartments|Bed and breakfast|Camping grounds|Conference hotels'
+        },
+        healthcare: {
+            label: 'Healthcare and Medical Services', legacy: ['Health', 'Laboratories'],
+            subcategories: 'General hospitals|Specialist hospitals|Teaching hospitals|Primary healthcare centres|Clinics|Medical laboratories|Pharmacies and chemists|Dental clinics|Eye clinics|Maternity centres|Diagnostic centres|Rehabilitation centres|Ambulance stations|Veterinary hospitals|Blood banks|Mental health centres'
+        },
+        shopping: {
+            label: 'Commercial Centres and Shopping', legacy: ['Commercial_centers'],
+            subcategories: 'Shopping malls|Commercial centres|Markets|Supermarkets|Departmental stores|Grocery stores|Wholesale markets|Retail shops|Boutiques|Electronics stores|Furniture stores|Building material stores|Agricultural supply stores|Shopping plazas|Business districts|Trade centres|Warehouses'
+        },
+        recreation: {
+            label: 'Recreation, Entertainment and Leisure', legacy: ['Parks', 'Event centers', 'Sports'],
+            subcategories: 'Recreation centres|Parks|Gardens|Amusement parks|Cinemas|Sports complexes|Stadiums|Football fields|Swimming pools|Fitness centres|Gyms|Nightclubs|Event centres|Playgrounds|Tourist attractions|Museums|Art galleries|Zoos|Resorts|Waterfront areas|Cultural centres'
+        },
+        education: {
+            label: 'Educational Institutions', legacy: ['Educational'],
+            subcategories: 'Universities|Colleges of education|Polytechnics|Colleges of technology|Secondary schools|Primary schools|Nursery and kindergarten schools|Technical and vocational schools|Islamic schools|Qur\'anic schools|Madrasas|Libraries|Research institutes|Training centres|Computer schools|Language schools|Examination centres|Tutorial centres|Special education schools'
+        },
+        religion: {
+            label: 'Religious Institutions', legacy: ['Religious centers'],
+            subcategories: 'Mosques|Churches|Cathedrals|Islamic centres|Qur\'anic learning centres|Religious schools|Monasteries|Convents|Religious headquarters|Prayer grounds|Cemeteries|Graveyards|Shrines'
+        },
+        transportation: {
+            label: 'Transportation and Mobility', legacy: ['Agents', 'Flights', 'Filling_Stations'],
+            subcategories: 'Airports|Airstrips|Bus stations|Motor parks|Taxi stands|Train stations|Railway terminals|Ferry terminals|Boat stations|Car rental services|Motorcycle parks|Tricycle stands|Fuel stations|EV charging stations|Vehicle inspection centres|Driving schools|Vehicle repair workshops|Car washes|Parking lots|Highway rest stops|Transport company offices'
+        },
+        government: {
+            label: 'Government and Public Institutions', legacy: ['Government', 'Judiciary'],
+            subcategories: 'Government ministries|Government offices|Local government secretariats|State secretariats|Federal government offices|Courts|Police stations|Fire stations|Civil defence offices|Immigration offices|Customs offices|Correctional facilities|INEC offices|Public service centres|Post offices|Embassies|Consulates|National agencies|Public utility offices'
+        },
+        finance: {
+            label: 'Financial Institutions', legacy: ['Banks'],
+            subcategories: 'Commercial banks|Microfinance banks|ATM locations|POS service points|Credit unions|Insurance companies|Investment companies|Financial service offices|Bureau de Change|Loan offices|Cooperative societies'
+        },
+        food: {
+            label: 'Food, Restaurants and Dining', legacy: ['Hotels'],
+            subcategories: 'Restaurants|Fast-food outlets|Cafeterias|Local food restaurants|Hotels with restaurants|Food courts|Bakeries|Cafes|Coffee shops|Tea shops|Bars|Pubs|Ice cream shops|Juice bars|Street food vendors|Catering services'
+        },
+        professional: {
+            label: 'Professional and Business Services', legacy: ['Judiciary', 'Commercial_centers'],
+            subcategories: 'Law firms|Accounting firms|Consulting firms|IT companies|Software development companies|Marketing agencies|Advertising agencies|Printing centres|Photocopy centres|Internet cafes|Coworking spaces|Business centres|Recruitment agencies|Real estate agencies|Architects|Engineering firms|Surveyors|Secretarial services'
+        },
+        'real-estate': {
+            label: 'Residential and Real Estate', legacy: ['Commercial_centers', 'Others'],
+            subcategories: 'Residential estates|Housing estates|Apartments|Residential buildings|Gated communities|Land and property listings|Real estate developments|Student accommodation|Staff quarters|Property management offices'
+        },
+        agriculture: {
+            label: 'Agriculture and Livestock', legacy: ['Commercial_centers'],
+            subcategories: 'Agricultural markets|Livestock markets|Cattle markets|Poultry farms|Fish farms|Crop farms|Dairy farms|Agricultural cooperatives|Seed stores|Fertilizer shops|Agrochemical stores|Farm equipment dealers|Grain warehouses|Abattoirs|Slaughterhouses|Agricultural processing centres'
+        },
+        industrial: {
+            label: 'Industrial and Manufacturing', legacy: ['Commercial_centers'],
+            subcategories: 'Factories|Manufacturing plants|Industrial estates|Industrial parks|Cement plants|Textile factories|Food processing plants|Oil depots|Gas plants|Mining sites|Quarry sites|Workshops|Production facilities'
+        },
+        utilities: {
+            label: 'Utilities and Infrastructure', legacy: ['Government', 'Others'],
+            subcategories: 'Water treatment plants|Water supply facilities|Electricity substations|Power plants|Waste management centres|Recycling centres|Sewage treatment plants|Telecom towers|Internet service facilities|Public water points|Public toilets|Streetlight infrastructure'
+        },
+        emergency: {
+            label: 'Emergency and Security Services', legacy: ['Health', 'Government'],
+            subcategories: 'Police stations|Fire stations|Emergency response centres|Ambulance stations|Security company offices|Civil defence stations|Disaster management offices|Rescue centres'
+        },
+        personal: {
+            label: 'Personal and Domestic Services', legacy: ['Others'],
+            subcategories: 'Barber shops|Hair salons|Beauty salons|Spas|Tailoring shops|Laundry services|Dry cleaners|Shoe repair shops|Locksmiths|Domestic cleaning services|Photographers|Event decorators|Wedding service providers'
+        },
+        tourism: {
+            label: 'Tourism and Cultural Heritage', legacy: ['Parks', 'Others'],
+            subcategories: 'Historical monuments|Heritage sites|Tourist information centres|Cultural landmarks|Museums|Traditional palaces|Archaeological sites|National parks|Nature reserves|Waterfalls|Scenic viewpoints|Cultural villages|Historical buildings'
+        },
+        technology: {
+            label: 'Communication and Technology', legacy: ['Others', 'Commercial_centers'],
+            subcategories: 'Telecom service centres|Mobile phone shops|Computer shops|Electronics repair centres|Internet service providers|Data centres|Radio stations|Television stations|Newspaper offices|Media houses'
+        },
+        other: {
+            label: 'Other Useful Map Categories', legacy: ['Others', 'Agents'],
+            subcategories: 'Public landmarks|Street intersections|Roundabouts|Bridges|Tunnels|Bus stops|Towns and villages|Districts and neighbourhoods|Roads and highways|Rivers and lakes|Mountains and hills|Forests|Borders|Public squares|Community centres'
+        }
+    };
+
+    var PLACE_TYPES = {
+        'Hotels': 'hotel', 'Motels': 'motel', 'Guest houses': 'guest_house',
+        'Resorts': 'resort_hotel', 'Hostels': 'hostel', 'Bed and breakfast': 'bed_and_breakfast',
+        'Camping grounds': 'campground', 'General hospitals': 'hospital',
+        'Specialist hospitals': 'hospital', 'Teaching hospitals': 'hospital',
+        'Primary healthcare centres': 'doctor', 'Clinics': 'doctor',
+        'Pharmacies and chemists': 'pharmacy', 'Dental clinics': 'dentist',
+        'Eye clinics': 'doctor', 'Maternity centres': 'hospital',
+        'Veterinary hospitals': 'veterinary_care', 'Shopping malls': 'shopping_mall',
+        'Commercial centres': 'shopping_mall', 'Supermarkets': 'supermarket',
+        'Departmental stores': 'department_store', 'Grocery stores': 'grocery_store',
+        'Retail shops': 'store', 'Boutiques': 'clothing_store',
+        'Electronics stores': 'electronics_store', 'Furniture stores': 'furniture_store',
+        'Building material stores': 'hardware_store', 'Parks': 'park', 'Gardens': 'park',
+        'Amusement parks': 'amusement_park', 'Cinemas': 'movie_theater',
+        'Sports complexes': 'stadium', 'Stadiums': 'stadium', 'Fitness centres': 'gym',
+        'Gyms': 'gym', 'Nightclubs': 'night_club', 'Event centres': 'event_venue',
+        'Tourist attractions': 'tourist_attraction', 'Museums': 'museum',
+        'Art galleries': 'art_gallery', 'Zoos': 'zoo', 'Universities': 'university',
+        'Colleges of education': 'university', 'Polytechnics': 'university',
+        'Secondary schools': 'secondary_school', 'Primary schools': 'primary_school',
+        'Nursery and kindergarten schools': 'preschool', 'Technical and vocational schools': 'school',
+        'Islamic schools': 'school', 'Qur\'anic schools': 'school', 'Madrasas': 'school',
+        'Libraries': 'library', 'Mosques': 'mosque', 'Churches': 'church',
+        'Cathedrals': 'church', 'Prayer grounds': 'mosque', 'Cemeteries': 'cemetery',
+        'Graveyards': 'cemetery', 'Airports': 'airport', 'Airstrips': 'airport',
+        'Bus stations': 'bus_station', 'Motor parks': 'bus_station',
+        'Taxi stands': 'taxi_stand', 'Train stations': 'train_station',
+        'Railway terminals': 'train_station', 'Car rental services': 'car_rental',
+        'Fuel stations': 'gas_station', 'EV charging stations': 'electric_vehicle_charging_station',
+        'Vehicle repair workshops': 'car_repair', 'Car washes': 'car_wash',
+        'Parking lots': 'parking', 'Government ministries': 'government_office',
+        'Government offices': 'government_office', 'Local government secretariats': 'local_government_office',
+        'Courts': 'courthouse', 'Police stations': 'police', 'Fire stations': 'fire_station',
+        'Post offices': 'post_office', 'Embassies': 'embassy', 'Consulates': 'embassy',
+        'Commercial banks': 'bank', 'Microfinance banks': 'bank', 'ATM locations': 'atm',
+        'Insurance companies': 'insurance_agency', 'Restaurants': 'restaurant',
+        'Fast-food outlets': 'fast_food_restaurant', 'Cafeterias': 'cafeteria',
+        'Local food restaurants': 'restaurant', 'Hotels with restaurants': 'restaurant',
+        'Food courts': 'food_court', 'Bakeries': 'bakery', 'Cafes': 'cafe',
+        'Coffee shops': 'coffee_shop', 'Tea shops': 'cafe', 'Bars': 'bar', 'Pubs': 'bar',
+        'Ice cream shops': 'ice_cream_shop', 'Juice bars': 'juice_shop',
+        'Law firms': 'lawyer', 'Accounting firms': 'accounting',
+        'Real estate agencies': 'real_estate_agency', 'Residential estates': 'apartment_building',
+        'Housing estates': 'apartment_building', 'Apartments': 'apartment_building',
+        'Residential buildings': 'apartment_building', 'Crop farms': 'farm', 'Dairy farms': 'farm',
+        'Warehouses': 'warehouse', 'Grain warehouses': 'warehouse',
+        'Barber shops': 'barber_shop', 'Hair salons': 'hair_care', 'Beauty salons': 'beauty_salon',
+        'Spas': 'spa', 'Tailoring shops': 'clothing_store', 'Laundry services': 'laundry',
+        'Dry cleaners': 'laundry', 'Shoe repair shops': 'shoe_store', 'Locksmiths': 'locksmith',
+        'Photographers': 'photographer', 'Historical monuments': 'historical_landmark',
+        'Heritage sites': 'historical_landmark', 'Cultural landmarks': 'historical_landmark',
+        'Traditional palaces': 'historical_landmark', 'Archaeological sites': 'museum',
+        'National parks': 'park', 'Nature reserves': 'park', 'Scenic viewpoints': 'tourist_attraction',
+        'Historical buildings': 'historical_landmark', 'Mobile phone shops': 'electronics_store',
+        'Computer shops': 'electronics_store', 'Electronics repair centres': 'electronics_store',
+        'Bus stops': 'bus_station', 'Forests': 'park', 'Public squares': 'park'
+    };
+
+    window.naviLegacyCategoryMap = {};
+    Object.keys(EXPLORER_CATEGORIES).forEach(function (key) {
+        window.naviLegacyCategoryMap[key] = EXPLORER_CATEGORIES[key].legacy;
+    });
+
     /* --------------------------------------------------------
        State
        -------------------------------------------------------- */
     var map = null;
-    var geocoder = null;
     var placeApi = null;
+    var placesLibrary = null;
     var routeApi = null;
-    var routePolyline = null;
-    var routeOutline = null;
+    var AdvancedMarkerElement = null;
+    var routePolylines = [];
+    var resultMarkers = [];
+    var userLocationMarker = null;
     var infoWindow = null;
 
+    var PLACES_PAGE_SIZE = 12;
     var travelMode = 'DRIVING';
-    var activeCategory = null;
+    var selectedExplorerCategory = 'all';
+    var selectedExplorerSubcategory = null;
+    var explorerSearchMode = 'nearby';
+    var openNowOnly = false;
+    var explorerRequestId = 0;
+    var allPlaceResults = [];
+    var routeRequestId = 0;
     var origin = null;      // { lat, lng, label }
     var destination = null; // { lat, lng, label }
     var lastResults = [];
@@ -283,25 +450,40 @@ window.renderSection = function() {
     /* --------------------------------------------------------
        Map init
        -------------------------------------------------------- */
-    function initMap() {
+    async function initMap() {
         var el = $('map');
         if (!el) return;
 
-        map = new google.maps.Map(el, {
+        var libraries = await Promise.all([
+            google.maps.importLibrary('maps'),
+            google.maps.importLibrary('places'),
+            google.maps.importLibrary('routes'),
+            google.maps.importLibrary('marker')
+        ]);
+        var mapsLibrary = libraries[0];
+        placesLibrary = libraries[1];
+        routeApi = libraries[2].Route;
+        AdvancedMarkerElement = libraries[3].AdvancedMarkerElement;
+        placeApi = placesLibrary.Place;
+
+        map = new mapsLibrary.Map(el, {
             center: DEFAULT_CENTER,
             zoom: DEFAULT_ZOOM,
             minZoom: MIN_ZOOM,
             maxZoom: MAX_ZOOM,
-            mapTypeId: 'roadmap',
-            styles: MAP_STYLE,
-            disableDefaultUI: true,
+            mapTypeId: 'hybrid',
+            mapId: 'DEMO_MAP_ID',
+            disableDefaultUI: false,
+            mapTypeControl: true,
+            zoomControl: true,
+            streetViewControl: true,
+            fullscreenControl: true,
+            scaleControl: true,
             gestureHandling: 'greedy',
             clickableIcons: true
         });
 
-        geocoder = new google.maps.Geocoder();
-        placeApi = google.maps.places.Place;
-        infoWindow = new google.maps.InfoWindow({
+        infoWindow = new mapsLibrary.InfoWindow({
             headerDisabled: true
         });
 
@@ -317,7 +499,8 @@ window.renderSection = function() {
             handleMapClick(e.latLng);
         });
 
-        toast('Map ready — search a place or tap the map.');
+        toast('Google map ready. Search or choose a Google Maps category.');
+        applyPendingAiRoute();
     }
 
     /* --------------------------------------------------------
@@ -325,57 +508,46 @@ window.renderSection = function() {
        -------------------------------------------------------- */
     function newSessionToken() {
         try {
-            if (google.maps.places.AutocompleteSessionToken) {
-                sessionToken = new google.maps.places.AutocompleteSessionToken();
+            if (placesLibrary && placesLibrary.AutocompleteSessionToken) {
+                sessionToken = new placesLibrary.AutocompleteSessionToken();
             }
         } catch (err) { sessionToken = null; }
         return sessionToken;
     }
 
     function fetchSuggestions(text, callback) {
-        if (!text || text.length < 2 || !window.google || !google.maps.places) {
+        if (!text || text.length < 2 || !placesLibrary || !placesLibrary.AutocompleteSuggestion) {
             callback([]);
             return;
         }
 
-        var bias = map ? map.getBounds() : null;
-
-        if (google.maps.places.AutocompleteSuggestion &&
-            google.maps.places.AutocompleteSuggestion.fetchAutocompleteSuggestions) {
-
-            var request = { input: text, sessionToken: sessionToken || newSessionToken() };
-            if (map) {
-                request.locationBias = {
-                    center: { lat: map.getCenter().lat(), lng: map.getCenter().lng() },
-                    radius: 40000
-                };
+        var request = {
+            input: text,
+            sessionToken: sessionToken || newSessionToken(),
+            region: 'ng',
+            locationBias: {
+                center: map ? map.getCenter() : DEFAULT_CENTER,
+                radius: 40000
             }
-
-            google.maps.places.AutocompleteSuggestion
-                .fetchAutocompleteSuggestions(request)
-                .then(function (res) {
-                    var list = (res && res.suggestions ? res.suggestions : []).map(function (s) {
-                        var p = s.placePrediction;
-                        if (!p) return null;
-                        return {
-                            id: p.placeId,
-                            main: p.mainText ? p.mainText.text : (p.text ? p.text.text : ''),
-                            sub: p.secondaryText ? p.secondaryText.text : '',
-                            newApi: true,
-                            raw: p
-                        };
-                    }).filter(Boolean);
-                    callback(list);
-                })
-                .catch(function () { legacyPredictions(text, bias, callback); });
-            return;
-        }
-
-        legacyPredictions(text, bias, callback);
-    }
-
-    function legacyPredictions(text, bias, callback) {
-        callback([]);
+        };
+        placesLibrary.AutocompleteSuggestion.fetchAutocompleteSuggestions(request)
+            .then(function (res) {
+                var list = (res && res.suggestions ? res.suggestions : []).map(function (suggestion) {
+                    var prediction = suggestion.placePrediction;
+                    if (!prediction) return null;
+                    return {
+                        id: prediction.placeId,
+                        main: prediction.mainText ? prediction.mainText.text : (prediction.text ? prediction.text.text : ''),
+                        sub: prediction.secondaryText ? prediction.secondaryText.text : '',
+                        raw: prediction
+                    };
+                }).filter(Boolean);
+                callback(list);
+            })
+            .catch(function (error) {
+                console.error('Google Places autocomplete failed:', safeGoogleMapsError(error));
+                callback([]);
+            });
     }
 
     function renderSuggestions(listEl, inputEl, items, onPick, isNipost) {
@@ -407,7 +579,7 @@ window.renderSection = function() {
         inputEl.setAttribute('aria-expanded', 'true');
     }
 
-    function attachAutocomplete(inputEl, listEl, onPick, isNipost = false) {
+    function attachAutocomplete(inputEl, listEl, onPick, isNipost = false, onSubmit) {
         if (!inputEl || !listEl) return;
 
         var handler = debounce(function () {
@@ -427,6 +599,8 @@ window.renderSection = function() {
                 e.preventDefault();
                 var first = listEl.querySelector('.suggestion-item');
                 if (first) { first.click(); }
+                else if (onSubmit) { onSubmit(inputEl.value.trim()); }
+                else if (inputEl.id === 'mapSearchInput') { textSearch(inputEl.value.trim()); }
                 else { textSearch(inputEl.value.trim()); }
             }
         });
@@ -439,12 +613,13 @@ window.renderSection = function() {
     /* --------------------------------------------------------
        Place details
        -------------------------------------------------------- */
-    function fetchPlaceDetails(placeId, fallbackPlace) {
+    function fetchPlaceDetails(placeId, fallbackPlace, selectedPlace) {
         if (!placeApi || !placeId) return;
-        var place = new placeApi({ id: placeId });
+        var place = selectedPlace || new placeApi({ id: placeId });
         place.fetchFields({ fields: placeFields() })
             .then(function () { focusPlace(place); })
-            .catch(function () {
+            .catch(function (error) {
+                console.error('Google Places details failed:', safeGoogleMapsError(error));
                 if (fallbackPlace) focusPlace(fallbackPlace);
                 else toast('Could not load details for that place.');
             });
@@ -452,7 +627,8 @@ window.renderSection = function() {
 
     function placeFields() {
         return ['id', 'displayName', 'formattedAddress', 'location', 'rating', 'userRatingCount',
-            'regularOpeningHours', 'nationalPhoneNumber', 'websiteURI', 'photos', 'types'];
+            'currentOpeningHours', 'regularOpeningHours', 'nationalPhoneNumber',
+            'websiteURI', 'googleMapsURI', 'types'];
     }
 
     function placeName(place) {
@@ -487,17 +663,8 @@ window.renderSection = function() {
         return place && (place.location || place.geometry && place.geometry.location) || null;
     }
 
-    function placePhotoUrl(place) {
-        if (!place || !place.photos || !place.photos.length) return '';
-        var photo = place.photos[0];
-        try {
-            return photo.getURI ? photo.getURI({ maxWidth: 640, maxHeight: 360 }) : photo.getUrl({ maxWidth: 640, maxHeight: 360 });
-        } catch (err) {
-            return '';
-        }
-    }
-
     function placeMapUrl(place) {
+        if (place && place.googleMapsURI) return place.googleMapsURI;
         var loc = placeLocation(place);
         if (!loc) return '';
         return 'https://www.google.com/maps/search/?api=1&query=' +
@@ -522,13 +689,12 @@ window.renderSection = function() {
     }
 
     function placeHoursLabel(place) {
-        var openingHours = place && (place.opening_hours || place.regularOpeningHours);
-        if (!openingHours || typeof openingHours.isOpen !== 'function') return '';
-        return openingHours.isOpen() ? 'Open now' : 'Closed';
+        var currentHours = place && place.currentOpeningHours;
+        if (!currentHours || typeof currentHours.openNow !== 'boolean') return 'Hours unavailable';
+        return currentHours.openNow ? 'Open now' : 'Closed';
     }
 
     function markerPreviewContent(place) {
-        var photoUrl = placePhotoUrl(place);
         var rating = typeof place.rating === 'number'
             ? '<span class="map-place-rating">★ ' + place.rating.toFixed(1) +
                 (place.userRatingCount ? ' (' + escapeHtml(place.userRatingCount) + ')' : '') + '</span>'
@@ -541,7 +707,6 @@ window.renderSection = function() {
         var website = place.websiteURI || place.website || '';
         var content = '<div class="map-infowindow map-place-details">';
 
-        if (photoUrl) content += '<img class="map-place-photo" src="' + escapeHtml(photoUrl) + '" alt="">';
         content += '<strong>' + escapeHtml(placeName(place)) + '</strong>' +
             '<span class="map-place-address">' + escapeHtml(placeAddress(place)) + '</span>';
         if (rating || hours || type) {
@@ -569,16 +734,18 @@ window.renderSection = function() {
     function placeToLegacyShape(place) {
         var loc = placeLocation(place);
         return {
-            place_id: place.id,
+            place_id: place.id || place.place_id,
             name: placeName(place),
             formatted_address: placeAddress(place),
             geometry: loc ? { location: loc } : null,
             rating: place.rating,
             user_ratings_total: place.userRatingCount,
-            opening_hours: place.regularOpeningHours ? { isOpen: function () { return place.regularOpeningHours.isOpen(); } } : null,
+            currentOpeningHours: place.currentOpeningHours,
+            regularOpeningHours: place.regularOpeningHours,
+            opening_hours: place.currentOpeningHours,
             formatted_phone_number: place.nationalPhoneNumber,
             website: place.websiteURI,
-            photos: place.photos,
+            googleMapsURI: place.googleMapsURI,
             types: place.types,
             _place: place
         };
@@ -609,16 +776,12 @@ window.renderSection = function() {
 
         $('placeName').textContent = placeName(place);
         $('placeAddress').textContent = placeAddress(place);
+        var location = placeLocation(place);
+        $('placeCoordinates').textContent = location
+            ? 'Coordinates: ' + locationLat(location).toFixed(5) + ', ' + locationLng(location).toFixed(5)
+            : 'Coordinates unavailable';
 
-        // photo
-        var photoEl = $('placePhoto');
-        if (place.photos && place.photos.length) {
-            photoEl.style.backgroundImage = 'url("' + (place.photos[0].getURI ? place.photos[0].getURI({ maxWidth: 640, maxHeight: 360 }) : place.photos[0].getUrl({ maxWidth: 640, maxHeight: 360 })) + '")';
-            show(photoEl);
-        } else {
-            photoEl.style.backgroundImage = '';
-            hide(photoEl);
-        }
+        hide($('placePhoto'));
 
         // meta pills
         var meta = $('placeMeta');
@@ -629,33 +792,44 @@ window.renderSection = function() {
                 (place.userRatingCount ? ' (' + place.userRatingCount + ')' : '')));
         }
 
-        if (place.regularOpeningHours && typeof place.regularOpeningHours.isOpen === 'function') {
-            var openNow = place.regularOpeningHours.isOpen();
-            if (typeof openNow === 'boolean') {
-                var p = pill(openNow ? 'fa-door-open' : 'fa-door-closed', openNow ? 'Open now' : 'Closed');
-                p.classList.add(openNow ? 'is-open' : 'is-closed');
-                meta.appendChild(p);
-            }
-        }
+        var openState = place.currentOpeningHours && place.currentOpeningHours.openNow;
+        var openPill = pill(
+            openState === true ? 'fa-door-open' : (openState === false ? 'fa-door-closed' : 'fa-circle-question'),
+            openState === true ? 'Open now' : (openState === false ? 'Closed' : 'Hours unavailable')
+        );
+        if (openState === true || openState === false) openPill.classList.add(openState ? 'is-open' : 'is-closed');
+        meta.appendChild(openPill);
 
         if (place.types && place.types.length) {
             meta.appendChild(pill('fa-tag', place.types[0].replace(/_/g, ' ')));
         }
 
+        var hoursEl = $('placeHoursDetails');
+        var openingHours = place.currentOpeningHours || place.regularOpeningHours;
+        var weekdayDescriptions = openingHours && openingHours.weekdayDescriptions;
+        hoursEl.textContent = weekdayDescriptions && weekdayDescriptions.length
+            ? weekdayDescriptions.join(' · ')
+            : 'Opening hours are not available from Google.';
+
         // links
         var site = $('placeWebsite');
-        if (place.websiteURI) { site.href = place.websiteURI; show(site); } else { hide(site); }
+        var websiteUrl = place.websiteURI || place.website;
+        if (websiteUrl && /^https?:\/\//i.test(websiteUrl)) { site.href = websiteUrl; show(site); } else { hide(site); }
 
         var phone = $('placePhone');
-        if (place.nationalPhoneNumber) {
-            phone.href = 'tel:' + place.nationalPhoneNumber.replace(/\s/g, '');
+        var phoneNumber = place.nationalPhoneNumber || place.formatted_phone_number;
+        if (phoneNumber) {
+            phone.href = 'tel:' + phoneNumber.replace(/[^\d+]/g, '');
             show(phone);
         } else { hide(phone); }
 
         // directions button
-        var loc = placeLocation(place);
         $('placeDirections').onclick = function () {
-            destination = { lat: locationLat(loc), lng: locationLng(loc), label: placeName(place) || placeAddress(place) };
+            if (!location) {
+                toast('Google did not provide coordinates for this place.');
+                return;
+            }
+            destination = { lat: locationLat(location), lng: locationLng(location), label: placeName(place) || placeAddress(place) };
             $('destInput').value = destination.label;
             switchTab('route');
             if (!origin) useMyLocation(true);
@@ -676,51 +850,164 @@ window.renderSection = function() {
     /* --------------------------------------------------------
        Text search and nearby categories
        -------------------------------------------------------- */
-    function textSearch(query) {
-        if (!query || !placeApi) return;
-        placeApi.searchByText({
-            textQuery: query,
-            fields: placeFields(),
-            locationBias: { center: map.getCenter(), radius: 30000 },
-            maxResultCount: 20
-        }).then(function (response) {
-            var results = (response.places || []).map(placeToLegacyShape);
-            if (!results.length) {
-                renderResults([], query);
-                toast('No places matched "' + query + '".');
-                return;
+    function setExplorerStatus(message, state) {
+        var status = $('explorerStatus');
+        if (!status) return;
+        status.textContent = message;
+        status.classList.toggle('is-error', state === 'error');
+        status.classList.toggle('is-loading', state === 'loading');
+        var explorer = $('naviExplorer');
+        if (explorer) explorer.setAttribute('aria-busy', String(state === 'loading'));
+    }
+
+    function openNowValue(place) {
+        var current = place && place.currentOpeningHours;
+        return current && typeof current.openNow === 'boolean' ? current.openNow : null;
+    }
+
+    function setPlaceResults(places, label, searchNote, searchFailed) {
+        allPlaceResults = places || [];
+        var filtered = allPlaceResults.filter(function (place) {
+            return !openNowOnly || openNowValue(place) === true;
+        });
+        var results = filtered.map(placeToLegacyShape);
+        renderResults(results, label);
+        renderExplorerCards(filtered, label);
+        drawResultMarkers(filtered);
+        if (filtered.length) fitToResults(results);
+        var message = !filtered.length && openNowOnly
+            ? 'No places with confirmed open-now status matched this search. Unknown hours are not treated as open.'
+            : !filtered.length
+                ? 'No Google Places matched. Try text search or another subcategory.'
+                : filtered.length + ' Google place' + (filtered.length === 1 ? '' : 's') + ' found.';
+        if (searchNote) message += ' ' + searchNote;
+        setExplorerStatus(message, searchFailed ? 'error' : undefined);
+    }
+
+    function placeResultKey(place) {
+        if (place && place.id) return 'id:' + place.id;
+        var location = placeLocation(place);
+        if (location) {
+            return 'location:' + locationLat(location).toFixed(6) + ',' + locationLng(location).toFixed(6);
+        }
+        return 'name:' + (placeName(place) + '|' + placeAddress(place)).toLowerCase();
+    }
+
+    function createTextSearchJob(query, nearbyBias) {
+        return {
+            label: query,
+            method: 'text',
+            run: function () {
+                var request = {
+                    textQuery: query,
+                    fields: placeFields(),
+                    locationBias: { center: map.getCenter(), radius: nearbyBias ? 15000 : 30000 },
+                    maxResultCount: 20,
+                    region: 'ng'
+                };
+                if (openNowOnly) request.isOpenNow = true;
+                return placeApi.searchByText(request);
             }
-            renderResults(results, query);
-            fitToResults(results);
-        }).catch(function () {
-            renderResults([], query);
-            toast('Could not search places right now.');
+        };
+    }
+
+    function createNearbySearchJob(type, label) {
+        return {
+            label: label,
+            method: 'nearby',
+            fallbackQuery: label + ' in Yola, Adamawa State, Nigeria',
+            run: function () {
+                return placeApi.searchNearby({
+                    fields: placeFields(),
+                    locationRestriction: {
+                        center: map.getCenter(),
+                        radius: 15000
+                    },
+                    includedPrimaryTypes: [type],
+                    maxResultCount: 20,
+                    rankPreference: 'DISTANCE'
+                });
+            }
+        };
+    }
+
+    function runPlaceSearchBatch(jobs, label) {
+        if (!jobs.length || !placeApi || !map) return;
+        var requestId = ++explorerRequestId;
+        var nextJob = 0;
+        var failed = 0;
+        var fallbacks = 0;
+        var completed = 0;
+        var found = [];
+        var seen = Object.create(null);
+        setExplorerStatus('Searching Google Places across ' + jobs.length + ' category search' +
+            (jobs.length === 1 ? '' : 'es') + '…', 'loading');
+
+        function addPlaces(places) {
+            (places || []).forEach(function (place) {
+                var key = placeResultKey(place);
+                if (seen[key]) return;
+                seen[key] = true;
+                found.push(place);
+            });
+        }
+
+        function runNext() {
+            if (requestId !== explorerRequestId) return Promise.resolve();
+            var job = jobs[nextJob++];
+            if (!job) return Promise.resolve();
+
+            var request = Promise.resolve().then(job.run).catch(function (error) {
+                if (requestId !== explorerRequestId) return { places: [] };
+                if (job.method !== 'nearby' || !job.fallbackQuery) throw error;
+                console.warn('Google Places nearby search failed for "' + job.label + '"; trying text search.', safeGoogleMapsError(error));
+                fallbacks++;
+                return createTextSearchJob(job.fallbackQuery, true).run();
+            });
+
+            return request.then(function (response) {
+                completed++;
+                addPlaces(response && response.places);
+            }).catch(function (error) {
+                failed++;
+                console.error('Google Places search failed for "' + job.label + '":', safeGoogleMapsError(error));
+            }).then(runNext);
+        }
+
+        var workers = [];
+        for (var i = 0; i < Math.min(3, jobs.length); i++) {
+            workers.push(runNext());
+        }
+        Promise.all(workers).then(function () {
+            if (requestId !== explorerRequestId) return;
+            var notes = [completed + ' of ' + jobs.length + ' Google searches completed.'];
+            if (fallbacks) notes.push(fallbacks + ' nearby type search' + (fallbacks === 1 ? '' : 'es') + ' used text search instead.');
+            if (failed) notes.push(failed + ' search' + (failed === 1 ? '' : 'es') + ' failed.');
+            setPlaceResults(found, label, notes.join(' '), failed === jobs.length);
+            if (failed === jobs.length) {
+                toast('Google Places search failed. Check access and try another filter.');
+            }
         });
     }
 
-    function nearbySearch(type, label) {
-        if (!placeApi) return;
-        placeApi.searchNearby({
-            fields: placeFields(),
-            locationRestriction: {
-                center: map.getCenter(),
-                radius: 8000
-            },
-            includedPrimaryTypes: [type],
-            maxResultCount: 20
-        }).then(function (response) {
-            var results = (response.places || []).map(placeToLegacyShape);
-            if (!results.length) {
-                renderResults([], label);
-                toast('Nothing found nearby for ' + label + '.');
-                return;
-            }
-            renderResults(results, label);
-            fitToResults(results);
-        }).catch(function () {
-            renderResults([], label);
-            toast('Nearby places are unavailable right now.');
+    function textSearch(query) {
+        if (!query || !placeApi || !map) return;
+        runPlaceSearchBatch([createTextSearchJob(query, false)], query);
+    }
+
+    function textSearchMany(queries, label) {
+        var uniqueQueries = [];
+        var seen = Object.create(null);
+        (queries || []).forEach(function (query) {
+            var normalized = String(query || '').trim();
+            var key = normalized.toLowerCase();
+            if (!normalized || seen[key]) return;
+            seen[key] = true;
+            uniqueQueries.push(normalized);
         });
+        runPlaceSearchBatch(uniqueQueries.map(function (query) {
+            return createTextSearchJob(query, true);
+        }), label);
     }
 
     function locationLat(location) {
@@ -732,7 +1019,33 @@ window.renderSection = function() {
     }
 
     function clearResultMarkers() {
-        // Search results are represented by Google's native POI markers only.
+        resultMarkers.forEach(function (marker) { marker.map = null; });
+        resultMarkers = [];
+    }
+
+    function drawResultMarkers(places) {
+        clearResultMarkers();
+        if (!map || !AdvancedMarkerElement) return;
+        (places || []).forEach(function (place) {
+            var position = placeLocation(place);
+            if (!position) return;
+            var marker = new AdvancedMarkerElement({
+                map: map,
+                position: position,
+                title: placeName(place),
+                gmpClickable: true
+            });
+            marker.addEventListener('gmp-click', function () {
+                showMarkerPreview(position, place);
+                renderPlaceCard(place);
+                destination = {
+                    lat: locationLat(position),
+                    lng: locationLng(position),
+                    label: placeName(place)
+                };
+            });
+            resultMarkers.push(marker);
+        });
     }
 
     function renderResults(results, label) {
@@ -741,10 +1054,13 @@ window.renderSection = function() {
 
         var block = $('resultsBlock');
         var list = $('resultsList');
+        var listResults = lastResults.filter(function (place) {
+            return place.geometry && place.geometry.location;
+        });
         list.innerHTML = '';
         $('resultsTitle').textContent = label ? (label.charAt(0).toUpperCase() + label.slice(1)) : 'Results';
 
-        if (!lastResults.length) {
+        if (!listResults.length) {
             var empty = document.createElement('li');
             empty.className = 'results-empty';
             empty.textContent = 'No results found. Try a different search or move the map.';
@@ -753,44 +1069,321 @@ window.renderSection = function() {
             return;
         }
 
-        lastResults.slice(0, 20).forEach(function (place, i) {
-            var loc = place.geometry && place.geometry.location;
-            if (!loc) return;
+        var visibleCount = Math.min(PLACES_PAGE_SIZE, listResults.length);
+        var moreItem = null;
+        function appendResults(start, end) {
+            listResults.slice(start, end).forEach(function (place, pageOffset) {
+                var i = start + pageOffset;
+                var loc = place.geometry.location;
 
-            var li = document.createElement('li');
-            li.className = 'result-item';
-            li.innerHTML = '<span class="result-index">' + (i + 1) + '</span>' +
-                '<span><span class="result-name"></span><span class="result-sub"></span></span>';
-            li.querySelector('.result-name').textContent = place.name || 'Unnamed place';
-            var sub = [];
-            if (typeof place.rating === 'number') sub.push('★ ' + place.rating.toFixed(1));
-            if (place.vicinity || place.formatted_address) sub.push(place.vicinity || place.formatted_address);
-            li.querySelector('.result-sub').textContent = sub.join(' · ');
+                var li = document.createElement('li');
+                li.className = 'result-item';
+                li.innerHTML = '<span class="result-index">' + (i + 1) + '</span>' +
+                    '<span><span class="result-name"></span><span class="result-sub"></span></span>';
+                li.querySelector('.result-name').textContent = place.name || 'Unnamed place';
+                var sub = [];
+                if (typeof place.rating === 'number') sub.push('★ ' + place.rating.toFixed(1));
+                if (place.vicinity || place.formatted_address) sub.push(place.vicinity || place.formatted_address);
+                li.querySelector('.result-sub').textContent = sub.join(' · ');
 
-            li.addEventListener('click', function () {
-                Array.prototype.forEach.call(list.children, function (c) { c.classList.remove('is-active'); });
-                li.classList.add('is-active');
-                map.panTo(loc);
-                map.setZoom(Math.max(map.getZoom(), 16));
-                showMarkerPreview(loc, place);
-                renderPlaceCard(place);
-                if (place.place_id) fetchPlaceDetails(place.place_id);
+                li.addEventListener('click', function () {
+                    Array.prototype.forEach.call(list.children, function (c) { c.classList.remove('is-active'); });
+                    li.classList.add('is-active');
+                    map.panTo(loc);
+                    map.setZoom(Math.max(map.getZoom(), 16));
+                    var googlePlace = place._place || place;
+                    showMarkerPreview(loc, googlePlace);
+                    renderPlaceCard(googlePlace);
+                    if (place.place_id && !place._place) fetchPlaceDetails(place.place_id);
+                });
+
+                if (moreItem) list.insertBefore(li, moreItem);
+                else list.appendChild(li);
             });
+        }
 
-            list.appendChild(li);
-        });
+        appendResults(0, visibleCount);
+        if (visibleCount < listResults.length) {
+            moreItem = document.createElement('li');
+            moreItem.className = 'results-more';
+            var moreButton = document.createElement('button');
+            moreButton.type = 'button';
+            moreButton.className = 'link-btn';
+            moreButton.addEventListener('click', function () {
+                var nextCount = Math.min(visibleCount + PLACES_PAGE_SIZE, listResults.length);
+                appendResults(visibleCount, nextCount);
+                visibleCount = nextCount;
+                if (visibleCount >= listResults.length) moreItem.remove();
+                else moreButton.textContent = 'Show more places (' + (listResults.length - visibleCount) + ' remaining)';
+            });
+            moreItem.appendChild(moreButton);
+            list.appendChild(moreItem);
+            moreButton.textContent = 'Show more places (' + (listResults.length - visibleCount) + ' remaining)';
+        }
 
         show(block);
+    }
+
+    function renderExplorerCards(places, label) {
+        var container = $('explorerResults');
+        if (!container) return;
+        container.innerHTML = '';
+        if (!places || !places.length) return;
+
+        var visibleCount = Math.min(PLACES_PAGE_SIZE, places.length);
+        var showMoreButton = null;
+        function appendCards(start, end) {
+            places.slice(start, end).forEach(renderCard);
+        }
+
+        function renderCard(place) {
+            var location = placeLocation(place);
+            var lat = location ? locationLat(location) : null;
+            var lng = location ? locationLng(location) : null;
+            var card = document.createElement('article');
+            card.className = 'explorer-place-card';
+            card.setAttribute('aria-label', placeName(place));
+
+            var header = document.createElement('div');
+            header.className = 'explorer-place-header';
+            var title = document.createElement('h3');
+            title.textContent = placeName(place);
+            header.appendChild(title);
+            var typeLabel = document.createElement('span');
+            typeLabel.className = 'explorer-place-type';
+            typeLabel.textContent = placeType(place) || label || 'Place';
+            header.appendChild(typeLabel);
+            card.appendChild(header);
+
+            var address = document.createElement('p');
+            address.className = 'explorer-place-address';
+            address.textContent = placeAddress(place) || 'Address not provided by Google.';
+            card.appendChild(address);
+
+            var details = document.createElement('div');
+            details.className = 'explorer-place-details';
+            var status = openNowValue(place);
+            var open = document.createElement('span');
+            open.className = 'explorer-detail-pill ' + (status === true ? 'is-open' : status === false ? 'is-closed' : 'is-unknown');
+            open.innerHTML = '<i class="fas ' + (status === true ? 'fa-door-open' : status === false ? 'fa-door-closed' : 'fa-circle-question') + '" aria-hidden="true"></i>';
+            open.appendChild(document.createTextNode(' ' + (status === true ? 'Open now' : status === false ? 'Closed' : 'Hours unavailable')));
+            details.appendChild(open);
+
+            if (typeof place.rating === 'number') {
+                var rating = document.createElement('span');
+                rating.className = 'explorer-detail-pill';
+                rating.textContent = '★ ' + place.rating.toFixed(1) +
+                    (place.userRatingCount ? ' (' + place.userRatingCount + ')' : '');
+                details.appendChild(rating);
+            }
+            if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                var coordinates = document.createElement('span');
+                coordinates.className = 'explorer-detail-pill';
+                coordinates.textContent = lat.toFixed(5) + ', ' + lng.toFixed(5);
+                details.appendChild(coordinates);
+            }
+            card.appendChild(details);
+
+            var hours = place.currentOpeningHours || place.regularOpeningHours;
+            var hourLines = hours && hours.weekdayDescriptions;
+            var hoursText = document.createElement('p');
+            hoursText.className = 'explorer-place-hours';
+            hoursText.textContent = hourLines && hourLines.length
+                ? hourLines.join(' · ')
+                : 'Opening hours are not available from Google.';
+            card.appendChild(hoursText);
+
+            var actions = document.createElement('div');
+            actions.className = 'explorer-place-actions';
+            if (location) {
+                var mapButton = document.createElement('button');
+                mapButton.type = 'button';
+                mapButton.className = 'btn btn-ghost btn-sm';
+                mapButton.innerHTML = '<i class="fas fa-map-marker-alt" aria-hidden="true"></i> Show on map';
+                mapButton.addEventListener('click', function () { showPlaceOnMap(place); });
+                actions.appendChild(mapButton);
+
+                var directionsButton = document.createElement('button');
+                directionsButton.type = 'button';
+                directionsButton.className = 'btn btn-primary btn-sm';
+                directionsButton.innerHTML = '<i class="fas fa-route" aria-hidden="true"></i> Directions';
+                directionsButton.addEventListener('click', function () { startDirectionsToPlace(place); });
+                actions.appendChild(directionsButton);
+            }
+            if (place.nationalPhoneNumber) {
+                var phone = document.createElement('a');
+                phone.className = 'btn btn-ghost btn-sm';
+                phone.href = 'tel:' + place.nationalPhoneNumber.replace(/[^\d+]/g, '');
+                phone.textContent = 'Call';
+                actions.appendChild(phone);
+            }
+            if (place.websiteURI && /^https?:\/\//i.test(place.websiteURI)) {
+                var website = document.createElement('a');
+                website.className = 'btn btn-ghost btn-sm';
+                website.href = place.websiteURI;
+                website.target = '_blank';
+                website.rel = 'noopener noreferrer';
+                website.textContent = 'Website';
+                actions.appendChild(website);
+            }
+            var mapsLink = document.createElement('a');
+            mapsLink.className = 'btn btn-ghost btn-sm';
+            mapsLink.href = placeMapUrl(place) || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(placeName(place) + ', Yola');
+            mapsLink.target = '_blank';
+            mapsLink.rel = 'noopener noreferrer';
+            mapsLink.textContent = 'Google Maps';
+            actions.appendChild(mapsLink);
+            card.appendChild(actions);
+
+            var attribution = document.createElement('small');
+            attribution.className = 'explorer-attribution';
+            attribution.textContent = 'Place information provided by Google Maps.';
+            card.appendChild(attribution);
+            container.insertBefore(card, showMoreButton);
+        }
+
+        appendCards(0, visibleCount);
+        if (visibleCount < places.length) {
+            showMoreButton = document.createElement('button');
+            showMoreButton.type = 'button';
+            showMoreButton.className = 'btn btn-ghost btn-sm explorer-show-more';
+            showMoreButton.addEventListener('click', function () {
+                var nextCount = Math.min(visibleCount + PLACES_PAGE_SIZE, places.length);
+                appendCards(visibleCount, nextCount);
+                visibleCount = nextCount;
+                if (visibleCount >= places.length) showMoreButton.remove();
+                else showMoreButton.textContent = 'Show more places (' + (places.length - visibleCount) + ' remaining)';
+            });
+            container.appendChild(showMoreButton);
+            showMoreButton.textContent = 'Show more places (' + (places.length - visibleCount) + ' remaining)';
+        }
+    }
+
+    function showPlaceOnMap(place) {
+        var location = placeLocation(place);
+        if (!location) return;
+        if (typeof window.showNavigationMap === 'function') window.showNavigationMap();
+        map.panTo(location);
+        map.setZoom(Math.max(map.getZoom(), 16));
+        showMarkerPreview(location, place);
+        renderPlaceCard(place);
+    }
+
+    function startDirectionsToPlace(place) {
+        var location = placeLocation(place);
+        if (!location) return;
+        destination = {
+            lat: locationLat(location),
+            lng: locationLng(location),
+            label: placeName(place)
+        };
+        if (typeof window.showNavigationMap === 'function') window.showNavigationMap();
+        if ($('destInput')) $('destInput').value = destination.label;
+        switchTab('route');
+        if (!origin) {
+            toast('Destination selected. Choose your starting point or use your location.');
+            return;
+        }
+        calculateRoute();
     }
 
     function fitToResults(results) {
         var bounds = new google.maps.LatLngBounds();
         var count = 0;
-        results.slice(0, 20).forEach(function (p) {
+        results.forEach(function (p) {
             if (p.geometry && p.geometry.location) { bounds.extend(p.geometry.location); count++; }
         });
         if (count) map.fitBounds(bounds, 100);
     }
+
+    function explorerSubcategories(category) {
+        return category.subcategories.split('|').map(function (label) {
+            return { label: label, type: PLACE_TYPES[label] || '' };
+        });
+    }
+
+    function renderSubcategoryFilters(categoryKey) {
+        var container = $('subcategoryFilters');
+        if (!container) return;
+        container.innerHTML = '';
+        if (categoryKey === 'all' || !EXPLORER_CATEGORIES[categoryKey]) {
+            hide(container);
+            return;
+        }
+
+        var category = EXPLORER_CATEGORIES[categoryKey];
+        var options = explorerSubcategories(category);
+        options.forEach(function (subcategory, index) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'subcategory-chip';
+            button.textContent = subcategory.label;
+            button.dataset.subcategoryIndex = String(index);
+            button.setAttribute('aria-pressed', 'false');
+            button.addEventListener('click', function () {
+                selectedExplorerSubcategory = subcategory;
+                container.querySelectorAll('.subcategory-chip').forEach(function (chip) {
+                    var active = chip === button;
+                    chip.classList.toggle('is-active', active);
+                    chip.setAttribute('aria-pressed', String(active));
+                });
+                runExplorerSearch();
+            });
+            container.appendChild(button);
+        });
+        show(container);
+    }
+
+    function runExplorerSearch() {
+        var locality = ' in Yola, Adamawa State, Nigeria';
+        if (selectedExplorerCategory === 'all') {
+            textSearchMany(Object.keys(EXPLORER_CATEGORIES).map(function (key) {
+                return EXPLORER_CATEGORIES[key].label + locality;
+            }), 'All Places');
+            return;
+        }
+
+        var category = EXPLORER_CATEGORIES[selectedExplorerCategory];
+        if (!category) return;
+        var subcategory = selectedExplorerSubcategory;
+        var queryLabel = subcategory ? subcategory.label : category.label;
+        var subcategories = subcategory ? [subcategory] : explorerSubcategories(category);
+        if (explorerSearchMode === 'text') {
+            textSearchMany(subcategories.map(function (item) {
+                return item.label + locality;
+            }), queryLabel);
+            return;
+        }
+
+        var seenTypes = Object.create(null);
+        var jobs = [];
+        subcategories.forEach(function (item) {
+            if (item.type) {
+                if (seenTypes[item.type]) return;
+                seenTypes[item.type] = true;
+                jobs.push(createNearbySearchJob(item.type, item.label));
+                return;
+            }
+            jobs.push(createTextSearchJob(item.label + locality, true));
+        });
+        if (!jobs.length) jobs.push(createTextSearchJob(queryLabel + locality, true));
+        runPlaceSearchBatch(jobs, queryLabel);
+    }
+
+    window.selectNaviCategory = function (categoryKey) {
+        selectedExplorerCategory = EXPLORER_CATEGORIES[categoryKey] ? categoryKey : 'all';
+        selectedExplorerSubcategory = null;
+        show($('naviExplorer'));
+        renderSubcategoryFilters(selectedExplorerCategory);
+        runExplorerSearch();
+    };
+
+    window.onNavigationMapActivated = function () {
+        hide($('naviExplorer'));
+        window.requestAnimationFrame(function () {
+            if (map && google.maps && google.maps.event) google.maps.event.trigger(map, 'resize');
+        });
+    };
 
     function escapeHtml(str) {
         return String(str).replace(/[&<>"']/g, function (c) {
@@ -801,61 +1394,68 @@ window.renderSection = function() {
     /* --------------------------------------------------------
        Map click -> reverse geocode
        -------------------------------------------------------- */
-    function handleMapClick(latLng) {
-        var label = latLng.lat().toFixed(5) + ', ' + latLng.lng().toFixed(5);
-        destination = { lat: latLng.lat(), lng: latLng.lng(), label: label };
-        $('destInput').value = label;
+    function geocodeV4(endpoint, query) {
+        if (!window.YolaGoogleMaps || typeof window.YolaGoogleMaps.getApiKey !== 'function') {
+            return Promise.reject(new Error('Google Maps key loader is unavailable.'));
+        }
+        return window.YolaGoogleMaps.getApiKey().then(function (apiKey) {
+            var url = 'https://geocode.googleapis.com/v4/geocode/' + endpoint +
+                '?key=' + encodeURIComponent(apiKey) + (query ? '&' + query : '');
+            return fetch(url);
+        }).then(function (response) {
+            return response.json().then(function (body) {
+                if (!response.ok) {
+                    throw new Error(body.error && body.error.message || 'Geocoding API v4 returned HTTP ' + response.status + '.');
+                }
+                return body;
+            });
+        });
+    }
 
-        infoWindow.setContent('<div class="map-infowindow map-place-details"><strong>Loading place details…</strong><span class="map-place-address">' +
+    function geocodeResultToPlace(result, fallbackLocation) {
+        var geocodedLocation = result && result.location;
+        var location = geocodedLocation
+            ? { lat: geocodedLocation.latitude, lng: geocodedLocation.longitude }
+            : fallbackLocation;
+        return {
+            id: result && result.placeId,
+            name: result && result.formattedAddress ? result.formattedAddress.split(',')[0] : 'Selected location',
+            displayName: result && result.formattedAddress ? { text: result.formattedAddress.split(',')[0] } : null,
+            formattedAddress: result && result.formattedAddress || '',
+            location: location,
+            types: result && result.types || []
+        };
+    }
+
+    function handleMapClick(latLng) {
+        var lat = latLng.lat();
+        var lng = latLng.lng();
+        var label = lat.toFixed(5) + ', ' + lng.toFixed(5);
+        infoWindow.setContent('<div class="map-infowindow map-place-details"><strong>Looking up this location…</strong><span class="map-place-address">' +
             escapeHtml(label) + '</span></div>');
         infoWindow.setPosition(latLng);
         infoWindow.open(map);
+        setExplorerStatus('Resolving map location with Google Geocoding API v4…', 'loading');
 
-        // Attempt NIPOST reverse geocoding first, then Google Geocoding
-        reverseGeocodeNipost(latLng).then(resolvedPostcode => {
-          if (resolvedPostcode) {
-            var postcodeInput = $('postcodeInput');
-            if (postcodeInput) postcodeInput.value = resolvedPostcode;
-            showToast(`Location resolved to postcode: ${resolvedPostcode}`);
-          }
-          // Proceed with Google Geocoding for detailed address
-          if (geocoder) {
-              geocoder.geocode({ location: latLng }, function (results, status) {
-                  if (status === 'OK' && results && results.length) {
-                      var fallbackPlace = geocoderResultToPlace(results[0], latLng);
-                      if (results[0].place_id) {
-                          fetchPlaceDetails(results[0].place_id, fallbackPlace);
-                      } else {
-                          focusPlace(fallbackPlace);
-                      }
-                  } else {
-                      infoWindow.setContent('<div class="map-infowindow map-place-details"><strong>' + escapeHtml(label) + '</strong><span class="map-place-address">' +
-                          escapeHtml(label) + '</span></div>');
-                  }
-              });
-          }
-        }).catch(error => {
-            console.error('NIPOST reverse geocoding failed:', error);
-            showToast('NIPOST reverse geocoding failed.');
-            // Fallback to existing Google Geocoding if NIPOST fails
-            if (geocoder) {
-                geocoder.geocode({ location: latLng }, function (results, status) {
-                    if (status === 'OK' && results && results.length) {
-                        var fallbackPlace = geocoderResultToPlace(results[0], latLng);
-                        if (results[0].place_id) {
-                            fetchPlaceDetails(results[0].place_id, fallbackPlace);
-                        } else {
-                            focusPlace(fallbackPlace);
-                        }
-                    } else {
-                        infoWindow.setContent('<div class="map-infowindow map-place-details"><strong>' + escapeHtml(label) + '</strong><span class="map-place-address">' +
-                            escapeHtml(label) + '</span></div>');
-                    }
-                });
-            }
+        Promise.all([
+            geocodeV4('location/' + encodeURIComponent(lat + ',' + lng)),
+            reverseGeocodeNipost(latLng)
+        ]).then(function (responses) {
+            var result = responses[0].results && responses[0].results[0];
+            var postcode = responses[1];
+            if (postcode && $('postcodeInput')) $('postcodeInput').value = postcode;
+            var place = geocodeResultToPlace(result, { lat: lat, lng: lng });
+            if (!place.formattedAddress) place.formattedAddress = label;
+            focusPlace(place);
+            setExplorerStatus('Map point resolved with Google Geocoding API v4.');
+        }).catch(function (error) {
+            console.error('Google Geocoding API v4 reverse lookup failed:', safeGoogleMapsError(error));
+            var fallback = geocodeResultToPlace(null, { lat: lat, lng: lng });
+            fallback.formattedAddress = label;
+            focusPlace(fallback);
+            setExplorerStatus('Google could not resolve an address here. The selected coordinates are still available.');
+            toast('Address lookup unavailable. Using the selected coordinates.');
         });
-
-        showToast('Destination set. Distance and time will be estimated locally.');
     }
 
     async function reverseGeocodeNipost(latLng) {
@@ -878,6 +1478,83 @@ window.renderSection = function() {
     /* --------------------------------------------------------
        Geolocation
        -------------------------------------------------------- */
+    function currentLocationErrorMessage(error) {
+        if (!navigator.geolocation) return 'Your browser does not support location sharing.';
+        if (error && error.code === 1) return 'Location permission was denied. Allow location access and try again.';
+        if (error && error.code === 2) return 'Your current location is unavailable. Try again shortly.';
+        if (error && error.code === 3) return 'The location request timed out. Try again.';
+        return 'Unable to determine your current location.';
+    }
+
+    function focusMapOnCurrentLocation() {
+        if (!map) {
+            toast('The map is still loading. Try again shortly.');
+            return;
+        }
+        if (!navigator.geolocation) {
+            toast(currentLocationErrorMessage());
+            return;
+        }
+
+        var button = $('focusMapLocation');
+        if (button) {
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+        }
+        toast('Getting your location…');
+
+        navigator.geolocation.getCurrentPosition(function (position) {
+            var coordinates = {
+                lat: position.coords.latitude,
+                lng: position.coords.longitude
+            };
+            if (!Number.isFinite(coordinates.lat) || !Number.isFinite(coordinates.lng) ||
+                coordinates.lat < -90 || coordinates.lat > 90 ||
+                coordinates.lng < -180 || coordinates.lng > 180) {
+                console.error('Browser geolocation returned invalid coordinates.');
+                toast('Your browser returned an invalid location. Try again.');
+                if (button) {
+                    button.disabled = false;
+                    button.setAttribute('aria-busy', 'false');
+                }
+                return;
+            }
+
+            map.panTo(coordinates);
+            map.setZoom(Math.max(map.getZoom(), 16));
+            if (AdvancedMarkerElement) {
+                if (!userLocationMarker) {
+                    var dot = document.createElement('div');
+                    dot.className = 'map-user-location-dot';
+                    dot.setAttribute('aria-hidden', 'true');
+                    userLocationMarker = new AdvancedMarkerElement({
+                        map: map,
+                        position: coordinates,
+                        title: 'Your current location',
+                        anchorLeft: '-50%',
+                        anchorTop: '-50%'
+                    });
+                    userLocationMarker.append(dot);
+                } else {
+                    userLocationMarker.position = coordinates;
+                    userLocationMarker.map = map;
+                }
+            }
+            if (button) {
+                button.disabled = false;
+                button.setAttribute('aria-busy', 'false');
+            }
+            toast('Map centered on your current location.');
+        }, function (error) {
+            console.error('Could not access the current location:', error);
+            if (button) {
+                button.disabled = false;
+                button.setAttribute('aria-busy', 'false');
+            }
+            toast(currentLocationErrorMessage(error));
+        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    }
+
     function useMyLocation(thenRoute) {
         if (!navigator.geolocation) {
             toast('Your browser does not support location sharing.');
@@ -899,115 +1576,156 @@ window.renderSection = function() {
         }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
     }
 
+    function applyPendingAiRoute() {
+        var route = window.__yolaPendingMapRoute;
+        if (!route) return;
+        delete window.__yolaPendingMapRoute;
+
+        var supportedModes = ['DRIVING', 'WALKING', 'BICYCLING'];
+        if (!route.origin || !route.destination || supportedModes.indexOf(route.travelMode) === -1) {
+            console.error('AI route hand-off was invalid; the native map route was not loaded.');
+            toast('This route could not be opened. Please try asking for directions again.');
+            return;
+        }
+
+        origin = route.origin;
+        destination = route.destination;
+        $('originInput').value = typeof origin === 'string' ? origin : origin.label || 'My current location';
+        $('destInput').value = typeof destination === 'string' ? destination : destination.label || 'Destination';
+        travelMode = route.travelMode;
+        Array.prototype.forEach.call(document.querySelectorAll('.mode-btn'), function (button) {
+            var active = button.getAttribute('data-mode') === travelMode;
+            button.classList.toggle('is-active', active);
+            button.setAttribute('aria-pressed', String(active));
+        });
+        switchTab('route');
+        calculateRoute();
+    }
+
     /* --------------------------------------------------------
        Directions
        -------------------------------------------------------- */
-    function calculateRoute() {
+    async function calculateRoute() {
         var originValue = origin || $('originInput').value.trim();
         var destValue = destination || $('destInput').value.trim();
 
         if (!originValue || !destValue) {
-            toast('Enter both a starting point and a destination.');
+            $('routeStatus').textContent = 'Enter both a starting point and a destination.';
             return;
         }
 
-        var start = resolveRoutePoint(originValue);
-        var end = resolveRoutePoint(destValue);
-        if (!start || !end) {
-            toast('Choose locations from the map or Places suggestions first.');
-            return;
+        var requestId = ++routeRequestId;
+        var routeStatus = $('routeStatus');
+        routeStatus.textContent = 'Resolving locations and calculating a Google route…';
+        routeStatus.classList.remove('is-error');
+        $('routeBtn').disabled = true;
+        hide($('liveNavigationLink'));
+        try {
+            var start = await resolveRoutePoint(originValue);
+            var end = await resolveRoutePoint(destValue);
+            if (requestId !== routeRequestId) return;
+            var request = {
+                origin: { lat: start.lat, lng: start.lng },
+                destination: { lat: end.lat, lng: end.lng },
+                travelMode: travelMode,
+                fields: ['path', 'distanceMeters', 'durationMillis', 'legs', 'warnings']
+            };
+            if (travelMode === 'DRIVING') {
+                request.routingPreference = 'TRAFFIC_AWARE';
+                request.extraComputations = ['TRAFFIC_ON_POLYLINE'];
+                request.fields.push('travelAdvisory', 'speedPaths');
+            }
+
+            var response;
+            var trafficAware = travelMode === 'DRIVING';
+            try {
+                response = await routeApi.computeRoutes(request);
+            } catch (trafficError) {
+                if (!trafficAware) throw trafficError;
+                console.warn('Traffic-aware route unavailable; retrying standard Google routing:', safeGoogleMapsError(trafficError));
+                delete request.routingPreference;
+                delete request.extraComputations;
+                request.fields = ['path', 'distanceMeters', 'durationMillis', 'legs', 'warnings'];
+                response = await routeApi.computeRoutes(request);
+                trafficAware = false;
+            }
+
+            if (requestId !== routeRequestId) return;
+            var route = response.routes && response.routes[0];
+            if (!route) throw new Error('Google Routes API returned no route for those locations.');
+            clearResultMarkers();
+            drawRoute(route);
+            renderSteps(route);
+            setGoogleMapsNavigationLink(originValue, destValue);
+            routeStatus.textContent = trafficAware
+                ? 'Google road route calculated with traffic-aware driving duration. For turn-by-turn guidance, continue in Google Maps.'
+                : 'Google road route calculated. Live turn-by-turn guidance is available in Google Maps.';
+        } catch (error) {
+            if (requestId !== routeRequestId) return;
+            console.error('Google Routes API request failed:', safeGoogleMapsError(error));
+            routeStatus.textContent = 'Google could not calculate this route. Check Maps Demo Key access, quota, and the selected locations.';
+            routeStatus.classList.add('is-error');
+            setGoogleMapsNavigationLink(originValue, destValue);
+            toast('Google Routes could not calculate this trip.');
+        } finally {
+            if (requestId === routeRequestId) $('routeBtn').disabled = false;
         }
-
-        var distanceMeters = haversineMeters(start, end);
-        var durationMillis = distanceMeters / speedMetersPerSecond(travelMode) * 1000;
-        clearResultMarkers();
-        drawEstimatedRoute(start, end);
-        renderEstimatedRoute(distanceMeters, durationMillis);
     }
 
-    function routePoint(value) {
-        if (value && typeof value.lat === 'number') {
-            return { location: { latLng: { latitude: value.lat, longitude: value.lng } } };
-        }
-        return { address: value };
-    }
-
-    function routeTravelMode(mode) {
-        return { DRIVING: 'DRIVE', WALKING: 'WALK', BICYCLING: 'BICYCLE', TRANSIT: 'TRANSIT' }[mode] || 'DRIVE';
-    }
-
-    function resolveRoutePoint(value) {
+    async function resolveRoutePoint(value) {
         if (value && typeof value.lat === 'number' && typeof value.lng === 'number') return value;
-        return null;
+        var address = String(value || '').trim();
+        if (!address) throw new Error('A route location is empty.');
+        var response = await geocodeV4('address/' + encodeURIComponent(address), 'regionCode=NG');
+        var result = response.results && response.results[0];
+        if (!result || !result.location) {
+            throw new Error('Google Geocoding API v4 could not resolve "' + address + '".');
+        }
+        return {
+            lat: result.location.latitude,
+            lng: result.location.longitude,
+            label: result.formattedAddress || address
+        };
     }
 
-    function haversineMeters(start, end) {
-        var radius = 6371000;
-        var lat1 = start.lat * Math.PI / 180;
-        var lat2 = end.lat * Math.PI / 180;
-        var dLat = (end.lat - start.lat) * Math.PI / 180;
-        var dLng = (end.lng - start.lng) * Math.PI / 180;
-        var a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
-        return 2 * radius * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    function setGoogleMapsNavigationLink(originValue, destinationValue) {
+        var link = $('liveNavigationLink');
+        if (!link) return;
+        function urlValue(value) {
+            if (value && typeof value.lat === 'number' && typeof value.lng === 'number') {
+                return value.lat + ',' + value.lng;
+            }
+            return value && value.label || String(value || '');
+        }
+        var mode = { DRIVING: 'driving', WALKING: 'walking', BICYCLING: 'bicycling' }[travelMode] || 'driving';
+        link.href = 'https://www.google.com/maps/dir/?api=1&origin=' +
+            encodeURIComponent(urlValue(originValue)) + '&destination=' +
+            encodeURIComponent(urlValue(destinationValue)) + '&travelmode=' + mode;
+        show(link);
     }
 
-    function speedMetersPerSecond(mode) {
-        return { DRIVING: 11.1, WALKING: 1.4, BICYCLING: 4.2 }[mode] || 11.1;
-    }
-
-    function drawEstimatedRoute(start, end) {
-        if (routePolyline) routePolyline.setMap(null);
-        if (routeOutline) routeOutline.setMap(null);
-        routeOutline = new google.maps.Polyline({
-            map: map,
-            path: [start, end],
-            strokeColor: '#ffffff',
-            strokeOpacity: 0.98,
-            strokeWeight: 12,
-            zIndex: 99
-        });
-        routePolyline = new google.maps.Polyline({
-            map: map,
-            path: [start, end],
-            strokeColor: '#d62828',
-            strokeOpacity: 1,
-            strokeWeight: 7,
-            zIndex: 100
-        });
-        var bounds = new google.maps.LatLngBounds();
-        bounds.extend(start);
-        bounds.extend(end);
-        map.fitBounds(bounds, 100);
-    }
-
-    function renderEstimatedRoute(distanceMeters, durationMillis) {
-        $('routeDuration').textContent = formatDuration(durationMillis);
-        $('routeDistance').textContent = formatDistance(distanceMeters) + ' est.';
-        show($('routeSummary'));
-        $('stepsList').innerHTML = '<li class="step-item"><span>Estimated direct distance and travel time</span><span class="step-meta">Road routing requires Google Routes API and billing.</span></li>';
-        toast('Estimate ready. This line is not a road route.');
+    function clearRoutePolylines() {
+        routePolylines.forEach(function (polyline) { polyline.setMap(null); });
+        routePolylines = [];
     }
 
     function drawRoute(route) {
-        if (routePolyline) routePolyline.setMap(null);
-        routePolyline = new google.maps.Polyline({
-            map: map,
-            path: route.path || [],
-            strokeColor: COLORS.emeraldLight,
-            strokeOpacity: 0.9,
-            strokeWeight: 6
+        clearRoutePolylines();
+        routePolylines = route.createPolylines();
+        routePolylines.forEach(function (polyline) {
+            polyline.setMap(map);
         });
         if (route.path && route.path.length) {
             var bounds = new google.maps.LatLngBounds();
-            route.path.forEach(function (point) { bounds.extend(point); });
-            map.fitBounds(bounds, 60);
+            route.path.forEach(function (point) {
+                bounds.extend({ lat: locationLat(point), lng: locationLng(point) });
+            });
+            map.fitBounds(bounds, 80);
         }
     }
 
     function renderSteps(route) {
         var leg = route.legs && route.legs[0];
-        if (!leg) return;
-
         $('routeDuration').textContent = formatDuration(route.durationMillis);
         $('routeDistance').textContent = formatDistance(route.distanceMeters);
         show($('routeSummary'));
@@ -1015,7 +1733,7 @@ window.renderSection = function() {
         var list = $('stepsList');
         list.innerHTML = '';
 
-        (leg.steps || []).forEach(function (step) {
+        (leg && leg.steps || []).forEach(function (step) {
             var li = document.createElement('li');
             li.className = 'step-item';
             var text = document.createElement('span');
@@ -1029,6 +1747,12 @@ window.renderSection = function() {
             li.appendChild(meta);
             list.appendChild(li);
         });
+        if (!list.children.length) {
+            var summary = document.createElement('li');
+            summary.className = 'step-item';
+            summary.textContent = 'Follow the Google route drawn on the map.';
+            list.appendChild(summary);
+        }
 
         toast('Route ready — ' + formatDistance(route.distanceMeters) +
             ', about ' + formatDuration(route.durationMillis) + '.');
@@ -1043,10 +1767,14 @@ window.renderSection = function() {
     }
 
     function clearRoute() {
-        if (routePolyline) { routePolyline.setMap(null); routePolyline = null; }
-        if (routeOutline) { routeOutline.setMap(null); routeOutline = null; }
+        routeRequestId++;
+        clearRoutePolylines();
         $('stepsList').innerHTML = '';
         hide($('routeSummary'));
+        hide($('liveNavigationLink'));
+        $('routeStatus').textContent = '';
+        $('routeStatus').classList.remove('is-error');
+        $('routeBtn').disabled = false;
         origin = null;
         destination = null;
         $('originInput').value = '';
@@ -1093,23 +1821,41 @@ window.renderSection = function() {
         on($('sheetHandle'), 'click', function () { openSheet(); });
 
         // Search field
-        var searchInput = $('searchInput');
+        var mapSearchInput = $('mapSearchInput');
+        var globalSearchInput = $('searchInput');
+        var globalSearchClear = $('clearBtn');
         var clearBtn = $('searchClear');
         var postcodeInput = $('postcodeInput');
         var postcodeClearBtn = $('postcodeClear');
         var postcodeSuggestions = $('postcodeSuggestions');
 
-        on(searchInput, 'input', function () {
-            if (searchInput.value) show(clearBtn); else hide(clearBtn);
-            if (searchInput.value && postcodeSuggestions.hasAttribute('data-populating')) {
+        on(mapSearchInput, 'input', function () {
+            if (mapSearchInput.value) show(clearBtn); else hide(clearBtn);
+            if (mapSearchInput.value && postcodeSuggestions.hasAttribute('data-populating')) {
                 hide(postcodeSuggestions);
             }
         });
         on(clearBtn, 'click', function () {
-            searchInput.value = '';
+            mapSearchInput.value = '';
             hide(clearBtn);
             hide($('searchSuggestions'));
-            searchInput.focus();
+            mapSearchInput.focus();
+        });
+
+        on(globalSearchInput, 'input', function () {
+            if (globalSearchInput.value) show(globalSearchClear); else hide(globalSearchClear);
+            if (globalSearchInput.value.trim().length < 2) hide($('globalSearchSuggestions'));
+        });
+        on(globalSearchClear, 'click', function () {
+            globalSearchInput.value = '';
+            hide(globalSearchClear);
+            hide($('globalSearchSuggestions'));
+            if (typeof window.clearSearch === 'function') window.clearSearch();
+            globalSearchInput.focus();
+        });
+        on($('searchPlacesBtn'), 'click', function () {
+            var query = globalSearchInput.value.trim();
+            if (query) textSearch(query);
         });
 
         on(postcodeInput, 'input', function () {
@@ -1133,25 +1879,18 @@ window.renderSection = function() {
                         toast('Postcode confirmed, but NIPOST returned no address details to locate.');
                         return;
                     }
-                    $('searchInput').value = query;
+                    globalSearchInput.value = query;
+                    mapSearchInput.value = query;
                     textSearch(query);
-                    if (!geocoder) return;
-                    geocoder.geocode({ address: query }, function (results, status) {
-                        if (status !== 'OK' || !results || !results.length || !results[0].geometry) {
-                            toast('Postcode confirmed. Google Maps could not place the suggested address; use it as text instead.');
-                            return;
-                        }
-                        var result = results[0];
-                        var point = result.geometry.location;
-                        destination = {
-                            lat: locationLat(point),
-                            lng: locationLng(point),
-                            label: query
-                        };
-                        $('destInput').value = query;
-                        map.panTo(point);
+                    resolveRoutePoint(query).then(function (point) {
+                        destination = { lat: point.lat, lng: point.lng, label: point.label || query };
+                        $('destInput').value = destination.label;
+                        map.panTo({ lat: point.lat, lng: point.lng });
                         map.setZoom(Math.max(map.getZoom(), 15));
                         toast('Postcode location confirmed. Choose Directions to use it as a destination.');
+                    }).catch(function (error) {
+                        console.error('Google Geocoding API v4 could not resolve the postcode address:', safeGoogleMapsError(error));
+                        toast('Postcode was confirmed, but Google could not resolve its address.');
                     });
                 }
             });
@@ -1167,16 +1906,33 @@ window.renderSection = function() {
             document.head.appendChild(postcodeScript);
         }
 
-        attachAutocomplete(searchInput, $('searchSuggestions'), function (item) {
-            searchInput.value = item.main + (item.sub ? ', ' + item.sub : '');
+        attachAutocomplete(mapSearchInput, $('searchSuggestions'), function (item) {
+            mapSearchInput.value = item.main + (item.sub ? ', ' + item.sub : '');
             show(clearBtn);
-            fetchPlaceDetails(item.id);
+            fetchPlaceDetails(item.id, null, item.raw && item.raw.toPlace ? item.raw.toPlace() : null);
+        });
+
+        attachAutocomplete(globalSearchInput, $('globalSearchSuggestions'), function (item) {
+            var value = item.main + (item.sub ? ', ' + item.sub : '');
+            globalSearchInput.value = value;
+            mapSearchInput.value = value;
+            show(globalSearchClear);
+            window.showNavigationMap();
+            fetchPlaceDetails(item.id, null, item.raw && item.raw.toPlace ? item.raw.toPlace() : null);
         });
 
         attachAutocomplete($('originInput'), $('originSuggestions'), function (item) {
             $('originInput').value = item.main + (item.sub ? ', ' + item.sub : '');
             resolvePlaceLatLng(item.id, function (loc, label) {
                 origin = { lat: loc.lat(), lng: loc.lng(), label: label };
+            });
+        }, false, function (value) {
+            resolveRoutePoint(value).then(function (point) {
+                origin = point;
+                $('originInput').value = point.label || value;
+            }).catch(function (error) {
+                console.error('Could not resolve route origin:', safeGoogleMapsError(error));
+                toast('Google could not resolve the starting point.');
             });
         });
 
@@ -1185,29 +1941,30 @@ window.renderSection = function() {
             resolvePlaceLatLng(item.id, function (loc, label) {
                 destination = { lat: loc.lat(), lng: loc.lng(), label: label };
             });
+        }, false, function (value) {
+            resolveRoutePoint(value).then(function (point) {
+                destination = point;
+                $('destInput').value = point.label || value;
+            }).catch(function (error) {
+                console.error('Could not resolve route destination:', safeGoogleMapsError(error));
+                toast('Google could not resolve the destination.');
+            });
         });
 
-        // Category chips
-        Array.prototype.forEach.call(document.querySelectorAll('#categoryChips .map-chip'), function (chip) {
-            chip.addEventListener('click', function () {
-                var type = chip.getAttribute('data-query');
-                var isSame = activeCategory === type;
-
-                Array.prototype.forEach.call(document.querySelectorAll('#categoryChips .map-chip'), function (c) {
-                    c.classList.remove('is-active');
+        Array.prototype.forEach.call(document.querySelectorAll('.explorer-mode'), function (button) {
+            button.addEventListener('click', function () {
+                explorerSearchMode = button.dataset.searchMode;
+                document.querySelectorAll('.explorer-mode').forEach(function (modeButton) {
+                    var active = modeButton === button;
+                    modeButton.classList.toggle('is-active', active);
+                    modeButton.setAttribute('aria-pressed', String(active));
                 });
-
-                if (isSame) {
-                    activeCategory = null;
-                    clearResultMarkers();
-                    hide($('resultsBlock'));
-                    return;
-                }
-
-                activeCategory = type;
-                chip.classList.add('is-active');
-                nearbySearch(type, chip.textContent.trim());
+                if (selectedExplorerCategory) runExplorerSearch();
             });
+        });
+        on($('openNowFilter'), 'change', function (event) {
+            openNowOnly = event.target.checked;
+            runExplorerSearch();
         });
 
         // Place card
@@ -1219,13 +1976,10 @@ window.renderSection = function() {
         on($('resultsClear'), 'click', function () {
             clearResultMarkers();
             hide($('resultsBlock'));
-            activeCategory = null;
-            Array.prototype.forEach.call(document.querySelectorAll('#categoryChips .map-chip'), function (c) {
-                c.classList.remove('is-active');
-            });
         });
 
         // Route controls
+        on($('focusMapLocation'), 'click', focusMapOnCurrentLocation);
         on($('useLocation'), 'click', function () { useMyLocation(false); });
         on($('routeBtn'), 'click', calculateRoute);
         on($('routeClear'), 'click', clearRoute);
@@ -1253,60 +2007,6 @@ window.renderSection = function() {
             });
         });
 
-        // Map controls
-        on($('ctrlLocate'), 'click', function () { useMyLocation(false); });
-        on($('ctrlRoute'), 'click', function () {
-            if (!destination) {
-                toast('Select a place first.');
-                return;
-            }
-            switchTab('route');
-            useMyLocation(true);
-        });
-        on($('ctrlZoomIn'), 'click', function () { if (map) map.setZoom(map.getZoom() + 1); });
-        on($('ctrlZoomOut'), 'click', function () { if (map) map.setZoom(map.getZoom() - 1); });
-        on($('ctrl3D'), 'click', openStreetView);
-
-        on($('ctrlType'), 'click', function () {
-            if (!map) return;
-            var btn = $('ctrlType');
-            var satellite = map.getMapTypeId() === 'hybrid' || map.getMapTypeId() === 'satellite';
-            map.setMapTypeId(satellite ? 'roadmap' : 'hybrid');
-            btn.classList.toggle('is-active', !satellite);
-            btn.innerHTML = satellite
-                ? '<i class="fas fa-satellite" aria-hidden="true"></i>'
-                : '<i class="fas fa-map" aria-hidden="true"></i>';
-        });
-
-        on($('ctrlFullscreen'), 'click', function () {
-            var stage = document.querySelector('.map-stage');
-            if (!stage) return;
-            if (stage.requestFullscreen) {
-                if (document.fullscreenElement) document.exitFullscreen();
-                else stage.requestFullscreen().catch(function () { stage.classList.toggle('is-fullscreen'); });
-            } else {
-                stage.classList.toggle('is-fullscreen');
-            }
-            setTimeout(function () {
-                if (map) google.maps.event.trigger(map, 'resize');
-            }, 300);
-        });
-
-        document.addEventListener('fullscreenchange', function () {
-            var icon = $('ctrlFullscreen');
-            if (icon) {
-                icon.innerHTML = document.fullscreenElement
-                    ? '<i class="fas fa-compress" aria-hidden="true"></i>'
-                    : '<i class="fas fa-expand" aria-hidden="true"></i>';
-            }
-        });
-    }
-
-    function openStreetView() {
-        if (!map) return;
-        var point = destination || { lat: map.getCenter().lat(), lng: map.getCenter().lng() };
-        var url = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + point.lat + ',' + point.lng;
-        window.open(url, '_blank', 'noopener');
     }
 
     function resolvePlaceLatLng(placeId, cb) {

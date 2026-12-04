@@ -69,6 +69,10 @@ the features being tested. Common settings include:
 - `GEMINI_API_KEY` or `AI_API_KEY` — AI features
 - `OPEN_ROUTER_API_KEY` — OpenRouter free models in the chat
 - `MAPS_API_KEY` — Google Maps features
+- `MAPS_SERVER_API_KEY` — optional server-only Google Routes API key for AI
+  route calculations; if omitted, `MAPS_API_KEY` is used. Enable the Routes
+  API for this key and use a server-restricted key where possible. Do not
+  expose this key to the browser.
 - `NIPOST_API_KEY` — server-side postcode proxy
 - `BREVO_API_KEY` and sender settings — optional email delivery
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` — Web Push

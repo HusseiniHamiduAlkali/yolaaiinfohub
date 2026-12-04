@@ -61,6 +61,8 @@ services:
         value: gemini-3.8-live
       - key: MAPS_API_KEY
         sync: false
+      - key: MAPS_SERVER_API_KEY
+        sync: false
       - key: DEBUG_RESET
         value: false
       - key: SUPPRESS_RESET_LOG

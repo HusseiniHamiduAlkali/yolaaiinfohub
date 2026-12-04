@@ -207,5 +207,6 @@
   .section4-home-p-container p {line-height: 18px !important; font-size: 12px;}
   .section4-home-p-container h4 {margin: 0 !important;}
   .section2-home-img1 {height: 465px;}
-  .home-frost {width: 65vw; top: 330px; padding: 8px !important;}
+  .home-feature-card {min-height: 75vh !important;}
+  .home-frost {width: 65vw; top: 330px; padding: 8px !important; width: 100% !important;}
 }

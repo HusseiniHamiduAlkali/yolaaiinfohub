@@ -48,6 +48,9 @@ function handleFilterChipClick(event) {
   event.stopPropagation();
 
   activateFilterChip(chip);
+  if (chip.dataset.naviCategory && typeof window.selectNaviCategory === 'function') {
+    window.selectNaviCategory(chip.dataset.naviCategory);
+  }
 }
 
 function setSectionVisibility(section, visible) {
@@ -71,6 +74,9 @@ function activateFilterChip(chip) {
   currentFilter = String(chip.dataset.filter || chip.textContent || '').trim();
   const searchInput = document.querySelector('.search-bar input');
   performSearch(searchInput ? searchInput.value : '', currentFilter);
+  if (currentFilter.toLowerCase() === 'maps' && typeof window.onNavigationMapActivated === 'function') {
+    window.onNavigationMapActivated();
+  }
 }
 
 window.showNavigationMap = function(event) {
@@ -147,9 +153,11 @@ function performSearch(searchTerm, filterCategory) {
 
   const term = searchTerm.toLowerCase().trim();
   let totalVisibleCount = 0;
+  const activeNaviChip = document.querySelector('.filter-chips .chip.active[data-navi-category]');
+  const naviCategory = activeNaviChip ? activeNaviChip.dataset.naviCategory : '';
+  const naviLegacyCategories = window.naviLegacyCategoryMap || {};
 
   section3s.forEach(section3 => {
-
     const sectionCategory = (section3.dataset.category || '').toString().trim();
     const sectionCategoryNorm = sectionCategory.toLowerCase();
     const filterNorm = (filterCategory || 'All').toString().trim().toLowerCase();
@@ -157,8 +165,13 @@ function performSearch(searchTerm, filterCategory) {
     // Special-case: hide the interactive Maps section when the global "All" filter is selected.
     // Only show the Maps section when the 'Maps' chip is explicitly chosen.
     let sectionMatchesFilter = false;
-    if (filterNorm === 'all') {
+    if (naviCategory === 'all' || filterNorm === 'all') {
       sectionMatchesFilter = sectionCategoryNorm !== 'maps';
+    } else if (naviCategory && naviLegacyCategories[naviCategory]) {
+      const localCategories = naviLegacyCategories[naviCategory].map(category => category.toLowerCase().trim());
+      const detailCategory = (section3.dataset.detailCategory || '').toLowerCase();
+      sectionMatchesFilter = localCategories.includes(sectionCategoryNorm) ||
+        localCategories.includes(detailCategory);
     } else if (filterNorm === 'educational') {
       sectionMatchesFilter = [
         'universities',

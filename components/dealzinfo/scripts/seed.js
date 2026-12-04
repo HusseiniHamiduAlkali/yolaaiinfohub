@@ -4,20 +4,28 @@ import { connectDb, disconnectDb } from "../server/db.js";
 import {
   Announcement,
   Business,
+  Category,
   Commodity,
   Market,
-  Price,
   Settings,
   Submission,
+  Review,
+  MarketEvent,
+  getSettings,
 } from "../server/models.js";
 import {
   ANNOUNCEMENTS,
   BUSINESSES,
+  CATALOG_CATEGORIES,
   COMMODITIES,
   FEATURED,
   MARKETS,
   SUBMISSIONS,
-  buildPriceHistory,
+  BUSINESS_HOURS,
+  SEED_MARKET_DAYS,
+  REVIEWS,
+  EVENTS,
+  DEFAULT_FARE_PER_KM,
 } from "../server/seed-data.js";
 
 const fresh = process.argv.includes("--fresh");
@@ -38,25 +46,25 @@ async function run() {
   console.log("Connected to MongoDB");
 
   if (fresh) {
-    console.log("--fresh: clearing existing DealzInfo collections");
+    console.log("--fresh: clearing business, submission, announcement, settings, review and event collections; catalog and price history are preserved");
     await Promise.all([
-      Market.deleteMany({}),
-      Commodity.deleteMany({}),
-      Price.deleteMany({}),
       Business.deleteMany({}),
       Submission.deleteMany({}),
       Announcement.deleteMany({}),
       Settings.deleteMany({}),
+      Review.deleteMany({}),
+      MarketEvent.deleteMany({}),
     ]);
   }
 
   console.log(`Markets: ${await upsertAll(Market, MARKETS)}`);
+  console.log(`Categories: ${await upsertAll(Category, CATALOG_CATEGORIES.map(({ id, name, icon }, sortOrder) => ({ id, name, icon, sortOrder, active: true })))}`);
   console.log(`Commodities: ${await upsertAll(Commodity, COMMODITIES)}`);
+  console.log("Price history preserved; seed does not generate sample prices or market availability.");
 
-  const prices = buildPriceHistory();
-  console.log(`Price records: ${await upsertAll(Price, prices)}`);
-
-  console.log(`Businesses: ${await upsertAll(Business, BUSINESSES)}`);
+  console.log(`Businesses: ${await upsertAll(Business, BUSINESSES.map((b) => ({ ...b, hours: BUSINESS_HOURS[b.id] ?? null })))}`);
+  console.log(`Reviews: ${await upsertAll(Review, REVIEWS)}`);
+  console.log(`Events: ${await upsertAll(MarketEvent, EVENTS)}`);
   console.log(`Submissions: ${await upsertAll(Submission, SUBMISSIONS)}`);
   console.log(`Announcements: ${await upsertAll(Announcement, ANNOUNCEMENTS)}`);
 
@@ -66,6 +74,14 @@ async function run() {
     { upsert: true, setDefaultsOnInsert: true },
   );
   console.log("Featured markets and businesses set");
+
+  const settings = await getSettings();
+  if (!settings.marketDays || !Object.keys(settings.marketDays).length) settings.marketDays = SEED_MARKET_DAYS;
+  if (!settings.farePerKm || !Object.keys(settings.farePerKm).length) settings.farePerKm = DEFAULT_FARE_PER_KM;
+  settings.markModified("marketDays");
+  settings.markModified("farePerKm");
+  await settings.save();
+  console.log("Market days and transport fares set (street rates stay blank until the admin enters them)");
 
   await disconnectDb();
   console.log("Seed complete.");
