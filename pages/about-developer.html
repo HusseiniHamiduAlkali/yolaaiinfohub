@@ -267,15 +267,15 @@ img { max-width: 100%; display: block; }
 }
 
 .profile-avatar {
-  width: 140px;
-  height: 140px;
+  width: 145px !important;
+  height: 180px !important;
   border-radius: 35% !important;
   border: 4px solid rgba(245, 240, 224, 0.25);
   box-shadow: var(--shadow-md);
   overflow: hidden;
   flex: none;
   background: linear-gradient(135deg, var(--emerald-600), var(--gold-500));
-  display: grid;
+  display: flex;
   place-items: center;
   font-family: "Fraunces", serif;
   font-size: 3rem;
@@ -285,7 +285,7 @@ img { max-width: 100%; display: block; }
 .profile-avatar img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: fill;
 }
 
 .profile-meta { flex: 1; min-width: 260px; justify-items: center;}
@@ -525,7 +525,7 @@ img { max-width: 100%; display: block; }
   <div class="container">
     <div class="profile-card">
       <div class="profile-avatar" id="avatar" title="Profile picture placeholder — replace src in the img tag">
-        <img src="../Data/Images/11112.png" alt="Husseini Hamidu Alkali">
+        <img src="../Data/Images/me.jpeg" alt="Husseini Hamidu Alkali">
       </div>
       <div class="profile-meta">
         <div class="eyebrow">Behind the build</div>

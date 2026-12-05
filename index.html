@@ -80,6 +80,9 @@
   <iframe id="chat-iframe" data-src="templates/chat.html" title="Yola AI Chat" allow="microphone; geolocation" style="width:100%; height:100%;"></iframe>
   <script>
     (function(){
+      let chatLocationCache = null;
+      const CHAT_LOCATION_MAX_AGE_MS = 5 * 60 * 1000;
+
       function ensureChatIframeLoaded() {
         const iframe = document.getElementById('chat-iframe');
         if (iframe && !iframe.src) {
@@ -89,6 +92,11 @@
 
       function openChat() {
         ensureChatIframeLoaded();
+        // Run while the user has just clicked the chat button. CoreLocation on
+        // macOS/iOS is much more reliable from a direct user gesture than from
+        // a later WebSocket/AI callback. The result is only kept briefly and
+        // is sent to the chat only when it explicitly requests location.
+        primeChatLocation();
         const container = document.querySelector('.chat-container');
         const backdrop = document.querySelector('.chat-backdrop');
         if (container) container.classList.add('active');
@@ -139,6 +147,66 @@
           .catch((error) => console.error('Could not load the NaviInfo route:', error));
       }
 
+      function sendChatLocationResult(target, requestId, result) {
+        target.postMessage({ type: 'yola-location-result', requestId, ...result }, window.location.origin);
+      }
+
+      function isFreshChatLocation() {
+        return Boolean(chatLocationCache && Date.now() - chatLocationCache.obtainedAt < CHAT_LOCATION_MAX_AGE_MS);
+      }
+
+      function requestTopLevelLocation(onResult) {
+        if (!navigator.geolocation) {
+          onResult({ location: null, errorCode: 'unsupported' });
+          return;
+        }
+        navigator.geolocation.getCurrentPosition((position) => {
+          const lat = Number(position.coords.latitude);
+          const lng = Number(position.coords.longitude);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+            lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+            onResult({ location: null, errorCode: 'invalid' });
+            return;
+          }
+          const accuracy = Number(position.coords.accuracy);
+          const result = {
+            location: {
+              lat,
+              lng,
+              label: 'My current location',
+              ...(Number.isFinite(accuracy) && accuracy > 0 ? { accuracyMeters: accuracy } : {}),
+            },
+            errorCode: null,
+          };
+          chatLocationCache = { ...result, obtainedAt: Date.now() };
+          onResult(result);
+        }, (error) => {
+          const errorCode = error?.code === 1 ? 'permission-denied'
+            : error?.code === 2 ? 'position-unavailable'
+              : error?.code === 3 ? 'timeout' : 'unknown';
+          console.warn('Top-level location request for chat failed:', error);
+          onResult({ location: null, errorCode });
+        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+      }
+
+      function primeChatLocation() {
+        if (isFreshChatLocation()) return;
+        requestTopLevelLocation(() => {});
+      }
+
+      // The map and the chat have the same origin, but the chat lives in an
+      // iframe. Some browsers (notably CoreLocation on macOS/iOS) can return
+      // location-unknown for that embedded document while succeeding in the
+      // top-level page. Use the same top-level browser context as the working
+      // “focus on my location” map control.
+      function getLocationForChat(target, requestId) {
+        if (isFreshChatLocation()) {
+          sendChatLocationResult(target, requestId, chatLocationCache);
+          return;
+        }
+        requestTopLevelLocation((result) => sendChatLocationResult(target, requestId, result));
+      }
+
       window.addEventListener('message', (ev) => {
         try {
           if (ev.origin !== window.location.origin ||
@@ -146,6 +214,9 @@
           const d = ev.data;
           if (d && d.type === 'yola-hide-chat') hideChat();
           if (d && d.type === 'yola-open-map-route') openMapRoute(d.route);
+          if (d && d.type === 'yola-location-request' && typeof d.requestId === 'string') {
+            getLocationForChat(ev.source, d.requestId);
+          }
         } catch (e) { /* ignore */ }
       });
     })();

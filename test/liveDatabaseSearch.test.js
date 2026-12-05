@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { getSearchTerms, searchProjectDatabase } = require('../server/liveDatabaseSearch');
 
 function createMockModel(records) {
@@ -82,4 +84,15 @@ test('database search handles greetings without querying collections', async () 
   const response = await searchProjectDatabase('hi, can you help me?', models);
   assert.deepEqual(response.results, []);
   assert.match(response.message, /specific project or place name/);
+});
+
+test('Gemini Live combines Google Search grounding with the project database tool', () => {
+  const serverSource = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+  const chatSource = fs.readFileSync(path.join(__dirname, '../components/AI/chatHandler.js'), 'utf8');
+
+  assert.match(serverSource, /const GEMINI_GOOGLE_SEARCH_TOOL = \{ googleSearch: \{\} \};/);
+  assert.match(serverSource, /message\.setup\.tools = \[\s*GEMINI_GOOGLE_SEARCH_TOOL,\s*LIVE_DATABASE_SEARCH_TOOL,/);
+  assert.match(chatSource, /the project database is not a complete encyclopedia of Adamawa or Yola/);
+  assert.match(chatSource, /use Google Search grounding to verify local facts/);
+  assert.match(chatSource, /A missing database result is not a reason to say the information is unavailable/);
 });

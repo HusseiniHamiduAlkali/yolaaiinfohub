@@ -12,7 +12,12 @@ const ROUTE_MODES = Object.freeze({
 });
 
 function isCurrentLocation(value) {
-  return typeof value === 'string' && /\b(my current location|my location|current location|from here)\b/i.test(value);
+  if (typeof value !== 'string') return false;
+
+  // The model does not always use the exact label shown in the UI. Treat the
+  // common spoken and typed equivalents as the browser location, rather than
+  // sending phrases such as "where I am" to Google as an address.
+  return /\b(?:my|our|the user'?s)\s+(?:(?:current|present|physical)\s+)?(?:location|position|gps)\b|\b(?:current|present|physical)\s+(?:location|position|gps)\b|\b(?:browser|device)(?:['’]s)?\s+(?:current\s+)?(?:location|position|gps)\b|\bfrom\s+(?:here|where\s+i\s+(?:am|['’]m))\b|\bwhere\s+i\s+(?:am|['’]m)(?:\s+(?:now|currently))?\b|\bnear\s+me\b/i.test(value);
 }
 
 function normalizePoint(value, field, currentLocation) {

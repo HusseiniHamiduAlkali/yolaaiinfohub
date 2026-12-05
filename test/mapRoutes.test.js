@@ -77,6 +77,19 @@ test('current-location origins require granted coordinates', () => {
   assert.deepEqual(route.handoff.origin, { lat: 9.2, lng: 12.5, label: 'My current location' });
 });
 
+test('current-location origin wording from the AI uses granted coordinates', () => {
+  for (const origin of ['where I am', 'my current position', 'from here', 'the browser location']) {
+    const route = normalizeMapRouteRequest({ origin, destination: 'Jimeta' }, {
+      currentLocation: { lat: 9.2, lng: 12.5, label: 'My current location' },
+    });
+    assert.deepEqual(
+      route.request.origin,
+      { location: { latLng: { latitude: 9.2, longitude: 12.5 } } },
+      origin,
+    );
+  }
+});
+
 test('route calculation surfaces provider failures and incomplete metrics', async () => {
   const args = { origin: 'Yola', destination: 'Jimeta' };
   await assert.rejects(

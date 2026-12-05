@@ -26,7 +26,7 @@
         <div class="filter-chips navi-main-chips" role="tablist" aria-label="Explore places by main category">
             
             <!-- Map + Pin -->
-            <button type="button" data-filter="Maps" role="tab" class="icon chip" aria-label="Show map" aria-selected="false" title="Show map" onclick="return window.showNavigationMap(event)" style="padding-top: 0!important; padding-bottom: 0 !important; justify-items: center; display: flex; align-items: center;">
+            <button type="button" data-filter="Maps" role="tab" class="icon chip active" aria-label="Show map" aria-selected="false" title="Show map" onclick="return window.showNavigationMap(event)" style="padding-top: 0!important; padding-bottom: 0 !important; justify-items: center; display: flex; align-items: center;">
                 <svg viewBox="0 0 24 24" fill="none" width="24px" style="max-width: 25px; padding: 3px 0;">
                     <path d="M3 5.5 8.5 3l7 3 5.5-2.5v15L15.5 21l-7-3L3 20.5v-15Z"
                         stroke="currentColor" stroke-width="1.7"/>
@@ -40,7 +40,7 @@
                 </svg>
             </button>
 
-            <button class="chip active" data-filter="All" data-navi-category="all" role="tab" aria-selected="true"><i class="fas fa-layer-group" aria-hidden="true"></i> All Places</button>
+            <!--<button class="chip active" data-filter="All" data-navi-category="all" role="tab" aria-selected="true"><i class="fas fa-layer-group" aria-hidden="true"></i> All Places</button>-->
             <button class="chip" data-filter="Accommodation" data-navi-category="accommodation" role="tab" aria-selected="false"><i class="fas fa-bed" aria-hidden="true"></i> Accommodation</button>
             <button class="chip" data-filter="Healthcare" data-navi-category="healthcare" role="tab" aria-selected="false"><i class="fas fa-hospital" aria-hidden="true"></i> Healthcare</button>
             <button class="chip" data-filter="Shopping" data-navi-category="shopping" role="tab" aria-selected="false"><i class="fas fa-store" aria-hidden="true"></i> Shopping</button>
