@@ -1,0 +1,43 @@
+YOLA AND ADAMAWA LOCAL KNOWLEDGE
+Purpose: A concise, source-linked guide for Yola AI Info Hub. This file is informational, not an official government, NIMC, event-organizer, legal, medical, or emergency-service notice. Use the source links to confirm current details.
+
+## Yola and Adamawa at a glance
+Yola is the capital of Adamawa State in north-eastern Nigeria and lies in the Benue River region. Jimeta is a nearby urban centre and river-port area closely linked with Yola. Adamawa State borders Cameroon and includes savanna landscapes, the Benue River and its tributaries, and a wide range of communities and livelihoods. The state was created in 1991 from the former Gongola State. Do not confuse the Nigerian state with the much larger historical region of Adamawa/Adamaoua that crosses today's national borders.
+Sources: Encyclopaedia Britannica, Yola — https://www.britannica.com/place/Yola ; Encyclopaedia Britannica, Adamawa State — https://www.britannica.com/place/Adamawa-state-Nigeria
+
+## History and traditional institutions
+Yola's history is closely connected with the Adamawa Emirate and the wider history of the Benue region. Encyclopaedia Britannica reports that Modibbo Adama founded Yola in 1841 as the political centre of the emirate; it also gives the Fula word "yolde" (a settlement on rising ground) as the name's origin. Britannica describes Yola as the seat of the traditional Adamawa Emirate. The Lamido institution and Lamido Palace are important parts of Adamawa's traditional heritage; the State Government website also presents the palace as a local landmark.
+Traditional institutions and Nigeria's elected/constitutional government are distinct: a traditional title or palace is not a substitute for a government ministry, court, local-government office, or national agency. For detailed colonial history, conflicts, lineages, or present-day institutional authority, cite reliable sources and make the historical scope clear.
+Sources: Encyclopaedia Britannica, Yola — https://www.britannica.com/place/Yola ; Adamawa State Government — https://adamawastate.gov.ng/
+
+## People, culture, and respectful local context
+Adamawa is culturally and linguistically diverse. Britannica describes communities including Fulani, Mumuye, Higi, Chamba, Margi, Hausa, Kilba, Gude, Wurkum, Jukun, and Bata. This is a state-level overview, not a complete list and not a description of every Yola resident. Do not present one group's customs, language, or religion as universal to Yola or Adamawa.
+The region's cultural heritage includes farming and herding, river fishing, and craft traditions such as leatherwork, calabash decoration, mat weaving, pottery, metalwork, canoe carving, and cloth dyeing. Practices, ceremonies, clothing, foods, and festival dates vary by community, family, faith, and locality. Ask local organizers or community members before naming a ceremony, describing a custom as universal, or publishing an event date.
+Adamawa also includes the Sukur Cultural Landscape, a UNESCO World Heritage property with the Hidi's palace, terraced fields, sacred symbols, and remains of an iron industry. Sukur is a distinct heritage location in the state, not a Yola neighbourhood; confirm travel and access arrangements before recommending a visit.
+Be respectful of religious and cultural settings. Ask before photographing people or ceremonies, follow venue guidance, and do not assume public access to palaces, sacred sites, or private community events.
+Sources: Encyclopaedia Britannica, Adamawa State — https://www.britannica.com/place/Adamawa-state-Nigeria ; UNESCO World Heritage Centre, Sukur Cultural Landscape — https://whc.unesco.org/en/list/938/
+
+## Government and public services
+Adamawa State is part of Nigeria's federal system. State-level departments and programmes are distinct from federal agencies and local-government services. The Adamawa State Government website currently presents service areas including education, security, water, health, infrastructure/urban renewal, agriculture, transport, and environment. These are useful categories for finding public information, not a guarantee that a specific service is available at a particular office.
+For current state programmes, departments, office locations, requirements, and contacts, start at the official state website and follow its current service links. For local-government matters, verify the responsible LGA and its official contact through state channels. For national identity, immigration, elections, tax, or other federal services, use the responsible federal agency's official website. Do not guess phone numbers, fees, office addresses, opening hours, or eligibility rules.
+Source: Adamawa State Government — https://adamawastate.gov.ng/
+
+## Getting a National Identification Number (NIN)
+The National Identity Management Commission (NIMC) is the Nigerian authority responsible for NIN enrolment and identity services. A NIN is a unique personal identifier; treat it and identity documents as sensitive personal information.
+General safe steps for a first-time enrolment:
+1. Read the current instructions on NIMC's official website. Online pre-enrolment/booking is available through the official portal, but it does not necessarily replace an in-person enrolment step.
+2. Use NIMC's official enrolment-centre locator to search for a current centre near Yola before travelling. This guide does not verify a specific Yola centre, address, opening time, or appointment availability.
+3. Check NIMC's current requirements for the applicant's age and circumstances, and bring the documents NIMC asks for. Requirements can differ; this guide intentionally does not promise a fixed document list.
+4. Follow the centre's official instructions for identity-data checks and biometric capture, then keep the transaction or enrolment reference and follow NIMC's directions for receiving or retrieving the NIN record/slip.
+5. Confirm current charges, if any apply to the requested service, directly with NIMC before paying. Do not pay an unofficial agent, share an OTP/password, or send an identity document or NIN in a public chat.
+For a child, correction/update, lost slip, duplicate-enrolment concern, or any special case, check NIMC's current rules rather than assuming the standard first-time process applies. Yola AI Info Hub is not an NIMC channel and cannot enrol, verify, or recover a NIN.
+Official sources: NIMC services and enrolment-centre locator — https://nimc.gov.ng/ and https://nimc.gov.ng/enrolment-centres/ ; NIN pre-enrolment — https://penrol.nimc.gov.ng/
+
+## DevFest Yola 2026
+The official GDG Community event listing names DevFest Yola 2026 at the School of Law Auditorium, American University of Nigeria (AUN), Yola. It lists Saturday, 5 December 2026, 9:00 a.m.-5:00 p.m. WAT, and topics including AI, cloud, cybersecurity, mobile and web development, hands-on workshops, talks, networking, and community showcases.
+The published agenda includes sessions about cyberpreneurship, open-source and AI, building and securing in the agentic era, a Google Cloud Run agents workshop, women in technology, and Git/GitHub practices for AI-generated code. Treat the agenda as the event listing's plan, not confirmation that each session occurred exactly as scheduled.
+This is time-sensitive event information. The listing may change, and the date may have passed when someone asks. Check the event page for current status, registration, venue details, agenda, and organizer updates; never call it upcoming or promise admission without checking. GDG Yola's profile says the local group is independent and that its activities and opinions are not the Google corporation's.
+Sources: DevFest Yola 2026 listing — https://gdg.community.dev/events/details/google-gdg-yola-presents-devfest-yola-2026/ ; GDG Yola profile — https://gdg.community.dev/gdg-yola/
+
+## Guidance for Yola AI
+Use this file as a local starting point and cite the source URL when it helps. If a fact is missing, say it is not verified rather than filling the gap with a guess. Treat event schedules, service requirements, fees, contact details, office locations, and current officials as changeable; direct the user to the linked official source. Keep cultural descriptions inclusive, distinguish state-wide information from Yola-specific facts, and never request or repeat a user's NIN, OTP, password, or identity documents in an ordinary chat.

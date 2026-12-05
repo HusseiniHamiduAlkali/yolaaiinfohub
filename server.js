@@ -78,6 +78,14 @@ const { categories: professionalCategories, areas: professionalAreas, normalizeA
 const { isConfigured: isCloudinaryConfigured, uploadImage: uploadCloudinaryImage } = require('./server/cloudinary');
 const { parseLanguages, translateUniqueTexts } = require('./scripts/translationHelpers');
 const { calculateMapRoute, isCurrentLocation } = require('./server/mapRoutes');
+const {
+  ALLOWED_LOCAL_KNOWLEDGE_EXTENSIONS,
+  LOCAL_KNOWLEDGE_ROOT,
+  MAX_LOCAL_KNOWLEDGE_CHARS,
+  getRelevantKnowledgeSnippet,
+  readLocalKnowledgeBase,
+  searchLocalKnowledge
+} = require('./server/localKnowledgeBase');
 const LIVE_DATABASE_SEARCH_TOOL = {
   functionDeclarations: [{
     name: 'search_project_database',
@@ -88,6 +96,22 @@ const LIVE_DATABASE_SEARCH_TOOL = {
         query: {
           type: 'STRING',
           description: 'Short specific name or topic to find in the published project database.',
+        },
+      },
+      required: ['query'],
+    },
+  }],
+};
+const LIVE_LOCAL_KNOWLEDGE_SEARCH_TOOL = {
+  functionDeclarations: [{
+    name: 'search_local_knowledge',
+    description: 'Search the curated local Yola and Adamawa text knowledge file for background, culture, government and public-service guidance, NIN enrolment guidance, and DevFest Yola 2026. Use this for general local questions; it is not an official government service.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        query: {
+          type: 'STRING',
+          description: 'A short topic or question about Yola or Adamawa local information.',
         },
       },
       required: ['query'],
@@ -1265,79 +1289,6 @@ function openaiContentFromParts(parts) {
     .filter(Boolean);
 }
 
-const LOCAL_KNOWLEDGE_ROOT = path.resolve(__dirname, 'details', 'En');
-const LOCAL_KNOWLEDGE_CACHE = { data: null, loadedAt: 0 };
-const MAX_LOCAL_KNOWLEDGE_CHARS = 18000;
-
-function stripHtmlToText(raw) {
-  if (!raw) return '';
-  return String(raw)
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&#39;/gi, "'")
-    .replace(/&quot;/gi, '"')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function readLocalKnowledgeBase() {
-  const now = Date.now();
-  if (LOCAL_KNOWLEDGE_CACHE.data && now - LOCAL_KNOWLEDGE_CACHE.loadedAt < 60000) {
-    return LOCAL_KNOWLEDGE_CACHE.data;
-  }
-
-  const documents = [];
-
-  function walk(dir) {
-    if (!fs.existsSync(dir)) return;
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
-    for (const entry of entries) {
-      const fullPath = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        walk(fullPath);
-        continue;
-      }
-      const ext = path.extname(entry.name).toLowerCase();
-      if (!['.html', '.htm', '.txt', '.md', '.json', '.csv', '.xml', '.yaml', '.yml'].includes(ext)) {
-        continue;
-      }
-      try {
-        const raw = fs.readFileSync(fullPath, 'utf8');
-        let text = raw;
-        if (ext === '.html' || ext === '.htm') {
-          text = stripHtmlToText(raw);
-        } else if (ext === '.json') {
-          text = JSON.stringify(JSON.parse(raw), null, 2);
-        }
-        text = text.replace(/\s+/g, ' ').trim();
-        if (!text) continue;
-        documents.push({
-          path: path.relative(__dirname, fullPath).replace(/\\/g, '/'),
-          content: text.slice(0, 5000),
-        });
-      } catch (error) {
-        console.warn('Skipping local knowledge file:', fullPath, error.message);
-      }
-    }
-  }
-
-  walk(LOCAL_KNOWLEDGE_ROOT);
-
-  const sortedDocs = documents.sort((a, b) => a.path.localeCompare(b.path));
-  let combinedText = sortedDocs.map((doc) => `[File: ${doc.path}] ${doc.content}`).join('\n\n');
-  if (combinedText.length > MAX_LOCAL_KNOWLEDGE_CHARS) {
-    combinedText = combinedText.slice(0, MAX_LOCAL_KNOWLEDGE_CHARS) + '\n...';
-  }
-
-  const result = { docs: sortedDocs, text: combinedText };
-  LOCAL_KNOWLEDGE_CACHE.data = result;
-  LOCAL_KNOWLEDGE_CACHE.loadedAt = now;
-  return result;
-}
-
 function extractUserQuery(messages) {
   if (!Array.isArray(messages)) return '';
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -1351,39 +1302,6 @@ function extractUserQuery(messages) {
     if (text) return text;
   }
   return '';
-}
-
-function getRelevantKnowledgeSnippet(query, knowledge) {
-  const normalizedQuery = String(query || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (!normalizedQuery) return '';
-
-  const terms = normalizedQuery.split(' ').filter((term) => term.length > 2);
-  if (!terms.length) return '';
-
-  const exactTerms = Array.from(new Set([normalizedQuery, ...terms]));
-  const scoredDocs = knowledge.docs
-    .map((doc) => {
-      const haystack = `${doc.path} ${doc.content}`.toLowerCase();
-      const exactMatches = exactTerms.filter((term) => haystack.includes(term));
-      const tokenMatches = terms.filter((term) => haystack.includes(term));
-      const pathMatches = exactTerms.filter((term) => doc.path.toLowerCase().includes(term));
-      const score = exactMatches.length * 4 + tokenMatches.length * 2 + pathMatches.length * 3;
-      return { ...doc, score };
-    })
-    .filter((doc) => doc.score > 0)
-    .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
-    .slice(0, 2);
-
-  if (!scoredDocs.length) return '';
-
-  return scoredDocs
-    .map((doc) => doc.content.slice(0, 1600).trim())
-    .join('\n\n---\n\n');
 }
 
 function shouldUseWebGrounding(query) {
@@ -1460,7 +1378,8 @@ function sanitizeCurrentLocationDetails(details) {
 
 async function buildLocalKnowledgePrompt(messages, mapContext = {}) {
   const knowledge = readLocalKnowledgeBase();
-  const mapAssistantInstruction = 'For requests about route directions, distance, or travel time, use the calculate_map_route function when both endpoints are known. Default to driving unless the user asks to walk or cycle. State its returned distance and duration exactly; never estimate them. If a trip/destination makes route help useful, offer it. Do not call the function with missing endpoints; ask for the missing starting point/destination and explicitly ask whether the user wants the app to request browser location permission or whether they prefer to type an origin. Do not imply that a permission prompt is already open; the app can only request location after the user responds. If the user explicitly asks where they are and reverse-geocoded details are provided, answer with the best available address and area details. Treat accuracyMeters as an approximate radius; when it is over 100 metres, explain that the address is approximate. Do not reveal raw coordinates unless explicitly requested. Do not claim location is available only for route calculations. Do not claim that you cannot access location before the user has tried that option. If the user declines or permission fails, ask them to type a starting point. If route calculation succeeds, tell the user the measured distance and time and that the map is opening; the app will open the drawn route automatically.';
+  const responseBehaviorInstruction = 'Reply in the same language as the user when it is English, Hausa, Fulfulde, Arabic, French, Yoruba, Igbo, or Nigerian Pidgin. If the input is unclear or not in a language you can confidently understand, do not discuss language limitations or list languages; briefly ask the user in English or Hausa to repeat. Do not disclose whether information came from local files, a database, web search, or general knowledge. Answer directly without naming internal sources; share a source link only when the user asks for it or it is a useful action link. If asked directly about a source, answer accurately.';
+  const mapAssistantInstruction = 'Only introduce or use map, route, location, or travel assistance when the user asks about a location, map, directions, route, distance, navigation, or travel. Do not offer map or routing help in unrelated answers. For an explicit route or travel request, use calculate_map_route when both endpoints are known. Default to driving unless the user asks to walk or cycle. State the returned distance and duration exactly; never estimate them. Do not call the function with missing endpoints; ask for the missing starting point or destination, and only for a route request ask whether the user wants the app to request browser location permission or prefers to type an origin. Do not imply that a permission prompt is already open; the app can only request location after the user responds. If the user explicitly asks where they are and reverse-geocoded details are provided, answer with the best available address and area details. Treat accuracyMeters as an approximate radius; when it is over 100 metres, explain that the address is approximate. Do not reveal raw coordinates unless explicitly requested. Do not claim location is available only for route calculations. Do not claim that you cannot access location before the user has tried that option. If the user declines or permission fails, ask them to type a starting point. If route calculation succeeds, state the measured distance and time and that the map is opening; the app will open the drawn route automatically.';
   const safeLocationDetails = mapContext.describeCurrentLocation
     ? sanitizeCurrentLocationDetails(mapContext.currentLocationDetails)
     : null;
@@ -1484,7 +1403,7 @@ async function buildLocalKnowledgePrompt(messages, mapContext = {}) {
         ? ' The browser location was obtained, but Google could not resolve a readable address. Explain that address lookup failed and offer to retry or let the user provide a location. Do not claim browser location permission failed.'
         : ' The user asked where they are, but no readable address details are available. Explain the specific location error if available and offer a retry or typed starting point.';
   if (!knowledge.text) {
-    const mapPrompt = `You are Yola AI assistant. ${mapAssistantInstruction}${mapContextInstruction}${locationDescriptionInstruction}`;
+    const mapPrompt = `You are Yola AI assistant. ${responseBehaviorInstruction} ${mapAssistantInstruction}${mapContextInstruction}${locationDescriptionInstruction}`;
     return [{ role: 'user', parts: [{ type: 'text', text: mapPrompt }] }].concat(messages || []);
   }
 
@@ -1512,13 +1431,14 @@ async function buildLocalKnowledgePrompt(messages, mapContext = {}) {
     }
   }
 
-  const promptText = `You are Yola AI assistant. Use the local English knowledge base from the project as a helpful reference, but do not let it override your general reasoning ability. Combine both sources:
+  const promptText = `You are Yola AI assistant. ${responseBehaviorInstruction} Use the local English knowledge base and relevant current information as internal references, but do not let them override your general reasoning ability:
   1. For named places, businesses, people, clinics, services, and events, first search the local knowledge base for that exact or similar name.
-  2. If the local files contain relevant information, answer from those files first and say that the answer is based on the local project data.
-  3. If the local files do not contain enough information, use your general knowledge and say that you are supplementing with general knowledge.
-  4. If web grounding results are available, use them to support current or factual answers and mention the relevant source briefly when helpful.
-  5. If you see a relevant local excerpt, use it directly rather than listing file names or file paths.${clinicHint}
-  6. ${mapAssistantInstruction}${mapContextInstruction}${locationDescriptionInstruction}
+  2. Use relevant local or current information naturally in the answer, without saying where it came from or naming files, databases, or web search.
+  3. If the available information is incomplete, answer only what you can support and state what remains uncertain; do not describe the internal source mix.
+  4. Use web-grounding results when available to improve current or factual answers. Do not proactively cite or describe internal information sources; provide a source only if the user asks or a link is directly useful for their next step.
+  5. Answer directly and do not list internal file names or file paths.${clinicHint}
+  6. Treat local service details, fees, contacts, office locations, event schedules, and current officials as time-sensitive. Do not invent missing details; use official source links included in the knowledge file when appropriate.
+  7. ${mapAssistantInstruction}${mapContextInstruction}${locationDescriptionInstruction}
 
 USER QUESTION:
 ${userQuery || 'No specific question provided.'}
@@ -1673,7 +1593,7 @@ app.get('/api/local-knowledge-files', (req, res) => {
   try {
     const files = [];
     const ignored = [];
-    const allowedExt = ['.html', '.htm', '.txt', '.md', '.json', '.csv', '.xml', '.yaml', '.yml'];
+    const allowedExt = ALLOWED_LOCAL_KNOWLEDGE_EXTENSIONS;
 
     function walk(dir) {
       if (!fs.existsSync(dir)) return;
@@ -6431,6 +6351,34 @@ function startServer(portToUse = PORT) {
             };
           }
 
+          if (functionCall.name === 'search_local_knowledge') {
+            const query = String(functionCall.args?.query || '').trim();
+            if (!query) {
+              return {
+                id: functionCall.id,
+                name: functionCall.name,
+                response: { error: 'Provide a short topic to search in the local knowledge file.' },
+              };
+            }
+            try {
+              const result = searchLocalKnowledge(query);
+              return {
+                id: functionCall.id,
+                name: functionCall.name,
+                response: result
+                  ? { result }
+                  : { result: 'No directly relevant excerpt was found in the local knowledge file. Do not invent a local answer; use the official source links in the system guidance or explain that the detail is not verified.' },
+              };
+            } catch (error) {
+              console.error('Gemini Live local knowledge search failed:', error.message || error);
+              return {
+                id: functionCall.id,
+                name: functionCall.name,
+                response: { error: 'The local knowledge search failed. Please try again later.' },
+              };
+            }
+          }
+
           if (functionCall.name !== 'search_project_database') {
             return {
               id: functionCall.id,
@@ -6565,6 +6513,7 @@ function startServer(portToUse = PORT) {
             if (message.setup) {
               message.setup.tools = [
                 LIVE_DATABASE_SEARCH_TOOL,
+                LIVE_LOCAL_KNOWLEDGE_SEARCH_TOOL,
                 GEMINI_MAP_ROUTE_TOOL,
                 GEMINI_CURRENT_LOCATION_TOOL,
               ];
