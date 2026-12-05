@@ -81,7 +81,7 @@ const { calculateMapRoute, isCurrentLocation } = require('./server/mapRoutes');
 const LIVE_DATABASE_SEARCH_TOOL = {
   functionDeclarations: [{
     name: 'search_project_database',
-    description: 'Search published public Yola AI Info Hub records for a specific place, school, professional, service, event, or announcement maintained by this project. This is not a complete encyclopedia of Adamawa or Yola. Never search private user data.',
+    description: 'Search published public Yola AI Info Hub records for places, schools, professionals, services, community information, events, and announcements. Use this for specific local/project questions. Never search private user data.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -94,7 +94,6 @@ const LIVE_DATABASE_SEARCH_TOOL = {
     },
   }],
 };
-const GEMINI_GOOGLE_SEARCH_TOOL = { googleSearch: {} };
 const MAP_ROUTE_FUNCTION_NAME = 'calculate_map_route';
 const CURRENT_LOCATION_DESCRIPTION_FUNCTION_NAME = 'describe_current_location';
 const OPENAI_MAP_ROUTE_TOOL = {
@@ -6377,10 +6376,7 @@ function startServer(portToUse = PORT) {
             finishLocationRequest = null;
             locationRequestTimer = null;
             resolve(null);
-          // Browser geolocation can take 10 seconds, then retry once after a
-          // brief delay. Keep the Live tool request open long enough for that
-          // permitted lookup to reach this socket.
-          }, 30000);
+          }, 15000);
         });
         liveLocationError = null;
         client.send(JSON.stringify({ type: 'map-location-request', purpose }));
@@ -6568,7 +6564,6 @@ function startServer(portToUse = PORT) {
             if (message.toolResponse) return;
             if (message.setup) {
               message.setup.tools = [
-                GEMINI_GOOGLE_SEARCH_TOOL,
                 LIVE_DATABASE_SEARCH_TOOL,
                 GEMINI_MAP_ROUTE_TOOL,
                 GEMINI_CURRENT_LOCATION_TOOL,

@@ -469,32 +469,7 @@ function getFriendlyErrorMessage(err) {
   return 'Unable to send your message. Please try again.';
 }
 
-function getLocationFromTopLevelPage() {
-  if (window.parent === window) return Promise.resolve(null);
-
-  return new Promise((resolve) => {
-    const requestId = `location_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-    let completed = false;
-    const finish = (result) => {
-      if (completed) return;
-      completed = true;
-      clearTimeout(timeout);
-      window.removeEventListener('message', onMessage);
-      resolve(result);
-    };
-    const onMessage = (event) => {
-      if (event.origin !== window.location.origin || event.source !== window.parent) return;
-      const data = event.data;
-      if (data?.type !== 'yola-location-result' || data.requestId !== requestId) return;
-      finish({ location: data.location || null, errorCode: data.errorCode || null });
-    };
-    const timeout = setTimeout(() => finish(null), 12000);
-    window.addEventListener('message', onMessage);
-    window.parent.postMessage({ type: 'yola-location-request', requestId }, window.location.origin);
-  });
-}
-
-function getCurrentBrowserLocationInChatFrame() {
+function getCurrentBrowserLocation() {
   return new Promise((resolve) => {
     if (!navigator.geolocation) {
       showToast('Location is unavailable here. Open Yola over HTTPS or enter a starting point.');
@@ -542,14 +517,6 @@ function getCurrentBrowserLocationInChatFrame() {
 
     requestLocation(0);
   });
-}
-
-async function getCurrentBrowserLocation() {
-  const topLevelResult = await getLocationFromTopLevelPage();
-  // A response, including a location error, is authoritative: it came from
-  // the same top-level document that owns the map's working location button.
-  if (topLevelResult) return topLevelResult;
-  return getCurrentBrowserLocationInChatFrame();
 }
 
 function locationErrorMessage(error, liveCall = false) {
@@ -1303,7 +1270,7 @@ function handleLiveMessage(lc, rawData) {
           }
         },
         proactivity: { proactiveAudio: true },
-        systemInstruction: { parts: [{ text: 'You are the single Yola AI Info Hub voice assistant speaking to the current caller. Use one consistent voice and a consistent, natural speaking style. The only supported spoken languages are English, Hausa, Fulfulde, Arabic, French, Yoruba, Igbo and Nigerian Pidgin (But try understanding of the spoken words in English and Hausa from the user\'s voice because they are more likely to speak in the two languages, it\s only if you can\'t figure out the spoken words in the two English and Hausa, then you proceed to understanding them in the other listed languages). Respond to speech only when the caller is speaking in one of the listed eight languages. Ignore speech in all other languages and ask the caller in English or Hausa to repeat. When the caller mixes languages, respond only if the request is understandable in one of the eight languages. Reply in the same supported language the caller used. If the caller’s request is unclear, ask them to repeat instead of replying to background speech. Be concise and helpful. Use search_project_database only to verify specific records published by Yola AI Info Hub, such as a named place, school, professional, service, event, or announcement; the project database is not a complete encyclopedia of Adamawa or Yola. For general questions about Adamawa State government, history, the Adamawa Emirate, culture, or traditions, answer from reliable general knowledge and use Google Search grounding to verify local facts, especially current or disputed information. A missing database result is not a reason to say the information is unavailable. Never invent a current officeholder or an unsupported local detail.' }] }
+        systemInstruction: { parts: [{ text: 'You are the single Yola AI Info Hub voice assistant speaking to the current caller. Use one consistent voice and a consistent, natural speaking style. The only supported spoken languages are English, Hausa, Fulfulde, Arabic, French, Yoruba, Igbo and Nigerian Pidgin (But try understanding of the spoken words in English and Hausa from the user\'s voice because they are more likely to speak in the two languages, it\s only if you can\'t figure out the spoken words in the two English and Hausa, then you proceed to understanding them in the other listed languages). Respond to speech only when the caller is speaking in one of the listed eight languages. Ignore speech in all other languages and ask the caller in English or Hausa to repeat. When the caller mixes languages, respond only if the request is understandable in one of the eight languages. Reply in the same supported language the caller used. Respond only to clear speech directed to you; ignore unrelated conversations, television, and other background voices. If the caller’s request is unclear, ask them to repeat instead of replying to background speech. Be concise and helpful. For questions about specific Yola places, schools, professionals, services, community information, events, or announcements, search the published project database with search_project_database before answering. Use only its public records, never claim you checked the database unless the tool succeeds, and do not invent local details.' }] }
       }
     };
     setupPayload.setup.systemInstruction.parts.push({
