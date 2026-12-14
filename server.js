@@ -731,7 +731,6 @@ app.post('/api/tts', (req, res) => {
 app.post('/api/voice-call', async (req, res) => {
   try {
     const voiceApiKey = process.env.VOICE_API_KEY || process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
-    const liveModel = process.env.AI_LIVE_MODEL || process.env.VOICE_MODEL || process.env.DEFAULT_CHAT_MODEL || 'gemini-2.5-flash';
     const section = String(req.body?.section || req.query?.section || 'general');
 
     if (!voiceApiKey) {
@@ -6268,6 +6267,20 @@ function startServer(portToUse = PORT) {
         return;
       }
 
+      // The browser must not decide which billed Live model the service uses.
+      // Keep the allow-list tight so a malformed client payload cannot select an
+      // unavailable or unintended model.
+      const requestedLiveModel = String(process.env.AI_LIVE_MODEL || process.env.GEMINI_LIVE_MODEL || process.env.VOICE_MODEL || 'gemini-4-live')
+        .trim()
+        .replace(/^models\//, '');
+      const supportedLiveModels = new Set(['gemini-4-live']);
+      const liveModel = supportedLiveModels.has(requestedLiveModel)
+        ? requestedLiveModel
+        : 'gemini-4-live';
+      if (liveModel !== requestedLiveModel) {
+        console.warn(`Unsupported live model "${requestedLiveModel}"; using ${liveModel}.`);
+      }
+
       const upstreamUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
       const upstream = new WebSocket(upstreamUrl);
       let clientClosed = false;
@@ -6441,7 +6454,7 @@ function startServer(portToUse = PORT) {
       }
 
       upstream.on('open', () => {
-        if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'live-ready' }));
+        if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'live-ready', model: liveModel }));
       });
       upstream.on('message', async (data, isBinary) => {
         upstreamMessages++;
@@ -6511,12 +6524,16 @@ function startServer(portToUse = PORT) {
             if (upstream.readyState !== WebSocket.OPEN) return;
             if (message.toolResponse) return;
             if (message.setup) {
+              // The backend owns the production model selection. This also lets
+              // Render's AI_LIVE_MODEL take effect without a frontend deploy.
+              message.setup.model = `models/${liveModel}`;
               message.setup.tools = [
                 LIVE_DATABASE_SEARCH_TOOL,
                 LIVE_LOCAL_KNOWLEDGE_SEARCH_TOOL,
                 GEMINI_MAP_ROUTE_TOOL,
                 GEMINI_CURRENT_LOCATION_TOOL,
               ];
+              console.log(`Starting Gemini Live session with ${liveModel}.`);
               return upstream.send(JSON.stringify(message));
             }
           } catch {

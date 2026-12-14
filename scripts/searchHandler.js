@@ -6,6 +6,8 @@
 let currentFilter = 'All';
 
 function initializeSearchHandlers() {
+  if (document.querySelector('.filter-chips[data-filter-handler="local"]')) return;
+
   initSearchBar();
   initFilterChips();
   addDataAttributesToItems();
@@ -43,6 +45,7 @@ function initializeSearchHandlers() {
 function handleFilterChipClick(event) {
   const chip = event.target.closest('.filter-chips .chip');
   if (!chip) return;
+  if (chip.closest('.filter-chips[data-filter-handler="local"]')) return;
 
   event.preventDefault();
   event.stopPropagation();

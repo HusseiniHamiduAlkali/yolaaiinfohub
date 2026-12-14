@@ -115,7 +115,7 @@ const state = {
   activeId: null,
   attachments: [],
   starMode: false,
-  liveCall: { active: false, muted: false, timer: null, seconds: 0, stream: null, socket: null, inputContext: null, outputContext: null, source: null, processor: null, playbackSources: new Set(), inputReady: false, greetingPending: false, userAudioEnabled: false, micEnableTimer: null, mapRouteHandoffTimer: null, pendingMapRoute: null, playbackStarted: false, outputTime: 0, sentAudioChunks: 0, receivedAudioChunks: 0, processedAudioFrames: 0, lastAudioFrameLength: 0, lastAudioSampleRate: 0, lastPcmSampleCount: 0, currentLocation: null, currentLocationDetails: null, locationRequestPending: false, locationRequestPurpose: null },
+  liveCall: { active: false, muted: false, timer: null, seconds: 0, stream: null, socket: null, inputContext: null, outputContext: null, source: null, processor: null, playbackSources: new Set(), inputReady: false, greetingPending: false, userAudioEnabled: false, waitingForResponse: false, progressTimer: null, progressUtterance: null, micEnableTimer: null, mapRouteHandoffTimer: null, pendingMapRoute: null, playbackStarted: false, outputTime: 0, sentAudioChunks: 0, receivedAudioChunks: 0, processedAudioFrames: 0, lastAudioFrameLength: 0, lastAudioSampleRate: 0, lastPcmSampleCount: 0, currentLocation: null, currentLocationDetails: null, locationRequestPending: false, locationRequestPurpose: null },
   currentAbort: null,
 };
 let threadOwner = null;
@@ -1196,6 +1196,9 @@ function base64ToArrayBuffer(value) {
   const binary = atob(value);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  if (bytes.byteLength % Int16Array.BYTES_PER_ELEMENT !== 0) {
+    return bytes.slice(0, bytes.byteLength - (bytes.byteLength % Int16Array.BYTES_PER_ELEMENT)).buffer;
+  }
   return bytes.buffer;
 }
 
@@ -1220,6 +1223,44 @@ function scheduleLiveMicrophoneEnable(lc, delay) {
     const status = $('#live-status');
     if (status) status.textContent = 'Listening…';
   }, Math.max(0, delay));
+}
+
+function clearLiveProgressNotice(lc) {
+  clearTimeout(lc.progressTimer);
+  lc.progressTimer = null;
+  if (lc.progressUtterance) {
+    lc.progressUtterance = null;
+    window.speechSynthesis?.cancel();
+  }
+}
+
+function scheduleLiveProgressNotice(lc) {
+  if (lc.progressTimer || lc.progressUtterance) return;
+  lc.progressTimer = setTimeout(() => {
+    lc.progressTimer = null;
+    if (!lc.active) return;
+
+    const status = $('#live-status');
+    if (status) status.textContent = 'Checking — please wait…';
+    lc.userAudioEnabled = false;
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+
+    const utterance = new SpeechSynthesisUtterance('Please give me a moment while I check that.');
+    utterance.rate = 1;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+    utterance.onend = () => {
+      if (lc.progressUtterance === utterance) lc.progressUtterance = null;
+    };
+    utterance.onerror = (error) => {
+      if (lc.progressUtterance === utterance) lc.progressUtterance = null;
+      if (error.error !== 'canceled' && error.error !== 'interrupted') {
+        console.warn('Live-call progress speech failed:', error.error);
+      }
+    };
+    lc.progressUtterance = utterance;
+    window.speechSynthesis.speak(utterance);
+  }, 2000);
 }
 
 function handleLiveMessage(lc, rawData) {
@@ -1248,33 +1289,52 @@ function handleLiveMessage(lc, rawData) {
     return;
   }
   if (message.type === 'live-ready') {
-    const configuredModel = window.AI_LIVE_MODEL || 'gemini-3.8-live';
+    // The backend enforces the actual model. This local value only keeps the
+    // setup payload valid if an older backend is used during local development.
+    const configuredModel = window.AI_LIVE_MODEL || 'gemini-4-live';
     const model = configuredModel.startsWith('models/') ? configuredModel : `models/${configuredModel}`;
-    const safeModel = /gemini-(3\.8-live|3\.5-live-translate-preview)/.test(model) ? model : 'models/gemini-3.8-live';
     const setupPayload = {
       setup: {
-        model: safeModel,
+        model,
         generationConfig: {
           responseModalities: ['AUDIO'],
+          // Gemini 4 Live supports background reasoning. Keep it at the lowest
+          // level for a natural call cadence; callers should not wait for a
+          // complex multi-step reasoning pass before hearing a response.
+          thinkingConfig: {
+            thinkingLevel: 'MINIMAL',
+          },
           speechConfig: {
             voiceConfig: {
               prebuiltVoiceConfig: { voiceName: 'Aoede' },
             },
           },
         },
+        // This lets us inspect what Gemini actually heard in the browser
+        // console, and supplies local terms that are easy to misrecognise.
+        inputAudioTranscription: {
+          customVocabulary: ['Yola', 'Adamawa', 'Jimeta', 'Modibbo', 'NIN', 'NIMC'],
+        },
         realtimeInputConfig: {
           automaticActivityDetection: {
             disabled: false,
-            prefixPaddingMs: 40,
-            silenceDurationMs: 700
+            // Preserve the beginning of an utterance and allow natural pauses
+            // before Gemini finalizes the caller's turn.
+            startOfSpeechSensitivity: 'START_SENSITIVITY_LOW',
+            endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
+            prefixPaddingMs: 400,
+            // One second keeps the call responsive while the increased prefix
+            // padding and low end-of-speech sensitivity still protect normal
+            // words and short natural pauses from being clipped.
+            silenceDurationMs: 1000
           }
         },
         proactivity: { proactiveAudio: true },
-        systemInstruction: { parts: [{ text: `You are the single Yola AI Info Hub voice assistant speaking to the current caller. Use one consistent voice and a natural speaking style. The supported caller speech languages are English, Hausa, Fulfulde, Arabic, French, Yoruba, Igbo, and Nigerian Pidgin. Reply in the same supported language when you understand the caller. If speech is unclear or outside the supported languages, do not answer its content; briefly say in English or Hausa, "Sorry, I didn't catch that. Please repeat." Do not mention or list supported languages, or tell the caller that you can or cannot speak or understand a language. For mixed-language speech, respond only if the request is understandable in a supported language. Respond only to clear speech directed to you; ignore unrelated conversations, television, and other background voices. Be concise and helpful.
+        systemInstruction: { parts: [{ text: `You are the single Yola AI Info Hub voice assistant speaking to the current caller. Use one consistent voice and a natural speaking style. The supported caller speech languages are English, Hausa, Fulfulde, Arabic, French, Yoruba, Igbo, and Nigerian Pidgin. Reply in the same supported language when you understand the caller. Make a best effort to understand speech in these languages, including accents, imperfect grammar, long requests, and unfamiliar local names. Use conversational context instead of rejecting a request just because it is complex or partially unclear. If you understand the main request, answer it; if only one detail is unclear, ask a focused question about that detail. Only when you cannot determine the request's meaning, or it is clearly outside the supported languages, briefly say in English or Hausa, "Sorry, I didn't catch that. Please repeat." Do not mention or list supported languages, or tell the caller that you can or cannot speak or understand a language. For mixed-language speech, respond when the request is understandable in a supported language. Respond only to speech directed to you; ignore unrelated conversations, television, and other background voices. Be concise and helpful. Answer straightforward questions immediately without tools or extended reasoning. Use a lookup only when needed to verify specific, current, or local facts. If a lookup will take noticeably longer, briefly tell the caller in their language that you are checking and they should wait a moment before doing the lookup. Do not stay silent during a lengthy lookup, but do not announce routine short pauses or repeat the update unnecessarily.
 
 Use the local knowledge file, project database, and current information as internal references. Do not tell the caller that an answer came from a local file, database, web search, or general knowledge, and do not claim a source you did not use. If the caller directly asks where information came from, answer accurately. Provide an official link only when the caller asks for a source or the link is a useful next step.
 
-For general Yola or Adamawa questions about history, culture, government, NIN guidance, or DevFest Yola 2026, search the local knowledge file with search_local_knowledge. For specific currently published places, services, community information, events, or announcements, search the public project database with search_project_database. Never search private user data or invent local details. Treat event details, requirements, fees, contacts, and office locations as time-sensitive.
+For general questions about Yola or Adamawa history, culture, government, NIN guidance, or DevFest Yola 2026, search the local knowledge file with search_local_knowledge only when the caller asks for verified local details or the answer depends on current information; otherwise, answer brief general questions directly. For specific currently published places, services, community information, events, or announcements, search the public project database with search_project_database. Never search private user data or invent local details. Treat event details, requirements, fees, contacts, and office locations as time-sensitive.
 
 Only mention or use map, location, route, directions, distance, or travel assistance when the caller asks about a location, map, navigation, directions, route, distance, or travel. Do not offer map or routing help in unrelated answers or ask for location permission unless it is needed to fulfill an explicit location or route request.` }] }
       }
@@ -1319,14 +1379,29 @@ Only mention or use map, location, route, directions, distance, or travel assist
   }
   const content = message.serverContent;
   if (!content) return;
+  if (content.inputTranscription?.text) {
+    if (!lc.waitingForResponse) {
+      lc.waitingForResponse = true;
+      scheduleLiveProgressNotice(lc);
+    }
+    // Diagnostic only: never show or store caller speech unless a product
+    // feature explicitly opts in. This is available through DevTools while
+    // validating recognition quality.
+    console.info('Gemini Live heard:', content.inputTranscription.text);
+  }
   if (content.interrupted) {
+    lc.waitingForResponse = false;
+    clearLiveProgressNotice(lc);
     stopLiveAudioPlayback(lc);
     lc.outputTime = lc.outputContext ? lc.outputContext.currentTime : 0;
+    lc.playbackStarted = false;
     lc.greetingPending = false;
     scheduleLiveMicrophoneEnable(lc, 150);
     return;
   }
   if (content.modelTurn) {
+    lc.waitingForResponse = false;
+    clearLiveProgressNotice(lc);
     lc.userAudioEnabled = false;
     clearTimeout(lc.micEnableTimer);
     lc.micEnableTimer = null;
@@ -1348,6 +1423,8 @@ Only mention or use map, location, route, directions, distance, or travel assist
     if (status) status.textContent = 'Speaking…';
   }
   if (content.turnComplete || content.generationComplete) {
+    lc.waitingForResponse = false;
+    clearLiveProgressNotice(lc);
     const remainingAudioMs = lc.outputContext
       ? Math.max(0, lc.outputTime - lc.outputContext.currentTime) * 1000
       : 0;
@@ -1446,19 +1523,35 @@ function stopLiveAudioPlayback(lc) {
 function playLiveAudio(lc, pcmBuffer, mimeType) {
   if (!lc.outputContext || !lc.active) return;
   lc.outputContext.resume().catch((error) => console.error('Unable to resume live audio output:', error));
+  if (!pcmBuffer || pcmBuffer.byteLength < Int16Array.BYTES_PER_ELEMENT) return;
   const samples = new Int16Array(pcmBuffer);
   const rateMatch = String(mimeType || '').match(/rate=(\d+)/i);
-  const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+  const parsedRate = rateMatch ? Number(rateMatch[1]) : 24000;
+  const sampleRate = Number.isFinite(parsedRate) && parsedRate >= 8000 && parsedRate <= 48000
+    ? parsedRate
+    : 24000;
   const audioBuffer = lc.outputContext.createBuffer(1, samples.length, sampleRate);
   const channel = audioBuffer.getChannelData(0);
-  for (let index = 0; index < samples.length; index++) channel[index] = samples[index] / 0x8000;
+  const fadeFrames = Math.min(samples.length / 2, Math.max(1, Math.round(sampleRate * 0.002)));
+  for (let index = 0; index < samples.length; index++) {
+    const sample = samples[index] / 0x8000;
+    const fadeIn = Math.min(1, index / fadeFrames);
+    const fadeOut = Math.min(1, (samples.length - 1 - index) / fadeFrames);
+    channel[index] = sample * Math.min(fadeIn, fadeOut);
+  }
   const source = lc.outputContext.createBufferSource();
   source.buffer = audioBuffer;
-  source.connect(lc.outputContext.destination);
+  const gain = lc.outputContext.createGain();
+  source.connect(gain);
+  gain.connect(lc.outputContext.destination);
   lc.playbackSources.add(source);
   source.addEventListener('ended', () => lc.playbackSources.delete(source), { once: true });
-  const startupBuffer = lc.playbackStarted ? 0 : 0.035;
-  const startAt = Math.max(lc.outputContext.currentTime + startupBuffer, lc.outputTime || 0);
+  const startupBuffer = lc.playbackStarted ? 0 : 0.08;
+  const crossfadeSeconds = lc.playbackStarted ? 0.002 : 0;
+  const previousOutputTime = lc.outputTime || 0;
+  const startAt = lc.playbackStarted
+    ? Math.max(lc.outputContext.currentTime, previousOutputTime - crossfadeSeconds)
+    : Math.max(lc.outputContext.currentTime + startupBuffer, previousOutputTime);
   source.start(startAt);
   lc.outputTime = startAt + audioBuffer.duration;
   lc.playbackStarted = true;
@@ -1483,6 +1576,8 @@ function toggleMute() {
 function endLiveCall() {
   const lc = state.liveCall;
   if (lc.active) console.info('Gemini Live call ended', { sentAudioChunks: lc.sentAudioChunks, receivedAudioChunks: lc.receivedAudioChunks });
+  lc.waitingForResponse = false;
+  clearLiveProgressNotice(lc);
   lc.active = false;
   lc.muted = false;
   stopLiveAudioPlayback(lc);
@@ -1524,6 +1619,8 @@ function endLiveCall() {
 
 function streamCleanup(lc) {
   lc.active = false;
+  lc.waitingForResponse = false;
+  clearLiveProgressNotice(lc);
   stopLiveAudioPlayback(lc);
   clearTimeout(lc.micEnableTimer);
   if (lc.stream) lc.stream.getTracks().forEach((track) => track.stop());

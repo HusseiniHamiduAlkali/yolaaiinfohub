@@ -82,3 +82,126 @@ add something similar to the .integrity-card-desktop or something else, just abo
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+when the All chip<button class="chip active" data-filter="All" role="tab" aria-selected="true"><i class="fas fa-gauge-high" aria-hidden="true"></i> Overview</button> is selected, only this section3 should show up in the DealzInfo page but, i dont know why all of the other .section3 are showing up
+But that of the other sections like the Ecoinfo works properly
+
+    <main id="main" class="section3" data-category="All">
+      <div class="wrap stack-lg">
+              
+        <section class="hero" style="margin-top: 200px; border-radius: 40px; padding: 0;">
+          <div class="container" style="border-radius: 22px; padding: 3rem;">
+          <h2 style="color:#f3ecec !important;">Explore Yola markets<span class="gold-text">with a practical guide</span></h2>
+          <p class="lead">Browse illustrative price examples, learn what to compare when shopping, and explore sample
+              market and business directory entries for Yola and Adamawa. This static guide is for
+              orientation only; confirm details with local traders before making decisions.</p>
+          <div class="hero-actions">
+            <a class="btn button-gold" href="/dealzinfo/prices.html">Browse example prices</a>
+            <a class="btn btn-outline" href="/dealzinfo/markets.html">Explore Yola markets</a>
+          </div>
+          <!--<div class="now-card" id="snapshot" style="margin-top:34px">
+              <div class="skeleton" style="height:26px;width:40%"></div>
+              <div class="skeleton" style="height:60px;margin-top:14px"></div>
+            </div>-->
+          </div>
+        </section>
+              
+              
+        <section aria-labelledby="stats-heading" class="stack">
+          <div class="section-head">
+            <h2 id="stats-heading">Market snapshot</h2>
+            <p class="section-copy">A quick overview of the illustrative prices, example market guides and sample business profiles on this page.</p>
+          </div>
+          <div class="grid grid-4">
+            <article class="card stat"><p class="label">Markets covered</p><p class="value">6</p><p class="tiny muted">Example directory locations</p></article>
+            <article class="card stat"><p class="label">Commodity groups</p><p class="value">7+</p><p class="tiny muted">Food, grains, fish and more</p></article>
+            <article class="card stat"><p class="label">Price history</p><p class="value">180 days</p><p class="tiny muted">Illustrative sample range</p></article>
+            <article class="card stat"><p class="label">Local listings</p><p class="value">10</p><p class="tiny muted">Sample business profiles</p></article>
+          </div>
+        </section>
+
+        <section aria-labelledby="latest-heading" class="stack">
+          <div class="row row-between">
+            <h2 id="latest-heading">Example prices</h2>
+            <a class="see-all" href="prices.html">View all prices</a>
+          </div>
+          <div class="grid grid-3">
+            <article class="card"><div class="card-head"><h3>Rice (local)</h3><span class="badge badge-down">Example</span></div><p class="price">₦1,850 <span class="small muted">/ kg</span></p><p class="small muted">Commonly traded at Yola Main Market. Check the variety, grade and bag size before comparing.</p></article>
+            <article class="card"><div class="card-head"><h3>Maize</h3><span class="badge badge-gold">Example</span></div><p class="price">₦780 <span class="small muted">/ kg</span></p><p class="small muted">A staple grain traded in Yola and nearby farming communities. Seasonal supply can affect local prices.</p></article>
+            <article class="card"><div class="card-head"><h3>Beans (cowpea)</h3><span class="badge badge-down">Example</span></div><p class="price">₦1,420 <span class="small muted">/ kg</span></p><p class="small muted">Variety, cleaning and storage condition influence the asking price from one trader to another.</p></article>
+          </div>
+        </section>
+
+        <section aria-labelledby="alerts-heading" class="stack">
+          <div class="row row-between">
+            <h2 id="alerts-heading">Movements &amp; alerts</h2>
+            <a class="see-all" href="alerts.html">All alerts</a>
+          </div>
+          <div class="grid grid-2">
+            <article class="card"><span class="badge badge-warn">Market note</span><h3>Seasonal supply shapes grain prices</h3><p class="small muted">Harvest timing, transport costs and demand can move prices quickly. Compare the same unit and quality at more than one stall.</p></article>
+            <article class="card"><span class="badge badge-gold">Data reminder</span><h3>Always check the quote date</h3><p class="small muted">A market price is only useful when the product, unit, location and survey date are clear. Confirm the final price directly with the seller.</p></article>
+          </div>
+        </section>
+
+        <section aria-labelledby="featured-heading" class="stack">
+          <h2 id="featured-heading">Featured markets</h2>
+          <div class="grid grid-3">
+            <a class="card" href="/dealzinfo/markets.html#market-yola-main"><h3>Yola Main Market</h3><p class="small muted">Yola South · Mon–Sat, 7:00 AM–6:00 PM</p><p class="small">A large general market for grains, foodstuff, livestock and household goods.</p><span class="badge badge-gold">Market guide</span></a>
+            <a class="card" href="/dealzinfo/markets.html#market-jimeta"><h3>Jimeta Modern Market</h3><p class="small muted">Jimeta · Daily, 6:30 AM–7:00 PM</p><p class="small">A busy trading centre serving Jimeta and Yola North with food, fish, textiles and everyday goods.</p><span class="badge badge-gold">Market guide</span></a>
+            <a class="card" href="/dealzinfo/markets.html#market-kasuwan-tike"><h3>Kasuwan Tike</h3><p class="small muted">Yola North · Mon–Sat, 7:00 AM–5:30 PM</p><p class="small">A neighbourhood market known for fresh vegetables, tomatoes, pepper and fruit.</p><span class="badge badge-gold">Market guide</span></a>
+          </div>
+        </section>
+
+        <section aria-labelledby="biz-heading" class="stack">
+          <div class="row row-between">
+            <h2 id="biz-heading">Featured businesses</h2>
+            <a class="see-all" href="businesses.html">Business directory</a>
+          </div>
+          <div class="grid grid-3">
+            <a class="card" href="/dealzinfo/businesses.html#business-sabon-gari"><div class="card-head"><h3>Sabon Gari Grains Depot</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Wholesaler · Yola South</p><p class="small">Example of a bulk grains supplier profile for rice, maize, millet and sorghum.</p></a>
+            <a class="card" href="/dealzinfo/businesses.html#business-jimeta-fresh"><div class="card-head"><h3>Jimeta Fresh Foods</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Grocery shop · Jimeta</p><p class="small">Example of a neighbourhood grocery profile for spices and household essentials.</p></a>
+            <a class="card" href="/dealzinfo/businesses.html#business-agro-inputs"><div class="card-head"><h3>Adamawa Agro Inputs</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Agricultural supplier · Girei</p><p class="small">Example of an agricultural supplier profile for fertilizer, seeds and farm tools.</p></a>
+          </div>
+        </section>
+
+        <section aria-labelledby="ann-heading" class="stack">
+          <h2 id="ann-heading">Notices</h2>
+          <div class="grid grid-2">
+            <article class="card"><p class="tiny muted">BUYER GUIDE</p><h3>Compare like for like</h3><p class="small">Check the same commodity grade, unit and quantity at each market. A per-bag quote cannot be compared fairly with a per-kilogram quote without converting it.</p></article>
+            <article class="card"><p class="tiny muted">COMMUNITY NOTE</p><h3>Help improve local market information</h3><p class="small">Keep a note of where and when you checked a price. Clear, recent observations help shoppers make better-informed decisions.</p></article>
+          </div>
+        </section>
+        <section class="live-panel stack" data-live="prices" aria-live="polite" aria-labelledby="live-index">
+          <div class="row row-between"><h2 id="live-index"><i class="fas fa-signal"></i> Latest prices</h2><span class="live-status">Checking for live data…</span></div>
+          <p class="small muted">This area fills in automatically with the newest reports when the DealzInfo server is online.</p>
+          <div class="live-slot"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div>
+          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now. The examples on this page still show how everything works.</p></template>
+        </section>
+        <section class="guide-section stack" aria-labelledby="how-index">
+          <div class="section-head"><h2 id="how-index"><i class="fas fa-route"></i> How it works</h2><p class="section-copy">Three simple steps to get the most from this page.</p></div>
+          <div class="guide-grid"><article class="card step-card"><span class="step-num">1</span><h3>Pick an item</h3><p class="small muted">Search or tap a popular commodity like rice or maize.</p></article><article class="card step-card"><span class="step-num">2</span><h3>Compare markets</h3><p class="small muted">See which Yola market lists the lower price for the same unit.</p></article><article class="card step-card"><span class="step-num">3</span><h3>Shop smarter</h3><p class="small muted">Visit with a target price and confirm with the trader.</p></article></div>
+        </section>
+        <section class="guide-grid" aria-label="Tips and questions">
+          <article class="card"><h2><i class="fas fa-lightbulb"></i> Smart tips</h2><ul class="tip-list"><li><i class="fas fa-circle-check"></i><span class="small">Always compare the same unit — kg, mudu or bag.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Early mornings usually have the freshest produce.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Check the quote date before relying on a price.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Share prices you see to help other shoppers.</span></li></ul></article>
+          <div class="faq"><h2><i class="fas fa-circle-question"></i> Common questions</h2><details><summary>Are these prices live?</summary><p class="small muted">When the DealzInfo server is online, the live section above shows the latest reports. Otherwise you see clearly marked examples.</p></details><details><summary>Which markets are covered?</summary><p class="small muted">Yola Main Market, Jimeta Modern Market, Kasuwan Tike, Numan, Girei and more across Adamawa.</p></details><details><summary>Can I add a price?</summary><p class="small muted">Yes — use Submit data. Every report is checked before it appears.</p></details></div>
+        </section>
+      </div>
+    </main>

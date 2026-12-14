@@ -7,6 +7,46 @@ const vm = require('node:vm');
 const naviScript = fs.readFileSync(path.join(__dirname, '../components/naviinfo/scripts/naviDirectory.js'), 'utf8');
 const serviScript = fs.readFileSync(path.join(__dirname, '../components/serviinfo/scripts/serviDirectory.js'), 'utf8');
 const serviAvailability = require('../components/serviinfo/scripts/serviAvailability');
+const searchHandlerScript = fs.readFileSync(path.join(__dirname, '../scripts/searchHandler.js'), 'utf8');
+
+test('locally managed filter chips are left to their page component', () => {
+  let filterRailQueries = 0;
+  const filterRail = { dataset: { filterHandler: 'local' } };
+  const document = {
+    addEventListener() {},
+    getElementById() { return {}; },
+    querySelector(selector) {
+      if (selector === '.filter-chips[data-filter-handler="local"]') {
+        filterRailQueries += 1;
+        return filterRail;
+      }
+      return null;
+    }
+  };
+  const context = {
+    document,
+    window: {},
+    MutationObserver: class {
+      observe() {}
+    }
+  };
+  vm.runInNewContext(searchHandlerScript, context);
+
+  context.initializeSearchHandlers();
+
+  let prevented = false;
+  let propagationStopped = false;
+  const chip = { closest: () => filterRail };
+  context.handleFilterChipClick({
+    target: { closest: () => chip },
+    preventDefault() { prevented = true; },
+    stopPropagation() { propagationStopped = true; }
+  });
+
+  assert.ok(filterRailQueries > 0);
+  assert.equal(prevented, false);
+  assert.equal(propagationStopped, false);
+});
 
 test('ServiInfo availability follows the weekly schedule in Yola local time', () => {
   const professional = {

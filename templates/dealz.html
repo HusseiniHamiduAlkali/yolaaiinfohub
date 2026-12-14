@@ -21,7 +21,7 @@
                 </button>
             </div>
 
-            <div class="filter-chips" role="tablist" aria-label="Filter by category">
+            <div class="filter-chips" data-filter-handler="local" role="tablist" aria-label="Filter by category">
                 <button class="chip active" data-filter="All" role="tab" aria-selected="true"><i class="fas fa-gauge-high" aria-hidden="true"></i> Overview</button>
                 <button class="chip" data-filter="Prices" role="tab"><i class="fas fa-tags" aria-hidden="true"></i> Commodity prices</button>
                 <button class="chip" data-filter="Compare" role="tab"><i class="fas fa-scale-balanced" aria-hidden="true"></i> Compare items</button>
@@ -37,78 +37,31 @@
             </div>
         </div>
     
-      <!--
-        <header class="site-header" style="display: none;">
-          <div class="wrap">
-              <div class="header-bar">
-              <a class="brand" href="/dealzinfo/"><span class="brand-mark"><i class="fas fa-chart-column"></i></span><span class="brand-text"><strong>DealzInfo</strong><span>Yola Market Pulse</span></span></a>
-              <div class="header-actions">
-                  <a class="button button-gold button-sm" href="/dealzinfo/submit.html"><i class="fas fa-plus"></i><span class="hide-xs">Submit data</span></a>
-                  <button class="icon-button" type="button" data-theme-toggle aria-label="Switch between light and dark mode"><i class="fas fa-moon"></i></button>
-                  <button class="icon-button nav-toggle" type="button" aria-expanded="false" aria-label="Show sections menu"><i class="fas fa-bars"></i></button>
-              </div>
-              </div>
-              <nav class="site-nav" data-open="false" aria-label="DealzInfo sections">
-              <ul>
-                  <li><a href="/dealzinfo/" aria-current="page"><i class="fas fa-gauge-high"></i> Overview</a></li>
-                  <li><a href="/dealzinfo/prices.html"><i class="fas fa-basket-shopping"></i> Prices</a></li>
-                  <li><a href="/dealzinfo/compare.html"><i class="fas fa-scale-balanced"></i> Compare</a></li>
-                  <li><a href="/dealzinfo/trends.html"><i class="fas fa-chart-line"></i> Trends</a></li>
-                  <li><a href="/dealzinfo/markets.html"><i class="fas fa-store"></i> Markets</a></li>
-                  <li><a href="/dealzinfo/map.html"><i class="fas fa-map-location-dot"></i> Map</a></li>
-                  <li><a href="/dealzinfo/businesses.html"><i class="fas fa-building"></i> Businesses</a></li>
-                  <li><a href="/dealzinfo/alerts.html"><i class="fas fa-bell"></i> Alerts</a></li>
-                  <li><a href="/dealzinfo/watchlist.html"><i class="fas fa-star"></i> Watchlist</a></li>
-                  <li><a href="/dealzinfo/history.html"><i class="fas fa-clock-rotate-left"></i> History</a></li>
-                  <li><a href="/dealzinfo/currency.html"><i class="fas fa-coins"></i> Currency</a></li>
-                  <li><a href="/dealzinfo/submit.html"><i class="fas fa-paper-plane"></i> Submit data</a></li>
-              </ul>
-              </nav>
-          </div>
-        </header>
-      -->
-
-
-
-
-
-
+      
         
 
 
     <main id="main" class="section3" data-category="All">
       <div class="wrap stack-lg">
-        <section class="hero">
-          <div class="hero-content">
-            <p class="eyebrow">Yola Market Pulse</p>
-            <h1>Explore Yola markets <span class="gold-text">with a practical guide</span></h1>
-            <p>
-              Browse illustrative price examples, learn what to compare when shopping, and explore sample
+              
+        <section class="hero" style="margin-top: 200px; border-radius: 40px; padding: 0;">
+          <div class="container" style="border-radius: 22px; padding: 3rem;">
+          <h2 style="color:#f3ecec !important;">Explore Yola markets<span class="gold-text">with a practical guide</span></h2>
+          <p class="lead">Browse illustrative price examples, learn what to compare when shopping, and explore sample
               market and business directory entries for Yola and Adamawa. This static guide is for
-              orientation only; confirm details with local traders before making decisions.
-            </p>
-            <div class="row" style="margin-top: 1rem">
-              <a class="button button-gold" href="/dealzinfo/prices.html">Browse example prices</a>
-              <a class="button button-outline" href="/dealzinfo/markets.html">Explore Yola markets</a>
-            </div>
-            <div class="chip-row" style="margin-top: 0.9rem" aria-label="Popular commodities">
-              <a class="chip" href="/dealzinfo/compare.html">Rice</a><a class="chip" href="/dealzinfo/compare.html">Maize</a><a class="chip" href="/dealzinfo/compare.html">Beans</a><a class="chip" href="/dealzinfo/compare.html">Tomatoes</a><a class="chip" href="/dealzinfo/compare.html">Yam</a>
-            </div>
+              orientation only; confirm details with local traders before making decisions.</p>
+          <div class="hero-actions">
+            <a class="btn button-gold" href="/dealzinfo/prices.html">Browse example prices</a>
+            <a class="btn btn-outline" href="/dealzinfo/markets.html">Explore Yola markets</a>
           </div>
-          <div class="hero-panel">
-            <div class="mini-metric">
-              <span class="mini-label">Example best buy</span>
-              <strong>Rice (5kg)</strong>
-              <small>Example price · Yola North</small>
-            </div>
-            <div class="mini-metric accent">
-              <span class="mini-label">Fastest trend</span>
-              <strong>Maize: sample trend</strong>
-              <small>Illustrative, not recorded data</small>
-            </div>
+          <!--<div class="now-card" id="snapshot" style="margin-top:34px">
+              <div class="skeleton" style="height:26px;width:40%"></div>
+              <div class="skeleton" style="height:60px;margin-top:14px"></div>
+            </div>-->
           </div>
         </section>
-
+              
+              
         <section aria-labelledby="stats-heading" class="stack">
           <div class="section-head">
             <h2 id="stats-heading">Market snapshot</h2>
@@ -125,7 +78,7 @@
         <section aria-labelledby="latest-heading" class="stack">
           <div class="row row-between">
             <h2 id="latest-heading">Example prices</h2>
-            <a class="button button-outline button-sm" href="prices.html">View all prices</a>
+            <a class="see-all" href="prices.html">View all prices</a>
           </div>
           <div class="grid grid-3">
             <article class="card"><div class="card-head"><h3>Rice (local)</h3><span class="badge badge-down">Example</span></div><p class="price">₦1,850 <span class="small muted">/ kg</span></p><p class="small muted">Commonly traded at Yola Main Market. Check the variety, grade and bag size before comparing.</p></article>
@@ -137,7 +90,7 @@
         <section aria-labelledby="alerts-heading" class="stack">
           <div class="row row-between">
             <h2 id="alerts-heading">Movements &amp; alerts</h2>
-            <a class="button button-outline button-sm" href="alerts.html">All alerts</a>
+            <a class="see-all" href="alerts.html">All alerts</a>
           </div>
           <div class="grid grid-2">
             <article class="card"><span class="badge badge-warn">Market note</span><h3>Seasonal supply shapes grain prices</h3><p class="small muted">Harvest timing, transport costs and demand can move prices quickly. Compare the same unit and quality at more than one stall.</p></article>
@@ -157,7 +110,7 @@
         <section aria-labelledby="biz-heading" class="stack">
           <div class="row row-between">
             <h2 id="biz-heading">Featured businesses</h2>
-            <a class="button button-outline button-sm" href="businesses.html">Business directory</a>
+            <a class="see-all" href="businesses.html">Business directory</a>
           </div>
           <div class="grid grid-3">
             <a class="card" href="/dealzinfo/businesses.html#business-sabon-gari"><div class="card-head"><h3>Sabon Gari Grains Depot</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Wholesaler · Yola South</p><p class="small">Example of a bulk grains supplier profile for rice, maize, millet and sorghum.</p></a>
@@ -173,7 +126,7 @@
             <article class="card"><p class="tiny muted">COMMUNITY NOTE</p><h3>Help improve local market information</h3><p class="small">Keep a note of where and when you checked a price. Clear, recent observations help shoppers make better-informed decisions.</p></article>
           </div>
         </section>
-              <section class="live-panel stack" data-live="prices" aria-live="polite" aria-labelledby="live-index">
+        <section class="live-panel stack" data-live="prices" aria-live="polite" aria-labelledby="live-index">
           <div class="row row-between"><h2 id="live-index"><i class="fas fa-signal"></i> Latest prices</h2><span class="live-status">Checking for live data…</span></div>
           <p class="small muted">This area fills in automatically with the newest reports when the DealzInfo server is online.</p>
           <div class="live-slot"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div>
