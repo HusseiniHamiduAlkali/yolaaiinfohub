@@ -45,12 +45,18 @@ router.get("/overview", async (_req, res, next) => {
 
 router.get("/catalog", async (_req, res, next) => {
   try {
-    const [categories, markets, commodities, marketCommodities, prices] = await Promise.all([
+    const [categories, markets, commodities, marketCommodities, prices, currentPrices] = await Promise.all([
       Category.find().sort({ sortOrder: 1, name: 1 }).lean(),
       Market.find().sort({ name: 1 }).lean(),
       Commodity.find().sort({ name: 1 }).lean(),
       MarketCommodity.find().sort({ updatedAt: -1 }).lean(),
       Price.find({ demo: { $ne: true } }).sort({ date: -1 }).limit(200).lean(),
+      Price.aggregate([
+        { $match: { demo: { $ne: true }, status: "VERIFIED" } },
+        { $sort: { date: -1 } },
+        { $group: { _id: { commodityId: "$commodityId", marketId: "$marketId" }, latest: { $first: "$$ROOT" } } },
+        { $replaceRoot: { newRoot: "$latest" } },
+      ]),
     ]);
     const strip = (rows) => rows.map(({ _id, ...row }) => row);
     return res.json({
@@ -59,6 +65,7 @@ router.get("/catalog", async (_req, res, next) => {
       commodities: strip(commodities),
       marketCommodities: strip(marketCommodities),
       prices: strip(prices),
+      currentPrices: strip(currentPrices),
     });
   } catch (error) {
     return next(error);

@@ -83,35 +83,18 @@ const {
   LOCAL_KNOWLEDGE_ROOT,
   MAX_LOCAL_KNOWLEDGE_CHARS,
   getRelevantKnowledgeSnippet,
-  readLocalKnowledgeBase,
-  searchLocalKnowledge
+  readLocalKnowledgeBase
 } = require('./server/localKnowledgeBase');
 const LIVE_DATABASE_SEARCH_TOOL = {
   functionDeclarations: [{
     name: 'search_project_database',
-    description: 'Search published public Yola AI Info Hub records for places, schools, professionals, services, community information, events, and announcements. Use this for specific local/project questions. Never search private user data.',
+    description: 'Search published public Yola AI Info Hub records only when the caller explicitly asks you to check a specific Hub listing or record that is not already covered by the internal Yola and Adamawa reference. Do not use for general local questions or facts covered by that reference; answer from the reference or general knowledge. Never search private user data.',
     parameters: {
       type: 'OBJECT',
       properties: {
         query: {
           type: 'STRING',
           description: 'Short specific name or topic to find in the published project database.',
-        },
-      },
-      required: ['query'],
-    },
-  }],
-};
-const LIVE_LOCAL_KNOWLEDGE_SEARCH_TOOL = {
-  functionDeclarations: [{
-    name: 'search_local_knowledge',
-    description: 'Search the curated local Yola and Adamawa text knowledge file for background, culture, government and public-service guidance, NIN enrolment guidance, and DevFest Yola 2026. Use this for general local questions; it is not an official government service.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        query: {
-          type: 'STRING',
-          description: 'A short topic or question about Yola or Adamawa local information.',
         },
       },
       required: ['query'],
@@ -4083,6 +4066,7 @@ function serializeNavigationPlace(place, includeProfiles = true) {
   return {
     id: raw._id,
     slug: raw.slug,
+    googlePlaceId: raw.googlePlaceId || '',
     displayName: raw.displayName,
     category: raw.category,
     subcategory: raw.subcategory || raw.category,
@@ -4365,9 +4349,10 @@ app.get('/api/content/navigation-places', async (req, res) => {
     const filter = buildNavigationFilter(req.query);
     const cardView = req.query.view === 'cards';
     const cardProjection = [
-      '_id', 'slug', 'displayName', 'category', 'subcategory', 'description', 'area', 'coordinates',
-      'openingHours', 'image', 'heroImage', 'detailProfileType', 'healthcareProfile.type',
-      'ratingAverage', 'reviewCount', 'status', 'demoContent', 'demoPublished', 'demoNotice'
+      '_id', 'slug', 'googlePlaceId', 'displayName', 'category', 'subcategory', 'description', 'address',
+      'area', 'coordinates', 'tags', 'services', 'highlights', 'contact', 'openingHours', 'image', 'heroImage',
+      'detailProfileType', 'healthcareProfile.type', 'ratingAverage', 'reviewCount', 'status',
+      'demoContent', 'demoPublished', 'demoNotice'
     ].join(' ');
     const query = NavigationPlace.find(filter);
     if (cardView) query.select(cardProjection);
@@ -4506,6 +4491,7 @@ app.post('/api/admin/content/navigation-places', requireContentAdmin, async (req
   try {
     const payload = {
       slug: String(req.body.slug || slugify(req.body.displayName || 'navigation-place')).trim().toLowerCase(),
+      googlePlaceId: String(req.body.googlePlaceId || '').trim() || undefined,
       displayName: String(req.body.displayName || '').trim(),
       category: String(req.body.category || 'Others').trim() || 'Others',
       subcategory: String(req.body.subcategory || req.body.category || 'Others').trim(),
@@ -4567,7 +4553,12 @@ app.post('/api/admin/content/navigation-places', requireContentAdmin, async (req
     const place = await NavigationPlace.create(payload);
     res.status(201).json({ item: place });
   } catch (error) {
-    if (error.code === 11000) return res.status(409).json({ error: 'A navigation place with this slug already exists' });
+    if (error.code === 11000) {
+      const field = error.keyPattern && error.keyPattern.googlePlaceId || error.keyValue && error.keyValue.googlePlaceId
+        ? 'Google Place ID'
+        : 'slug';
+      return res.status(409).json({ error: 'A navigation place with this ' + field + ' already exists' });
+    }
     res.status(400).json({ error: error.message || 'Unable to create navigation place' });
   }
 });
@@ -4576,6 +4567,7 @@ app.put('/api/admin/content/navigation-places/:id', requireContentAdmin, async (
   try {
     const payload = {
       slug: String(req.body.slug || slugify(req.body.displayName || 'navigation-place')).trim().toLowerCase(),
+      googlePlaceId: String(req.body.googlePlaceId || '').trim() || undefined,
       displayName: String(req.body.displayName || '').trim(),
       category: String(req.body.category || 'Others').trim() || 'Others',
       subcategory: String(req.body.subcategory || req.body.category || 'Others').trim(),
@@ -4636,12 +4628,50 @@ app.put('/api/admin/content/navigation-places/:id', requireContentAdmin, async (
         throw new Error('Review seeded content before publishing');
       }
     }
-    const place = await NavigationPlace.findByIdAndUpdate(req.params.id, payload, { new: true, runValidators: true });
+    const update = { $set: payload };
+    if (!payload.googlePlaceId) {
+      delete update.$set.googlePlaceId;
+      update.$unset = { googlePlaceId: 1 };
+    }
+    const place = await NavigationPlace.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
     if (!place) return res.status(404).json({ error: 'Navigation place not found' });
     res.json({ item: place });
   } catch (error) {
-    if (error.code === 11000) return res.status(409).json({ error: 'A navigation place with this slug already exists' });
+    if (error.code === 11000) {
+      const field = error.keyPattern && error.keyPattern.googlePlaceId || error.keyValue && error.keyValue.googlePlaceId
+        ? 'Google Place ID'
+        : 'slug';
+      return res.status(409).json({ error: 'A navigation place with this ' + field + ' already exists' });
+    }
     res.status(400).json({ error: error.message || 'Unable to update navigation place' });
+  }
+});
+
+app.patch('/api/admin/content/navigation-places/:id/google-place-id', requireContentAdmin, async (req, res) => {
+  const googlePlaceId = req.body && typeof req.body.googlePlaceId === 'string' ? req.body.googlePlaceId.trim() : '';
+  if (!googlePlaceId || googlePlaceId.length > 256) {
+    return res.status(400).json({ error: 'A valid Google Place ID is required' });
+  }
+
+  try {
+    const place = await NavigationPlace.findOneAndUpdate(
+      { _id: req.params.id, googlePlaceId: { $in: [null, ''] } },
+      { $set: { googlePlaceId, updatedBy: req.session.userId } },
+      { new: true, runValidators: true }
+    );
+    if (!place) {
+      const exists = await NavigationPlace.exists({ _id: req.params.id });
+      if (!exists) return res.status(404).json({ error: 'Navigation place not found' });
+      return res.status(409).json({ error: 'This listing already has a Google Place ID' });
+    }
+    res.json({ item: place });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ error: 'That Google Place ID is already assigned to another listing' });
+    }
+    if (error.name === 'CastError') return res.status(404).json({ error: 'Navigation place not found' });
+    console.error('Set navigation Google Place ID error:', error);
+    res.status(500).json({ error: 'Unable to set Google Place ID' });
   }
 });
 
@@ -6330,6 +6360,16 @@ function startServer(portToUse = PORT) {
         const functionCalls = Array.isArray(toolCall?.functionCalls) ? toolCall.functionCalls : [];
         if (!functionCalls.length || upstream.readyState !== WebSocket.OPEN) return;
 
+        const checkingTools = new Set([
+          'search_project_database',
+          MAP_ROUTE_FUNCTION_NAME,
+          CURRENT_LOCATION_DESCRIPTION_FUNCTION_NAME,
+        ]);
+        if (functionCalls.some((functionCall) => checkingTools.has(functionCall.name)) &&
+          client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify({ type: 'live-checking' }));
+        }
+
         const mapRoutes = [];
         const functionResponses = await Promise.all(functionCalls.map(async (functionCall) => {
           if (functionCall.name === CURRENT_LOCATION_DESCRIPTION_FUNCTION_NAME) {
@@ -6362,34 +6402,6 @@ function startServer(portToUse = PORT) {
               name: functionCall.name,
               response: result.result ? { route: result.result } : { error: result.error },
             };
-          }
-
-          if (functionCall.name === 'search_local_knowledge') {
-            const query = String(functionCall.args?.query || '').trim();
-            if (!query) {
-              return {
-                id: functionCall.id,
-                name: functionCall.name,
-                response: { error: 'Provide a short topic to search in the local knowledge file.' },
-              };
-            }
-            try {
-              const result = searchLocalKnowledge(query);
-              return {
-                id: functionCall.id,
-                name: functionCall.name,
-                response: result
-                  ? { result }
-                  : { result: 'No directly relevant excerpt was found in the local knowledge file. Do not invent a local answer; use the official source links in the system guidance or explain that the detail is not verified.' },
-              };
-            } catch (error) {
-              console.error('Gemini Live local knowledge search failed:', error.message || error);
-              return {
-                id: functionCall.id,
-                name: functionCall.name,
-                response: { error: 'The local knowledge search failed. Please try again later.' },
-              };
-            }
           }
 
           if (functionCall.name !== 'search_project_database') {
@@ -6526,10 +6538,33 @@ function startServer(portToUse = PORT) {
             if (message.setup) {
               // The backend owns the production model selection. This also lets
               // Render's AI_LIVE_MODEL take effect without a frontend deploy.
+              const knowledgeDocument = readLocalKnowledgeBase().docs.find(
+                (document) => document.path === 'details/En/yola-adamawa-knowledge.txt'
+              );
+              if (!knowledgeDocument) {
+                console.error('Gemini Live could not load details/En/yola-adamawa-knowledge.txt.');
+                client.send(JSON.stringify({
+                  type: 'live-error',
+                  error: 'The live-call local information reference could not be loaded.',
+                }));
+                client.close(1011, 'Live knowledge reference unavailable');
+                return;
+              }
+              if (!Array.isArray(message.setup.systemInstruction?.parts)) {
+                console.error('Gemini Live setup is missing system instruction parts.');
+                client.send(JSON.stringify({
+                  type: 'live-error',
+                  error: 'The live-call setup is invalid.',
+                }));
+                client.close(1008, 'Invalid live-call setup');
+                return;
+              }
+              message.setup.systemInstruction.parts.push({
+                text: `Internal Yola and Adamawa reference for this call. Use it silently whenever relevant and answer directly without calling a search tool to access information it contains. Do not tell the caller the information came from a file or database. For local details not covered here, answer from general knowledge when possible; if unsure or a detail may have changed, say so without inventing facts or implying verification. If asked about sources, answer truthfully.\n\n${knowledgeDocument.content}`,
+              });
               message.setup.model = `models/${liveModel}`;
               message.setup.tools = [
                 LIVE_DATABASE_SEARCH_TOOL,
-                LIVE_LOCAL_KNOWLEDGE_SEARCH_TOOL,
                 GEMINI_MAP_ROUTE_TOOL,
                 GEMINI_CURRENT_LOCATION_TOOL,
               ];

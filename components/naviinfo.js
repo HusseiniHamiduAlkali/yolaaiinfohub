@@ -386,6 +386,9 @@ window.renderSection = function() {
     var openNowOnly = false;
     var explorerRequestId = 0;
     var allPlaceResults = [];
+    var localPlaceRecords = new Map();
+    var localDirectoryPromise = null;
+    var activeExplorerPlace = null;
     var routeRequestId = 0;
     var origin = null;      // { lat, lng, label }
     var destination = null; // { lat, lng, label }
@@ -671,6 +674,160 @@ window.renderSection = function() {
             encodeURIComponent(locationLat(loc) + ',' + locationLng(loc));
     }
 
+    function googlePlaceId(place) {
+        return place && String(place.id || place.place_id || '');
+    }
+
+    function localRecordFor(place) {
+        if (place && place._yolaLocalRecord) return place._yolaLocalRecord;
+        var id = googlePlaceId(place);
+        return id ? localPlaceRecords.get(id) || null : null;
+    }
+
+    function restoreDuplicateDirectoryCards() {
+        Array.prototype.forEach.call(
+            document.querySelectorAll('.section3[data-category] article[data-google-explorer-duplicate="true"]'),
+            function (card) {
+                card.hidden = card.dataset.googleExplorerOriginalHidden === 'true';
+                delete card.dataset.googleExplorerDuplicate;
+                delete card.dataset.googleExplorerOriginalHidden;
+            }
+        );
+    }
+
+    function hideDuplicateDirectoryCards(records) {
+        restoreDuplicateDirectoryCards();
+        var slugs = new Set((records || []).map(function (record) { return record.slug; }).filter(Boolean));
+        if (!slugs.size) return;
+        Array.prototype.forEach.call(
+            document.querySelectorAll('.section3[data-category] article[data-place-id]'),
+            function (card) {
+                if (!slugs.has(card.dataset.placeId)) return;
+                card.dataset.googleExplorerOriginalHidden = String(card.hidden);
+                card.dataset.googleExplorerDuplicate = 'true';
+                card.hidden = true;
+            }
+        );
+    }
+
+    function apiBases() {
+        if (Array.isArray(window.API_BASE_CANDIDATES) && window.API_BASE_CANDIDATES.length) {
+            return window.API_BASE_CANDIDATES.slice();
+        }
+        return [typeof window.getApiBase === 'function' ? window.getApiBase() : (window.API_BASE || '')].filter(Boolean);
+    }
+
+    function fetchPublishedLocalRecords() {
+        if (localDirectoryPromise) return localDirectoryPromise;
+        var candidates = apiBases();
+        var index = 0;
+
+        function fetchFromBase(base) {
+            function fetchPage(page) {
+                var query = '?limit=200&page=' + page + '&view=cards';
+                return fetch(base + '/api/content/navigation-places' + query, { credentials: 'include' })
+                    .then(function (response) {
+                        if (!response.ok) throw new Error('Local NaviInfo directory request failed');
+                        return response.json();
+                    })
+                    .then(function (payload) {
+                        if (!payload || !Array.isArray(payload.items) || !Number.isFinite(Number(payload.total))) {
+                            throw new Error('Local NaviInfo directory returned an invalid response');
+                        }
+                        return payload;
+                    });
+            }
+
+            return fetchPage(1).then(function (firstPage) {
+                var records = firstPage.items.slice();
+                var pageCount = Math.max(1, Math.ceil(Number(firstPage.total) / (Number(firstPage.limit) || 200)));
+                function loadNext(page) {
+                    if (page > pageCount) return Promise.resolve(records);
+                    return fetchPage(page).then(function (result) {
+                        records = records.concat(result.items);
+                        return loadNext(page + 1);
+                    });
+                }
+                return loadNext(2);
+            });
+        }
+
+        function tryNext(lastError) {
+            if (index >= candidates.length) {
+                return Promise.reject(lastError || new Error('Navigation API unavailable'));
+            }
+            var base = candidates[index++];
+            return fetchFromBase(base).then(function (records) {
+                if (base) window.API_BASE = base;
+                return records;
+            }).catch(tryNext);
+        }
+
+        localDirectoryPromise = tryNext().catch(function (error) {
+            localDirectoryPromise = null;
+            throw error;
+        });
+        return localDirectoryPromise;
+    }
+
+    function localDetailHref(record) {
+        if (typeof window.getNaviDetailHref === 'function') return window.getNaviDetailHref(record);
+        return '/navi/' + encodeURIComponent(record.slug);
+    }
+
+    function appendLocalRecordDetails(container, record, renderedFields) {
+        if (!container) return;
+        renderedFields = renderedFields || {};
+        if (!record) {
+            container.innerHTML = '';
+            container.hidden = true;
+            return;
+        }
+
+        container.innerHTML = '';
+        var heading = document.createElement('h4');
+        heading.textContent = 'Yola AI Info Hub details';
+        container.appendChild(heading);
+
+        var category = [record.category, record.subcategory].filter(Boolean).join(' · ');
+        var summary = document.createElement('p');
+        summary.textContent = category ? 'Local listing · ' + category : 'Local NaviInfo listing';
+        container.appendChild(summary);
+
+        [
+            renderedFields.description ? '' : record.description,
+            renderedFields.address ? '' : [record.address, record.area].filter(Boolean).join(' · '),
+            renderedFields.openingHours || !record.openingHours ? '' : 'Local hours: ' + record.openingHours,
+            record.contact && record.contact.phone ? 'Phone: ' + record.contact.phone : '',
+            record.contact && record.contact.email ? 'Email: ' + record.contact.email : '',
+            record.services && record.services.length ? 'Services: ' + record.services.slice(0, 4).join(', ') : '',
+            record.highlights && record.highlights.length ? 'Highlights: ' + record.highlights.slice(0, 4).join(', ') : ''
+        ].filter(Boolean).forEach(function (text) {
+            var detail = document.createElement('p');
+            detail.textContent = text;
+            container.appendChild(detail);
+        });
+
+        var website = record.contact && record.contact.website;
+        if (website && /^https?:\/\//i.test(website)) {
+            var websiteLink = document.createElement('a');
+            websiteLink.href = website;
+            websiteLink.target = '_blank';
+            websiteLink.rel = 'noopener noreferrer';
+            websiteLink.textContent = 'Local website';
+            container.appendChild(websiteLink);
+        }
+
+        var href = localDetailHref(record);
+        if (href) {
+            var link = document.createElement('a');
+            link.href = href;
+            link.textContent = 'View full local details';
+            container.appendChild(link);
+        }
+        container.hidden = false;
+    }
+
     function placeType(place) {
         return place && place.types && place.types.length
             ? place.types[0].replace(/_/g, ' ')
@@ -720,6 +877,15 @@ window.renderSection = function() {
             encodeURIComponent(locationLat(loc) + ',' + locationLng(loc)) + '" target="_blank" rel="noopener">Directions</a>';
         if (website) content += '<a href="' + escapeHtml(website) + '" target="_blank" rel="noopener">Website</a>';
         if (mapUrl) content += '<a href="' + escapeHtml(mapUrl) + '" target="_blank" rel="noopener">View on Google Maps</a>';
+        var localRecord = localRecordFor(place);
+        if (localRecord) {
+            content += '<div class="map-place-local-details"><strong>Yola AI Info Hub details</strong>' +
+                (localRecord.description ? '<p>' + escapeHtml(localRecord.description) + '</p>' : '') +
+                (localRecord.address || localRecord.area
+                    ? '<p>' + escapeHtml([localRecord.address, localRecord.area].filter(Boolean).join(' · ')) + '</p>'
+                    : '') +
+                '<a href="' + escapeHtml(localDetailHref(localRecord)) + '">View full local details</a></div>';
+        }
         content += '</div></div>';
         return content;
     }
@@ -773,6 +939,7 @@ window.renderSection = function() {
     function renderPlaceCard(place) {
         var card = $('placeCard');
         if (!card) return;
+        activeExplorerPlace = place;
 
         $('placeName').textContent = placeName(place);
         $('placeAddress').textContent = placeAddress(place);
@@ -807,9 +974,16 @@ window.renderSection = function() {
         var hoursEl = $('placeHoursDetails');
         var openingHours = place.currentOpeningHours || place.regularOpeningHours;
         var weekdayDescriptions = openingHours && openingHours.weekdayDescriptions;
-        hoursEl.textContent = weekdayDescriptions && weekdayDescriptions.length
+        var localRecord = localRecordFor(place);
+        var openingHoursText = weekdayDescriptions && weekdayDescriptions.length
             ? weekdayDescriptions.join(' · ')
-            : 'Opening hours are not available from Google.';
+            : localRecord && localRecord.openingHours
+                ? 'Local hours: ' + localRecord.openingHours
+                : 'Opening hours are not available.';
+        hoursEl.textContent = openingHoursText;
+        appendLocalRecordDetails($('localPlaceDetails'), localRecord, place._yolaLocalOnly
+            ? { address: true, openingHours: true }
+            : undefined);
 
         // links
         var site = $('placeWebsite');
@@ -826,7 +1000,7 @@ window.renderSection = function() {
         // directions button
         $('placeDirections').onclick = function () {
             if (!location) {
-                toast('Google did not provide coordinates for this place.');
+                toast('Coordinates are unavailable for this place.');
                 return;
             }
             destination = { lat: locationLat(location), lng: locationLng(location), label: placeName(place) || placeAddress(place) };
@@ -865,8 +1039,11 @@ window.renderSection = function() {
         return current && typeof current.openNow === 'boolean' ? current.openNow : null;
     }
 
-    function setPlaceResults(places, label, searchNote, searchFailed) {
+    function setPlaceResults(places, label, searchNote, searchFailed, requestId, localScope) {
         allPlaceResults = places || [];
+        localPlaceRecords = new Map();
+        restoreDuplicateDirectoryCards();
+        appendLocalRecordDetails($('localPlaceDetails'), null);
         var filtered = allPlaceResults.filter(function (place) {
             return !openNowOnly || openNowValue(place) === true;
         });
@@ -882,6 +1059,44 @@ window.renderSection = function() {
                 : filtered.length + ' Google place' + (filtered.length === 1 ? '' : 's') + ' found.';
         if (searchNote) message += ' ' + searchNote;
         setExplorerStatus(message, searchFailed ? 'error' : undefined);
+
+        fetchPublishedLocalRecords().then(function (records) {
+            if (requestId !== explorerRequestId) return;
+            var combined = window.NaviGooglePlaceMatching.composeExplorerPlaces(
+                filtered,
+                records,
+                localScope,
+                openNowOnly
+            );
+            combined.matches.forEach(function (match) {
+                if (match.localRecord) {
+                    localPlaceRecords.set(match.googlePlace.id || match.googlePlace.place_id, match.localRecord);
+                }
+            });
+            var matchedRecords = combined.matches.filter(function (match) {
+                return match.localRecord;
+            }).map(function (match) { return match.localRecord; });
+            hideDuplicateDirectoryCards(matchedRecords.concat(combined.localOnlyRecords));
+            var displayResults = combined.places.map(placeToLegacyShape);
+            renderResults(displayResults, label);
+            renderExplorerCards(combined.places, label);
+            drawResultMarkers(combined.places);
+            if (displayResults.length) fitToResults(displayResults);
+            var selectedCard = $('placeCard');
+            if (activeExplorerPlace && selectedCard && !selectedCard.hidden) {
+                renderPlaceCard(activeExplorerPlace);
+            }
+            var matchCount = matchedRecords.length;
+            var localOnlyCount = combined.localOnlyRecords.length;
+            var statusMessage = message;
+            if (matchCount) statusMessage += ' ' + matchCount + ' matching local listing' + (matchCount === 1 ? '' : 's') + ' combined.';
+            if (localOnlyCount) statusMessage += ' ' + localOnlyCount + ' additional local listing' + (localOnlyCount === 1 ? '' : 's') + ' shown.';
+            setExplorerStatus(statusMessage, searchFailed ? 'error' : undefined);
+        }).catch(function (error) {
+            if (requestId !== explorerRequestId) return;
+            console.error('Unable to match Google Places with local NaviInfo records:', error);
+            setExplorerStatus(message + ' Local NaviInfo details could not be checked; Google results are still shown.', 'error');
+        });
     }
 
     function placeResultKey(place) {
@@ -931,7 +1146,7 @@ window.renderSection = function() {
         };
     }
 
-    function runPlaceSearchBatch(jobs, label) {
+    function runPlaceSearchBatch(jobs, label, localScope) {
         if (!jobs.length || !placeApi || !map) return;
         var requestId = ++explorerRequestId;
         var nextJob = 0;
@@ -983,7 +1198,7 @@ window.renderSection = function() {
             var notes = [completed + ' of ' + jobs.length + ' Google searches completed.'];
             if (fallbacks) notes.push(fallbacks + ' nearby type search' + (fallbacks === 1 ? '' : 'es') + ' used text search instead.');
             if (failed) notes.push(failed + ' search' + (failed === 1 ? '' : 'es') + ' failed.');
-            setPlaceResults(found, label, notes.join(' '), failed === jobs.length);
+            setPlaceResults(found, label, notes.join(' '), failed === jobs.length, requestId, localScope);
             if (failed === jobs.length) {
                 toast('Google Places search failed. Check access and try another filter.');
             }
@@ -992,10 +1207,10 @@ window.renderSection = function() {
 
     function textSearch(query) {
         if (!query || !placeApi || !map) return;
-        runPlaceSearchBatch([createTextSearchJob(query, false)], query);
+        runPlaceSearchBatch([createTextSearchJob(query, false)], query, { query: query });
     }
 
-    function textSearchMany(queries, label) {
+    function textSearchMany(queries, label, localScope) {
         var uniqueQueries = [];
         var seen = Object.create(null);
         (queries || []).forEach(function (query) {
@@ -1007,7 +1222,7 @@ window.renderSection = function() {
         });
         runPlaceSearchBatch(uniqueQueries.map(function (query) {
             return createTextSearchJob(query, true);
-        }), label);
+        }), label, localScope || { query: label });
     }
 
     function locationLat(location) {
@@ -1084,9 +1299,19 @@ window.renderSection = function() {
                 var sub = [];
                 if (typeof place.rating === 'number') sub.push('★ ' + place.rating.toFixed(1));
                 if (place.vicinity || place.formatted_address) sub.push(place.vicinity || place.formatted_address);
+                var localRecord = localRecordFor(place._place || place);
+                if (localRecord) sub.push('Local listing: ' + (localRecord.category || localRecord.subcategory || 'NaviInfo'));
                 li.querySelector('.result-sub').textContent = sub.join(' · ');
+                if (localRecord) {
+                    var localLink = document.createElement('a');
+                    localLink.className = 'result-local-detail';
+                    localLink.href = localDetailHref(localRecord);
+                    localLink.textContent = 'View local details';
+                    li.appendChild(localLink);
+                }
 
-                li.addEventListener('click', function () {
+                li.addEventListener('click', function (event) {
+                    if (event.target.closest && event.target.closest('a')) return;
                     Array.prototype.forEach.call(list.children, function (c) { c.classList.remove('is-active'); });
                     li.classList.add('is-active');
                     map.panTo(loc);
@@ -1149,17 +1374,17 @@ window.renderSection = function() {
             var title = document.createElement('h3');
             title.textContent = placeName(place);
             header.appendChild(title);
+            var localRecord = localRecordFor(place);
             var typeLabel = document.createElement('span');
             typeLabel.className = 'explorer-place-type';
-            typeLabel.textContent = placeType(place) || label || 'Place';
+            typeLabel.textContent = placeType(place) || (localRecord && (localRecord.subcategory || localRecord.category)) || label || 'Place';
             header.appendChild(typeLabel);
             card.appendChild(header);
 
             var address = document.createElement('p');
             address.className = 'explorer-place-address';
-            address.textContent = placeAddress(place) || 'Address not provided by Google.';
+            address.textContent = placeAddress(place) || 'Address not provided.';
             card.appendChild(address);
-
             var details = document.createElement('div');
             details.className = 'explorer-place-details';
             var status = openNowValue(place);
@@ -1190,8 +1415,18 @@ window.renderSection = function() {
             hoursText.className = 'explorer-place-hours';
             hoursText.textContent = hourLines && hourLines.length
                 ? hourLines.join(' · ')
-                : 'Opening hours are not available from Google.';
+                : localRecord && localRecord.openingHours
+                    ? 'Local hours: ' + localRecord.openingHours
+                    : 'Opening hours are not available.';
             card.appendChild(hoursText);
+            if (localRecord) {
+                var localDetails = document.createElement('div');
+                localDetails.className = 'local-place-details';
+                appendLocalRecordDetails(localDetails, localRecord, place._yolaLocalOnly
+                    ? { address: true, openingHours: true }
+                    : undefined);
+                card.appendChild(localDetails);
+            }
 
             var actions = document.createElement('div');
             actions.className = 'explorer-place-actions';
@@ -1210,17 +1445,19 @@ window.renderSection = function() {
                 directionsButton.addEventListener('click', function () { startDirectionsToPlace(place); });
                 actions.appendChild(directionsButton);
             }
-            if (place.nationalPhoneNumber) {
+            var phoneNumber = place.nationalPhoneNumber || localRecord && localRecord.contact && localRecord.contact.phone;
+            if (phoneNumber) {
                 var phone = document.createElement('a');
                 phone.className = 'btn btn-ghost btn-sm';
-                phone.href = 'tel:' + place.nationalPhoneNumber.replace(/[^\d+]/g, '');
+                phone.href = 'tel:' + phoneNumber.replace(/[^\d+]/g, '');
                 phone.textContent = 'Call';
                 actions.appendChild(phone);
             }
-            if (place.websiteURI && /^https?:\/\//i.test(place.websiteURI)) {
+            var websiteUrl = place.websiteURI || localRecord && localRecord.contact && localRecord.contact.website;
+            if (websiteUrl && /^https?:\/\//i.test(websiteUrl)) {
                 var website = document.createElement('a');
                 website.className = 'btn btn-ghost btn-sm';
-                website.href = place.websiteURI;
+                website.href = websiteUrl;
                 website.target = '_blank';
                 website.rel = 'noopener noreferrer';
                 website.textContent = 'Website';
@@ -1235,10 +1472,12 @@ window.renderSection = function() {
             actions.appendChild(mapsLink);
             card.appendChild(actions);
 
-            var attribution = document.createElement('small');
-            attribution.className = 'explorer-attribution';
-            attribution.textContent = 'Place information provided by Google Maps.';
-            card.appendChild(attribution);
+            if (!place._yolaLocalOnly) {
+                var attribution = document.createElement('small');
+                attribution.className = 'explorer-attribution';
+                attribution.textContent = 'Place information provided by Google Maps.';
+                card.appendChild(attribution);
+            }
             container.insertBefore(card, showMoreButton);
         }
 
@@ -1339,7 +1578,7 @@ window.renderSection = function() {
         if (selectedExplorerCategory === 'all') {
             textSearchMany(Object.keys(EXPLORER_CATEGORIES).map(function (key) {
                 return EXPLORER_CATEGORIES[key].label + locality;
-            }), 'All Places');
+            }), 'All Places', { all: true });
             return;
         }
 
@@ -1347,11 +1586,16 @@ window.renderSection = function() {
         if (!category) return;
         var subcategory = selectedExplorerSubcategory;
         var queryLabel = subcategory ? subcategory.label : category.label;
+        var localScope = {
+            categories: category.legacy,
+            categoryLabel: category.label,
+            subcategory: subcategory && subcategory.label
+        };
         var subcategories = subcategory ? [subcategory] : explorerSubcategories(category);
         if (explorerSearchMode === 'text') {
             textSearchMany(subcategories.map(function (item) {
                 return item.label + locality;
-            }), queryLabel);
+            }), queryLabel, localScope);
             return;
         }
 
@@ -1367,7 +1611,7 @@ window.renderSection = function() {
             jobs.push(createTextSearchJob(item.label + locality, true));
         });
         if (!jobs.length) jobs.push(createTextSearchJob(queryLabel + locality, true));
-        runPlaceSearchBatch(jobs, queryLabel);
+        runPlaceSearchBatch(jobs, queryLabel, localScope);
     }
 
     window.selectNaviCategory = function (categoryKey) {

@@ -19,6 +19,7 @@ export const CATALOG_CATEGORIES = [
       item("Sorghum", { subcategory: "Sorghum", id: "cmd-sorghum", image: "cmd-sorghum.jpg" }),
       item("Fonio", { subcategory: "Fonio", localName: "Acha" }),
       item("Wheat", { subcategory: "Wheat" }),
+      item("Sesame seeds", { subcategory: "Oilseeds", localName: "Riɗi" }),
       item("Barley", { subcategory: "Barley" }),
     ],
   },

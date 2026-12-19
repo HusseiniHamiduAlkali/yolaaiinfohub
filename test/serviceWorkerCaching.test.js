@@ -84,9 +84,13 @@ function response(label) {
   };
 }
 
-test('same-origin static files are cached and served immediately while refreshed', async () => {
+test('static files prefer the network and fall back to cached content offline', async () => {
   let fetchCount = 0;
-  const worker = createServiceWorker(async () => response('network-' + ++fetchCount));
+  let online = true;
+  const worker = createServiceWorker(async () => {
+    if (!online) throw new Error('offline');
+    return response('network-' + ++fetchCount);
+  });
   const url = 'https://app.example.test/scripts/app.js?v=3';
 
   const firstRequest = worker.dispatchFetch(url);
@@ -95,10 +99,15 @@ test('same-origin static files are cached and served immediately while refreshed
   assert.equal(worker.cachedResponses.get(url).label, 'network-1');
 
   const secondRequest = worker.dispatchFetch(url);
-  assert.equal((await secondRequest.response).label, 'network-1');
+  assert.equal((await secondRequest.response).label, 'network-2');
   await secondRequest.lifetime;
-  assert.equal(fetchCount, 2, 'cached content should still refresh in the background');
+  assert.equal(fetchCount, 2);
   assert.equal(worker.cachedResponses.get(url).label, 'network-2');
+
+  online = false;
+  const offlineRequest = worker.dispatchFetch(url);
+  assert.equal((await offlineRequest.response).label, 'network-2');
+  await offlineRequest.lifetime;
 });
 
 test('API requests bypass the service-worker cache', async () => {

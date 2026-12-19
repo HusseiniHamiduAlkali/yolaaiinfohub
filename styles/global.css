@@ -231,6 +231,8 @@ a { color: inherit; text-decoration: none; }
     background: linear-gradient(180deg, rgba(250, 246, 234, 0.92) 60%, rgba(250, 246, 234, 0));
     backdrop-filter: blur(12px);
     border-radius: 30px 30px 15px 15px;
+    width: 100%;
+    justify-self: center;
 }
 
 .search-bar {
@@ -273,7 +275,7 @@ a { color: inherit; text-decoration: none; }
     border: none;
     background: var(--cream);
     color: var(--emerald-800);
-    width: 30px; height: 30px;
+    width: 28px; height: 23px;
     border-radius: 999px;
     display: grid; place-items: center;
     cursor: pointer;
@@ -605,7 +607,7 @@ a { color: inherit; text-decoration: none; }
 .footer-brand .brand-lockup { margin-bottom: 14px; }
 .footer-brand .brand-name { color: var(--cream); }
 .footer-tagline {
-    font-size: 14px; color: rgba(245, 240, 224, 0.75) !important;
+    font-size: 0.8rem; color: rgba(245, 240, 224, 0.75) !important;
     max-width: 280px; margin: 0; line-height: 1.55;
 }
 .footer-heading {
@@ -829,8 +831,8 @@ a { color: inherit; text-decoration: none; }
 @media (max-width: 599px) {
     .hero {
         padding: 40px 15px 60px;
-        border-bottom-left-radius: 45px;
-        border-bottom-right-radius: 45px;
+        border-bottom-left-radius: 30px;
+        border-bottom-right-radius: 30px;
     }
     .hero h1 {font-size: 25px;}
     .hero p {font-size: clamp(14px, 1.6vw, 20px) ;}
@@ -838,11 +840,12 @@ a { color: inherit; text-decoration: none; }
 
     .controls {
         margin-top: -32px;
+        width: 90%;
         /*padding: 14px 0 10px;
         border-radius: 0px 0px 15px 15px;*/
     }
 
-    .search-bar { padding: 6px 6px; }
+    .search-bar { padding: 12px 9px; }
     .search-bar input { font-size: 12px; }
 
     .section2 { gap: 36px; margin-top: 22px; }

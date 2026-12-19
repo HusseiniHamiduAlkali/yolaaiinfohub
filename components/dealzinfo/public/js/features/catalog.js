@@ -79,14 +79,15 @@ export function seasonalYear(id) {
 }
 
 /* ------------------------------ market days ------------------------------- */
-// Default weekly schedule; the admin can override it via /api/dealz/calendar.
+// Fictional placeholder schedules; replace with verified details before relying on them.
+// The admin can override these defaults via /api/dealz/calendar.
 export const MARKET_DAYS = {
-  "mkt-yola-main": { days: [1, 2, 3, 4, 5, 6], open: "07:00", close: "18:00", busy: "Saturday mornings", bigDay: 6 },
+  "mkt-yola-main": { days: [1, 3, 6], open: "07:00", close: "18:00", busy: "Saturday mornings", bigDay: 6 },
   "mkt-jimeta": { days: [0, 1, 2, 3, 4, 5, 6], open: "06:30", close: "19:00", busy: "Weekday evenings", bigDay: 3 },
-  "mkt-kasuwan-tike": { days: [1, 2, 3, 4, 5, 6], open: "07:00", close: "17:30", busy: "Friday afternoons", bigDay: 5 },
-  "mkt-mubi-road": { days: [1, 3, 5, 6], open: "07:00", close: "17:00", busy: "Wednesday grain day", bigDay: 3 },
+  "mkt-kasuwan-tike": { days: [2, 4, 5], open: "07:00", close: "17:30", busy: "Friday afternoons", bigDay: 5 },
+  "mkt-mubi-road": { days: [1, 3, 6], open: "07:00", close: "17:00", busy: "Wednesday grain day", bigDay: 3 },
   "mkt-ngurore": { days: [0, 3], open: "07:00", close: "15:00", busy: "Sunday livestock day", bigDay: 0 },
-  "mkt-numan": { days: [1, 2, 3, 4, 5, 6], open: "07:00", close: "18:00", busy: "Thursday fish landing", bigDay: 4 },
+  "mkt-numan": { days: [1, 2, 4, 6], open: "07:00", close: "18:00", busy: "Thursday fish landing", bigDay: 4 },
 };
 
 export const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

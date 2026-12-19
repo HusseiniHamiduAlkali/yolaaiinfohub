@@ -68,7 +68,11 @@ self.addEventListener('fetch', event => {
     event.waitUntil(networkResponsePromise.then(() => undefined).catch(error => {
       console.warn('Static asset refresh failed; using cached content if available:', error);
     }));
-    event.respondWith(cachedResponsePromise.then(cachedResponse => cachedResponse || networkResponsePromise));
+    event.respondWith(networkResponsePromise.catch(async error => {
+      const cachedResponse = await cachedResponsePromise;
+      if (cachedResponse) return cachedResponse;
+      throw error;
+    }));
     return;
   }
 

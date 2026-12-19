@@ -39,6 +39,12 @@
 .dealz-admin-featured { display: flex; align-items: center; gap: .5rem; color: var(--emerald-900); font-size: .75rem; font-weight: 700; }
 .dealz-admin-featured input { width: 1rem; height: 1rem; accent-color: var(--emerald-700); }
 .dealz-admin-record > h2, .dealz-admin-form > h2 { margin: 0; color: var(--emerald-900); font: 600 1.13rem/1.3 Fraunces, Georgia, serif; }
+.dealz-price-board-panel { gap: .85rem; }
+.dealz-price-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: .75rem; }
+.dealz-price-board-card { display: grid; min-width: 0; gap: .75rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+.dealz-price-board-card h3, .dealz-price-board-card p { margin: 0; }
+.dealz-price-board-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .7rem; }
+.dealz-price-board-form .button { min-height: 40px; }
 
 @media (max-width: 800px) {
   .dealz-admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -50,4 +56,5 @@
   .dealz-admin-record, .dealz-admin-form { padding: 1rem; }
   .dealz-admin-record-head { align-items: flex-start; flex-direction: column; }
   .dealz-admin-toolbar .button { width: 100%; }
+  .dealz-price-board-form { grid-template-columns: 1fr; }
 }

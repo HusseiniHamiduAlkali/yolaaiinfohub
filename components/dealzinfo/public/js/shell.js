@@ -66,4 +66,17 @@ document.querySelectorAll(".stat .value").forEach((node) => {
 if (document.querySelector(".live-panel[data-live]")) import("./live.js");
 
 // v4 feature layer (search, tour, photos, live features per page)
-import("./features/boot.js");
+import("./features/boot.js").catch((error) => {
+  console.error("Failed to load DealzInfo page features:", error);
+  const mount = document.querySelector("main:not([hidden]) .wrap");
+  if (!mount || mount.querySelector("[data-dealz-feature-error]")) return;
+  const notice = document.createElement("div");
+  notice.className = "notice notice-error";
+  notice.setAttribute("role", "alert");
+  notice.dataset.dealzFeatureError = "true";
+  notice.textContent = "DealzInfo tools couldn't load. Reload the page to try again.";
+  mount.append(notice);
+});
+import("./market-information.js").catch((error) => {
+  console.error("Failed to load Dealz market information:", error);
+});

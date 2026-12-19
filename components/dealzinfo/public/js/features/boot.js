@@ -7,12 +7,9 @@ const page = pageName();
 function mountPoint() {
   const main = document.querySelector("main:not([hidden]) .wrap") || document.querySelector("main:not([hidden])");
   if (!main) return null;
-  let mount = document.getElementById("dz-feature");
-  if (!mount) {
-    mount = el("div", { id: "dz-feature", class: "stack-lg" });
-    const first = main.querySelector(":scope > section");
-    if (first) first.after(mount); else main.prepend(mount);
-  }
+  const mount = el("div", { id: "dz-feature", class: "stack-lg" });
+  const first = main.querySelector(":scope > section");
+  if (first) first.after(mount); else main.prepend(mount);
   return mount;
 }
 
@@ -36,9 +33,6 @@ function offlineBanner() {
   addEventListener("online", sync);
   addEventListener("offline", sync);
   sync();
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("/dealzinfo/sw.js", { scope: "/dealzinfo/" }).catch(() => {});
-  }
 }
 
 /* --------------------------- analytics (33) ----------------------------- */
@@ -78,11 +72,41 @@ const PAGES = {
   submit: "submit", "admin-tools": "admin-tools", markets: "markets", market: "markets",
   map: "markets", history: "trends", alerts: "alerts",
 };
-const mod = PAGES[page];
-if (mod) {
+let pageFeatureRequest = 0;
+
+async function loadPageFeature(requestedPage = page) {
+  const moduleName = PAGES[String(requestedPage || "index").toLowerCase()];
+  const requestId = ++pageFeatureRequest;
+  document.getElementById("dz-feature")?.remove();
+  if (!moduleName) return;
+
   const mount = mountPoint();
-  if (mount) import(`./pages/${mod}.js`).then((m) => m.default(mount)).catch((e) => {
-    console.error(e);
-    mount.append(el("div", { class: "notice notice-error" }, [icon("triangle-exclamation"), " Part of this page couldn't load. ", el("button", { class: "button button-outline button-sm", type: "button", onclick: () => location.reload() }, [icon("rotate-right"), " Try again"])]));
-  });
+  if (!mount) return;
+  const loading = el("p", { class: "small muted", role: "status" }, [icon("spinner", "fas", "fa-spin"), " Loading this DealzInfo page…"]);
+  mount.append(loading);
+
+  try {
+    const feature = await import(`./pages/${moduleName}.js`);
+    if (requestId !== pageFeatureRequest || !mount.isConnected) return;
+    await feature.default(mount);
+    if (requestId === pageFeatureRequest && mount.isConnected) loading.remove();
+  } catch (error) {
+    console.error(`Failed to load DealzInfo page "${requestedPage}":`, error);
+    if (requestId === pageFeatureRequest && mount.isConnected) {
+      mount.replaceChildren(el("div", { class: "notice notice-error", role: "alert" }, [
+        icon("triangle-exclamation"),
+        " Part of this page couldn't load. ",
+        el("button", {
+          class: "button button-outline button-sm",
+          type: "button",
+          onclick: () => loadPageFeature(requestedPage),
+        }, [icon("rotate-right"), " Try again"]),
+      ]));
+    }
+  }
 }
+
+window.addEventListener("dealzinfo:pagechange", (event) => {
+  loadPageFeature(event.detail?.page);
+});
+loadPageFeature(page);

@@ -1,37 +1,55 @@
-// Live multi-currency converter (1, 2): server-cached official rates, admin street rates,
-// favourites, 30-day sparklines, copy + share.
+// Live three-currency converter using server-cached official and admin street rates.
 import { copyText, el, icon, section, toast, whatsappShare } from "../kit.js";
 import { request } from "../data.js";
 import { CURRENCIES, SAMPLE_RATES } from "../catalog.js";
-import { sparkline } from "../charts.js";
 
 const ACTIVE_KEY = "dealz.fx.active";
-const FAV_KEY = "dealz.fx.fav";
-const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
-const fix = (v) => (Math.abs(v) < 1 && v !== 0 ? v.toFixed(4) : v.toFixed(2));
+const DEFAULT_CURRENCIES = ["NGN", "USD", "GBP"];
+const read = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; }
+};
+const write = (key, value) => {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ }
+};
+const formatAmount = (value) => value.toLocaleString("en-NG", {
+  maximumFractionDigits: Math.abs(value) < 1 && value !== 0 ? 4 : 2,
+});
+
+function normalizeCurrencies(value) {
+  const validCodes = new Set(CURRENCIES.map(({ code }) => code));
+  const selected = Array.isArray(value) ? value.filter((code) => validCodes.has(code)) : [];
+  const unique = [...new Set(selected)].slice(0, 3);
+  for (const code of [...DEFAULT_CURRENCIES, ...CURRENCIES.map(({ code }) => code)]) {
+    if (unique.length === 3) break;
+    if (!unique.includes(code)) unique.push(code);
+  }
+  return unique;
+}
 
 export default async function currency(mount) {
-  let active = read(ACTIVE_KEY, ["NGN", "USD", "GBP", "EUR", "XAF", "SAR"]);
-  const add = new URLSearchParams(location.search).get("add");
-  if (add && CURRENCIES.some((c) => c.code === add) && !active.includes(add)) active.push(add);
-  let favs = read(FAV_KEY, ["USD"]);
+  let active = normalizeCurrencies(read(ACTIVE_KEY, DEFAULT_CURRENCIES));
+  const requestedCurrency = new URLSearchParams(location.search).get("add");
+  if (requestedCurrency && CURRENCIES.some(({ code }) => code === requestedCurrency) && !active.includes(requestedCurrency)) {
+    active[2] = requestedCurrency;
+  }
+
   let official = { rates: SAMPLE_RATES, updatedAt: null };
   let street = {};
-  let history = {};
   let mode = "official";
-  let baseCode = "NGN", baseValue = 1000;
+  let sourceIndex = 0;
+  let sourceValue = "1000";
 
   const status = el("p", { class: "small muted" });
   const grid = el("div", { class: "fx-grid" });
-  const addSel = el("select", { class: "input", "aria-label": "Add a currency" });
   const modeBox = el("div", { class: "chip-row", role: "group", "aria-label": "Rate type" });
 
   const rates = () => {
     if (mode === "official") return official.rates;
-    const r = { ...official.rates };
-    for (const [code, s] of Object.entries(street)) if (s?.rate) r[code] = 1 / s.rate; // street rate = naira per 1 unit
-    return r;
+    const result = { ...official.rates };
+    for (const [code, value] of Object.entries(street)) {
+      if (value?.rate) result[code] = 1 / value.rate;
+    }
+    return result;
   };
 
   async function fetchRates(force) {
@@ -39,71 +57,150 @@ export default async function currency(mount) {
     try {
       official = await request(`/rates${force ? "?refresh=1" : ""}`);
       street = official.street || {};
-      try { history = (await request("/rates/history")).history || {}; } catch { history = {}; }
     } catch {
       official = { rates: SAMPLE_RATES, updatedAt: null };
+      street = {};
     }
-    const when = official.updatedAt ? new Date(official.updatedAt).toLocaleString() : null;
-    status.replaceChildren(icon(when ? "circle-check" : "triangle-exclamation"), when ? ` Official rates · last updated ${when}` : " Showing sample rates — live rates unavailable right now.");
+    const hasLiveRates = Boolean(official.updatedAt);
+    status.replaceChildren(
+      icon(hasLiveRates ? "circle-check" : "triangle-exclamation"),
+      hasLiveRates ? " Live official exchange rates" : " Showing sample rates — live rates unavailable right now.",
+    );
     render();
   }
 
   function render() {
-    const r = rates();
-    const ngn = baseValue / (r[baseCode] || 1);
-    const ordered = [...active].sort((a, b) => Number(favs.includes(b)) - Number(favs.includes(a)));
-    modeBox.replaceChildren(...[["official", "Official rate", "building-columns"], ["street", "Yola street (BDC) rate", "shop"]].map(([m, l, ic]) =>
-      el("button", { class: `chip${mode === m ? " is-active" : ""}`, type: "button", "aria-pressed": String(mode === m), onclick: () => { mode = m; if (m === "street" && !Object.keys(street).length) toast("The admin hasn't set street rates yet — showing official rates"); render(); } }, [icon(ic), ` ${l}`])));
-    grid.replaceChildren(...ordered.map((code) => {
-      const c = CURRENCIES.find((x) => x.code === code);
-      const value = ngn * (r[code] || 0);
-      const input = el("input", { class: "input fx-input", inputmode: "decimal", value: code === baseCode ? String(baseValue) : value ? fix(value) : "", "aria-label": `Amount in ${c.name}` });
-      input.addEventListener("input", () => {
-        const n = Number(input.value.replace(/,/g, ""));
-        if (!Number.isFinite(n)) return;
-        baseCode = code; baseValue = n;
-        const nn = n / (r[code] || 1);
-        grid.querySelectorAll("[data-code]").forEach((card) => {
-          const oc = card.dataset.code;
-          if (oc !== code) card.querySelector(".fx-input").value = fix(nn * (r[oc] || 0));
-        });
+    write(ACTIVE_KEY, active);
+    modeBox.replaceChildren(...[
+      ["official", "Official rate", "building-columns"],
+      ["street", "Yola street (BDC) rate", "shop"],
+    ].map(([rateMode, label, iconName]) => el("button", {
+      class: `chip${mode === rateMode ? " is-active" : ""}`,
+      type: "button",
+      "aria-pressed": String(mode === rateMode),
+      onclick: () => {
+        mode = rateMode;
+        if (mode === "street" && !Object.keys(street).length) {
+          toast("The admin hasn't set street rates yet — showing official rates");
+        }
+        render();
+      },
+    }, [icon(iconName), ` ${label}`])));
+
+    grid.replaceChildren(...active.map((code, index) => {
+      const selectedCurrency = CURRENCIES.find((item) => item.code === code);
+      const select = el("select", {
+        class: "input fx-currency-select",
+        "aria-label": `Currency for card ${index + 1}`,
+      }, CURRENCIES.map((item) => el("option", {
+        value: item.code,
+        disabled: item.code !== code && active.some((selected, otherIndex) => otherIndex !== index && selected === item.code),
+      }, `${item.flag} ${item.code} — ${item.name}`)));
+      select.value = code;
+      select.addEventListener("change", () => {
+        active[index] = select.value;
+        render();
       });
-      const s = street[code];
-      const hist = (history[code] || []).map((h) => 1 / h);
-      const fav = favs.includes(code);
-      return el("article", { class: `card fx-card${fav ? " is-fav" : ""}`, "data-code": code }, [
+
+      const input = el("input", {
+        class: "input fx-input",
+        type: "text",
+        inputmode: "decimal",
+        value: "",
+        "aria-label": `Amount in ${selectedCurrency.name}`,
+      });
+      input.addEventListener("input", () => {
+        sourceIndex = index;
+        sourceValue = input.value.replace(/[^\d.,-]/g, "");
+        input.value = sourceValue;
+        update();
+      });
+
+      return el("article", { class: "card fx-card", "data-code": code, "data-index": index }, [
         el("div", { class: "card-head" }, [
-          el("div", { class: "row" }, [el("span", { class: "fx-flag", "aria-hidden": "true", text: c.flag }), el("div", {}, [el("strong", { text: `${c.code} · ${c.symbol}` }), el("p", { class: "tiny muted", text: `${c.name} — ${c.country}` })])]),
           el("div", { class: "row" }, [
-            el("button", { class: `icon-button${fav ? " is-on" : ""}`, type: "button", "aria-pressed": String(fav), "aria-label": fav ? `Unpin ${code}` : `Pin ${code} to the top`, onclick: () => { favs = fav ? favs.filter((f) => f !== code) : [...favs, code]; write(FAV_KEY, favs); render(); } }, [icon("thumbtack")]),
-            code !== "NGN" && el("button", { class: "icon-button", type: "button", "aria-label": `Remove ${code}`, onclick: () => { active = active.filter((a) => a !== code); write(ACTIVE_KEY, active); render(); } }, [icon("xmark")]),
+            el("span", { class: "fx-flag", "aria-hidden": "true", text: selectedCurrency.flag }),
+            el("div", {}, [
+              el("strong", { text: `${selectedCurrency.code} · ${selectedCurrency.symbol}` }),
+              el("p", { class: "tiny muted", text: `${selectedCurrency.name} — ${selectedCurrency.country}` }),
+            ]),
           ]),
         ]),
+        select,
         input,
-        code !== "NGN" && el("p", { class: "tiny muted" }, [`1 ${code} = ₦${(1 / (official.rates[code] || 1)).toLocaleString(undefined, { maximumFractionDigits: 2 })} official`, s?.rate ? ` · ₦${Number(s.rate).toLocaleString()} street (set ${new Date(s.updatedAt).toLocaleDateString()})` : ""]),
-        el("div", { class: "row row-between" }, [hist.length > 1 ? sparkline(hist) : el("span", { class: "tiny muted", text: code === "NGN" ? "" : "30-day history builds daily" }),
-          el("button", { class: "icon-button", type: "button", "aria-label": `Copy ${code} amount`, onclick: () => copyText(`${input.value} ${code}`) }, [icon("copy")])]),
+        el("p", { class: "tiny muted", "data-rate": index }),
+        el("button", {
+          class: "button button-outline button-sm",
+          type: "button",
+          "aria-label": `Copy ${code} amount`,
+          onclick: () => copyText(`${input.value} ${active[index]}`),
+        }, [icon("copy"), " Copy amount"]),
       ]);
     }));
-    addSel.replaceChildren(el("option", { value: "", text: "Add a currency…" }), ...CURRENCIES.filter((c) => !active.includes(c.code)).map((c) => el("option", { value: c.code, text: `${c.flag} ${c.code} — ${c.name}` })));
+    update();
   }
-  addSel.addEventListener("change", () => { if (addSel.value) { active.push(addSel.value); write(ACTIVE_KEY, active); render(); } });
+
+  function update() {
+    const availableRates = rates();
+    const numericAmount = sourceValue.trim() ? Number(sourceValue.replace(/,/g, "")) : NaN;
+    const sourceCode = active[sourceIndex];
+    const sourceRate = availableRates[sourceCode] || 1;
+    const amountInNaira = numericAmount / sourceRate;
+
+    grid.querySelectorAll("[data-index]").forEach((card) => {
+      const index = Number(card.dataset.index);
+      const code = active[index];
+      const input = card.querySelector(".fx-input");
+      const rate = card.querySelector("[data-rate]");
+      if (index === sourceIndex) {
+        input.value = sourceValue;
+        rate.textContent = "Type an amount to convert between the selected currencies.";
+      } else {
+        input.value = Number.isFinite(numericAmount)
+          ? formatAmount(amountInNaira * (availableRates[code] || 0))
+          : "";
+        rate.textContent = `1 ${code} = ${formatAmount(sourceRate / (availableRates[code] || 1))} ${sourceCode}`;
+      }
+      card.classList.toggle("is-source", index === sourceIndex);
+    });
+  }
 
   const shareText = () => {
-    const parts = [...grid.querySelectorAll("[data-code]")].map((card) => `${card.dataset.code}: ${card.querySelector(".fx-input").value}`);
-    return `Currency conversion (${mode === "street" ? "Yola street rate" : "official rate"}):\n${parts.join("\n")}\nvia DealzInfo`;
+    const values = [...grid.querySelectorAll("[data-code]")].map((card) =>
+      `${card.dataset.code}: ${card.querySelector(".fx-input").value}`);
+    return `Currency conversion (${mode === "street" ? "Yola street rate" : "official rate"}):\n${values.join("\n")}\nvia DealzInfo`;
   };
+
   mount.append(section("Live currency converter", "coins", [
     el("div", { class: "card stack" }, [
-      el("div", { class: "row row-between" }, [status, el("button", { class: "button button-outline button-sm", type: "button", onclick: () => fetchRates(true) }, [icon("rotate-right"), " Refresh"])]),
+      el("div", { class: "row row-between" }, [
+        status,
+        el("button", {
+          class: "button button-outline button-sm",
+          type: "button",
+          onclick: () => fetchRates(true),
+        }, [icon("rotate-right"), " Refresh"]),
+      ]),
       modeBox,
-      el("p", { class: "tiny muted" }, [icon("circle-info"), " Type in any box — every other currency updates instantly. Street (BDC) rates are set by the DealzInfo admin and differ from bank rates."]),
-      el("div", { class: "row" }, [addSel,
-        el("button", { class: "button button-outline button-sm", type: "button", onclick: () => copyText(shareText()) }, [icon("copy"), " Copy all"]),
-        el("button", { class: "button button-gold button-sm", type: "button", onclick: () => { window.open(whatsappShare(shareText()), "_blank", "noopener"); } }, [icon("whatsapp", "fab"), " Share result"])]),
+      el("p", { class: "tiny muted" }, [
+        icon("circle-info"),
+        " Choose one currency per card and type in any amount — the other two values update instantly. Street (BDC) rates are set by the DealzInfo admin and differ from bank rates.",
+      ]),
+      el("div", { class: "row" }, [
+        el("button", {
+          class: "button button-outline button-sm",
+          type: "button",
+          onclick: () => copyText(shareText()),
+        }, [icon("copy"), " Copy all"]),
+        el("button", {
+          class: "button button-gold button-sm",
+          type: "button",
+          onclick: () => { window.open(whatsappShare(shareText()), "_blank", "noopener"); },
+        }, [icon("whatsapp", "fab"), " Share result"]),
+      ]),
     ]),
     grid,
-  ], { sub: "Pick your currencies, type an amount once, and see all the others live." }));
+  ], { sub: "Choose three currencies, enter an amount in any card, and see the other two update live." }));
   render();
   fetchRates(false);
 }

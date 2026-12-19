@@ -29,7 +29,7 @@ window.renderSection = function() {
       prices: 'Prices', compare: 'Compare', trends: 'Trends',
       markets: 'Markets', market: 'Markets', businesses: 'Businesses', business: 'Businesses',
       currency: 'Currency', watchlist: 'Watchlist', history: 'History', alerts: 'Alerts',
-      calendar: 'Calendar', map: 'Maps', maps: 'Maps', submit: 'Test'
+      calendar: 'Calendar', map: 'Maps', maps: 'Maps', submit: 'Submit'
     };
     const normalisePage = (value) => aliases[String(value || '').trim().toLowerCase()] || 'All';
     const sections = [...document.querySelectorAll('#main-content main.section3[data-category]')];
@@ -61,11 +61,27 @@ window.renderSection = function() {
         url.searchParams.set('dealzPage', activeCategory === 'All' ? 'index' : activeCategory.toLowerCase());
         history.pushState({ dealzPage: activeCategory }, '', `${url.pathname}?${url.searchParams}`);
       }
+      const featurePage = activeCategory === 'All' ? 'index' : activeCategory.toLowerCase();
+      window.dispatchEvent(new CustomEvent('dealzinfo:pagechange', { detail: { page: featurePage } }));
       if (focus && visible) visible.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     chips.forEach(chip => chip.addEventListener('click', () => showCategory(chip.dataset.filter, { updateUrl: true, focus: true })));
-    window.addEventListener('popstate', () => showCategory(new URLSearchParams(location.search).get('dealzPage')));
+    const mainContent = document.getElementById('main-content');
+    window.__dealzInfoTargetClickHandler && mainContent.removeEventListener('click', window.__dealzInfoTargetClickHandler);
+    window.__dealzInfoTargetClickHandler = event => {
+      const target = event.target.closest('[data-filter-target]');
+      if (!target || !mainContent.contains(target)) return;
+      const category = String(target.dataset.filterTarget || '').trim().toLowerCase();
+      const chip = chips.find(item => String(item.dataset.filter || '').trim().toLowerCase() === category);
+      if (!chip) return;
+      event.preventDefault();
+      chip.click();
+    };
+    mainContent.addEventListener('click', window.__dealzInfoTargetClickHandler);
+    window.__dealzInfoPopstateHandler && window.removeEventListener('popstate', window.__dealzInfoPopstateHandler);
+    window.__dealzInfoPopstateHandler = () => showCategory(new URLSearchParams(location.search).get('dealzPage'));
+    window.addEventListener('popstate', window.__dealzInfoPopstateHandler);
     showCategory(activeCategory);
 
     function filterCards() {

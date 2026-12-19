@@ -5,12 +5,12 @@ import { CATEGORIES, categoryOf, imageOf, seasonalNote } from "../catalog.js";
 import { formatSignedPercent } from "../../shared/format.js";
 
 const QUICK = [
-  ["basket-shopping", "Check prices", "/dealzinfo/prices.html"],
-  ["coins", "Convert money", "/dealzinfo/currency.html"],
-  ["cart-shopping", "Compare basket", "/dealzinfo/compare.html#basket"],
-  ["camera", "Report a price", "/dealzinfo/submit.html"],
-  ["location-dot", "Find a market", "/dealzinfo/map.html"],
-  ["calendar-days", "Market days", "/dealzinfo/calendar.html"],
+  ["basket-shopping", "Check prices", "Prices"],
+  ["coins", "Convert money", "Currency"],
+  ["cart-shopping", "Compare basket", "Compare"],
+  ["camera", "Report a price", "Submit"],
+  ["location-dot", "Find a market", "Markets"],
+  ["calendar-days", "Market days", "Calendar"],
 ];
 
 function greeting() {
@@ -41,7 +41,7 @@ export default async function dashboard(mount) {
       el("p", { class: "eyebrow", text: now.toLocaleDateString("en-NG", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) }),
       el("h2", {}, [`${greeting()} — here's `, el("span", { class: "gold-text", text: "Today in Yola" })]),
     ]),
-    el("div", { class: "quick-grid" }, QUICK.map(([ic, label, href]) => el("a", { class: "quick-tile", href }, [el("span", { class: "quick-icon" }, [icon(ic)]), el("span", { text: label })]))),
+    el("div", { class: "quick-grid" }, QUICK.map(([ic, label, target]) => el("button", { class: "quick-tile", type: "button", "data-filter-target": target }, [el("span", { class: "quick-icon" }, [icon(ic)]), el("span", { text: label })]))),
   ]);
   const insights = skeletonGrid(4, "grid grid-4");
   const summary = el("div", { class: "card summary-card" }, [el("div", { class: "skeleton" })]);

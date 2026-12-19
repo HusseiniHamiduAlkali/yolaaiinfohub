@@ -11,7 +11,7 @@ export default async function markets(mount) {
   const only = new URLSearchParams(location.search).get("id");
   const list = (data.markets || []).filter((m) => !only || m.id === only);
   const dir = (m, mode) => `https://www.google.com/maps/dir/?api=1&destination=${m.lat},${m.lng}&travelmode=${mode}`;
-  mount.append(section(only ? "Today at this market" : "Markets today", "store", el("div", { class: "grid grid-3" }, list.map((m) => {
+  mount.append(section(only ? "Today at this market" : "Covered markets", "store", el("div", { class: "grid grid-3" }, list.map((m) => {
     const hasCoordinates = Number.isFinite(m.lat) && Number.isFinite(m.lng);
     const h = schedule[m.id];
     const st = openStatus(h);

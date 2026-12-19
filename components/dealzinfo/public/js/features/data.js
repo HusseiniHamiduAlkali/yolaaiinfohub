@@ -61,7 +61,7 @@ function enrich(data) {
 }
 
 /* ------------------------------ sample data ------------------------------- */
-const SAMPLE_MARKETS = [
+export const SAMPLE_MARKETS = [
   { id: "mkt-yola-main", name: "Yola Main Market", area: "Yola South", lat: 9.2035, lng: 12.4954 },
   { id: "mkt-jimeta", name: "Jimeta Modern Market", area: "Jimeta", lat: 9.2762, lng: 12.4526 },
   { id: "mkt-kasuwan-tike", name: "Kasuwan Tike", area: "Yola North", lat: 9.255, lng: 12.47 },

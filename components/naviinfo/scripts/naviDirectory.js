@@ -274,6 +274,11 @@
     return page + '?' + query.toString();
   }
 
+  window.getNaviDetailHref = function (item) {
+    if (!item || !(item.slug || item.id)) return '';
+    return detailHref(detailPageForCategory(item), item);
+  };
+
   function staticDetailHref(item) {
     var href = staticDetailLinks[item.slug];
     if (!href) return '';

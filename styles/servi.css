@@ -150,8 +150,8 @@
 }
 
 .search-panel-field i { color: var(--emerald-700, #0d7a5f); font-size: 15px; }
-
-.search-panel input,
+/*
+.search-panel input, */
 .search-panel-select {
     flex: 1;
     min-width: 0;
@@ -264,7 +264,7 @@
     -webkit-overflow-scrolling: touch;
 }
 .chip-rail::-webkit-scrollbar { display: none; }
-
+/*
 .chip {
     flex: 0 0 auto;
     scroll-snap-align: start;
@@ -289,7 +289,7 @@
     color: var(--cream, #f5f0e0);
     border-color: transparent;
     box-shadow: 0 12px 30px -16px rgba(201, 168, 76, 0.8);
-}
+*/
 
 /* ---------- Filter bar ---------- */
 .filter-bar {

@@ -28,7 +28,7 @@ Public endpoints use `/api/dealz/*`; administrator endpoints use `/api/dealz/adm
 
 DealzInfo collections retain their existing names. Its frontend and API are served by the main application process.
 
-Price updates are append-only so historical observations remain available. Public comparisons use recent verified records with matching commodity, variety, unit and retail/wholesale type. The public catalogue reports only explicitly recorded market availability; missing availability records are not treated as "not sold."
+Price updates are append-only so historical observations remain available. In Dealz Admin, the Prices tab lets content admins update any of the ten listed commodity prices for a selected market; each update is published as a new verified record and the previous record remains in history. Public comparisons use recent verified records with matching commodity, variety, unit and retail/wholesale type. The public catalogue reports only explicitly recorded market availability; missing availability records are not treated as "not sold."
 
 ## What's new in v4
 

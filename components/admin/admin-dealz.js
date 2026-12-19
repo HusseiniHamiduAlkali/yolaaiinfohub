@@ -1,12 +1,14 @@
 import { api } from "../dealzinfo/public/js/api.js";
 import { formatDateTime, formatNaira } from "../dealzinfo/public/js/shared/format.js";
 import { $, clear, el, emptyState, toast } from "../dealzinfo/public/js/ui.js";
+import { DEALZ_COMMODITIES } from "../dealzinfo/public/js/market-information.js";
 
 const app = $("#app");
 const status = $("#admin-status");
 let user = null;
-let ref = { categories: [], commodities: [], markets: [], marketCommodities: [], prices: [] };
+let ref = { categories: [], commodities: [], markets: [], marketCommodities: [], prices: [], currentPrices: [] };
 let tab = "submissions";
+let selectedPriceMarketId = "";
 
 const TABS = [
   ["submissions", "Submissions"],
@@ -148,6 +150,114 @@ async function renderTab() {
   if (tab === "prices") {
     const activeCommodities = ref.commodities.filter((commodity) => commodity.active !== false);
     const activeMarkets = ref.markets.filter((market) => market.active !== false);
+    const board = el("section", { class: "panel dealz-admin-record dealz-price-board-panel" });
+    const boardMarket = el("select", { id: "a-price-board-market", "aria-label": "Choose market for commodity price updates" }, [
+      ...activeMarkets.map((market) => el("option", { value: market.id, text: market.name })),
+    ]);
+    const boardCards = el("div", { class: "dealz-price-board" });
+    if (activeMarkets.some((market) => market.id === selectedPriceMarketId)) boardMarket.value = selectedPriceMarketId;
+
+    function renderPriceBoard() {
+      selectedPriceMarketId = boardMarket.value;
+      const market = activeMarkets.find((item) => item.id === selectedPriceMarketId);
+      if (!market) {
+        boardCards.replaceChildren(emptyState("No active markets are available"));
+        return;
+      }
+
+      boardCards.replaceChildren(...DEALZ_COMMODITIES.map((listedCommodity) => {
+        const commodity = activeCommodities.find((item) => item.id === listedCommodity.id);
+        if (!commodity) {
+          return el("article", { class: "dealz-price-board-card" }, [
+            el("h3", { text: listedCommodity.name }),
+            el("p", { class: "small muted", text: "This commodity is not in the active Dealz catalogue yet." }),
+          ]);
+        }
+
+        const current = (ref.currentPrices || []).find((price) =>
+          price.commodityId === commodity.id && price.marketId === market.id);
+        const association = ref.marketCommodities.find((row) =>
+          row.marketId === market.id && row.commodityId === commodity.id);
+        const configuredUnits = association?.units?.length ? association.units : commodity.units || [];
+        const units = [...new Set([
+          ...configuredUnits,
+          commodity.defaultUnit,
+          current?.unit,
+        ].filter(Boolean))];
+        const unit = el("select", { name: "unit", required: true }, units.map((value) => el("option", {
+          value,
+          text: value,
+          selected: value === (current?.unit || commodity.defaultUnit),
+        })));
+        const priceInput = el("input", {
+          name: "price",
+          type: "number",
+          min: "0.01",
+          step: "any",
+          required: true,
+          value: current?.price ?? "",
+          "aria-label": `${listedCommodity.name} price at ${market.name}`,
+        });
+        const varietyInput = el("input", {
+          name: "variety",
+          type: "text",
+          maxlength: "80",
+          value: current?.variety || "",
+          placeholder: "Variety (optional)",
+          "aria-label": `${listedCommodity.name} variety at ${market.name}`,
+        });
+        const priceType = el("select", { name: "priceType", "aria-label": `${listedCommodity.name} price type` }, [
+          el("option", { value: "retail", text: "Retail", selected: !current || current.priceType !== "wholesale" }),
+          el("option", { value: "wholesale", text: "Wholesale", selected: current?.priceType === "wholesale" }),
+        ]);
+        const form = el("form", { class: "dealz-price-board-form" }, [
+          el("label", { class: "dealz-admin-field" }, ["Price (₦)", priceInput]),
+          el("label", { class: "dealz-admin-field" }, ["Unit", unit]),
+          el("label", { class: "dealz-admin-field" }, ["Price type", priceType]),
+          el("label", { class: "dealz-admin-field" }, ["Variety", varietyInput]),
+          el("button", { class: "button button-primary", type: "submit", text: "Update price" }),
+        ]);
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const fd = Object.fromEntries(new FormData(form));
+          run(() => api.admin.addPrice({
+            commodityId: commodity.id,
+            marketId: market.id,
+            unit: fd.unit,
+            price: Number(fd.price),
+            priceType: fd.priceType,
+            variety: fd.variety,
+            source: "Dealz admin price board",
+            status: "VERIFIED",
+          }), `${listedCommodity.name} price updated at ${market.name}; previous records are retained.`);
+        });
+
+        return el("article", { class: "dealz-price-board-card" }, [
+          el("div", { class: "dealz-price-board-head" }, [
+            el("div", {}, [
+              el("h3", { text: listedCommodity.name }),
+              el("p", {
+                class: "small muted",
+                text: current
+                  ? `Current verified price: ${formatNaira(current.price)} / ${current.unit} · ${formatDateTime(current.date)}`
+                  : "No verified price recorded for this market yet.",
+              }),
+            ]),
+          ]),
+          form,
+        ]);
+      }));
+    }
+
+    board.append(
+      el("h2", { text: "Update listed commodity prices" }),
+      el("p", { class: "small muted", text: "Choose a market, then update any of the ten listed commodities. Each update is saved as a new verified price record; previous records remain in the history." }),
+      el("label", { class: "dealz-admin-field", for: "a-price-board-market" }, ["Market", boardMarket]),
+      boardCards,
+    );
+    boardMarket.addEventListener("change", renderPriceBoard);
+    renderPriceBoard();
+
     const unitSelect = el("select", { id: "a-unit", name: "unit", required: true });
     const form = el("form", { class: "panel dealz-admin-form" }, [
       el("h2", { text: "Record a price update" }),
@@ -217,7 +327,7 @@ async function renderTab() {
         el("td", { text: p.status }),
       ])),
     );
-    panel.append(form, el("h2", { text: "Latest records (history is retained)" }), el("div", { class: "dealz-admin-table-wrap" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Date", "Commodity / variety", "Market", "Price / unit", "Price type", "Status"].map((h) => el("th", { scope: "col", text: h })))]), body])]));
+    panel.append(board, form, el("h2", { text: "Latest records (history is retained)" }), el("div", { class: "dealz-admin-table-wrap" }, [el("table", {}, [el("thead", {}, [el("tr", {}, ["Date", "Commodity / variety", "Market", "Price / unit", "Price type", "Status"].map((h) => el("th", { scope: "col", text: h })))]), body])]));
   }
 
   if (tab === "markets") {

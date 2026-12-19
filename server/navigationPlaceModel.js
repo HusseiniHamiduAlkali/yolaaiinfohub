@@ -293,6 +293,7 @@ const sportsSpaProfileSchema = templateProfileSchema([
 
 const navigationPlaceSchema = new mongoose.Schema({
   slug: { type: String, required: true, trim: true, lowercase: true, unique: true },
+  googlePlaceId: { type: String, trim: true, maxlength: 256, unique: true, sparse: true },
   displayName: { type: String, required: true, trim: true, maxlength: 180 },
   category: { type: String, required: true, trim: true, index: true },
   subcategory: { type: String, trim: true, default: '' },

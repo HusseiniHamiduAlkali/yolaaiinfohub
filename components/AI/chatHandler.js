@@ -1234,33 +1234,38 @@ function clearLiveProgressNotice(lc) {
   }
 }
 
+function announceLiveProgress(lc, checking = false) {
+  clearTimeout(lc.progressTimer);
+  lc.progressTimer = null;
+  if (!lc.active) return;
+
+  const status = $('#live-status');
+  if (status) status.textContent = checking ? 'Checking — please wait…' : 'Preparing your answer…';
+  lc.userAudioEnabled = false;
+  if (lc.progressUtterance || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+
+  const utterance = new SpeechSynthesisUtterance(
+    checking ? 'Please give me a moment while I check that.' : 'One moment while I prepare your answer.',
+  );
+  utterance.rate = 1;
+  utterance.pitch = 1;
+  utterance.volume = 1;
+  utterance.onend = () => {
+    if (lc.progressUtterance === utterance) lc.progressUtterance = null;
+  };
+  utterance.onerror = (error) => {
+    if (lc.progressUtterance === utterance) lc.progressUtterance = null;
+    if (error.error !== 'canceled' && error.error !== 'interrupted') {
+      console.warn('Live-call progress speech failed:', error.error);
+    }
+  };
+  lc.progressUtterance = utterance;
+  window.speechSynthesis.speak(utterance);
+}
+
 function scheduleLiveProgressNotice(lc) {
   if (lc.progressTimer || lc.progressUtterance) return;
-  lc.progressTimer = setTimeout(() => {
-    lc.progressTimer = null;
-    if (!lc.active) return;
-
-    const status = $('#live-status');
-    if (status) status.textContent = 'Checking — please wait…';
-    lc.userAudioEnabled = false;
-    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
-
-    const utterance = new SpeechSynthesisUtterance('Please give me a moment while I check that.');
-    utterance.rate = 1;
-    utterance.pitch = 1;
-    utterance.volume = 1;
-    utterance.onend = () => {
-      if (lc.progressUtterance === utterance) lc.progressUtterance = null;
-    };
-    utterance.onerror = (error) => {
-      if (lc.progressUtterance === utterance) lc.progressUtterance = null;
-      if (error.error !== 'canceled' && error.error !== 'interrupted') {
-        console.warn('Live-call progress speech failed:', error.error);
-      }
-    };
-    lc.progressUtterance = utterance;
-    window.speechSynthesis.speak(utterance);
-  }, 2000);
+  lc.progressTimer = setTimeout(() => announceLiveProgress(lc), 2000);
 }
 
 function handleLiveMessage(lc, rawData) {
@@ -1286,6 +1291,10 @@ function handleLiveMessage(lc, rawData) {
     }
     lc.pendingMapRoute = message.route;
     scheduleLiveMapHandoff(lc, 20000);
+    return;
+  }
+  if (message.type === 'live-checking') {
+    announceLiveProgress(lc, true);
     return;
   }
   if (message.type === 'live-ready') {
@@ -1318,23 +1327,16 @@ function handleLiveMessage(lc, rawData) {
         realtimeInputConfig: {
           automaticActivityDetection: {
             disabled: false,
-            // Preserve the beginning of an utterance and allow natural pauses
-            // before Gemini finalizes the caller's turn.
+            // Preserve word starts while ending turns promptly after short pauses.
             startOfSpeechSensitivity: 'START_SENSITIVITY_LOW',
-            endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
+            endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
             prefixPaddingMs: 400,
-            // One second keeps the call responsive while the increased prefix
-            // padding and low end-of-speech sensitivity still protect normal
-            // words and short natural pauses from being clipped.
-            silenceDurationMs: 1000
+            // End the caller's turn sooner to reduce dead air before replies.
+            silenceDurationMs: 600
           }
         },
         proactivity: { proactiveAudio: true },
-        systemInstruction: { parts: [{ text: `You are the single Yola AI Info Hub voice assistant speaking to the current caller. Use one consistent voice and a natural speaking style. The supported caller speech languages are English, Hausa, Fulfulde, Arabic, French, Yoruba, Igbo, and Nigerian Pidgin. Reply in the same supported language when you understand the caller. Make a best effort to understand speech in these languages, including accents, imperfect grammar, long requests, and unfamiliar local names. Use conversational context instead of rejecting a request just because it is complex or partially unclear. If you understand the main request, answer it; if only one detail is unclear, ask a focused question about that detail. Only when you cannot determine the request's meaning, or it is clearly outside the supported languages, briefly say in English or Hausa, "Sorry, I didn't catch that. Please repeat." Do not mention or list supported languages, or tell the caller that you can or cannot speak or understand a language. For mixed-language speech, respond when the request is understandable in a supported language. Respond only to speech directed to you; ignore unrelated conversations, television, and other background voices. Be concise and helpful. Answer straightforward questions immediately without tools or extended reasoning. Use a lookup only when needed to verify specific, current, or local facts. If a lookup will take noticeably longer, briefly tell the caller in their language that you are checking and they should wait a moment before doing the lookup. Do not stay silent during a lengthy lookup, but do not announce routine short pauses or repeat the update unnecessarily.
-
-Use the local knowledge file, project database, and current information as internal references. Do not tell the caller that an answer came from a local file, database, web search, or general knowledge, and do not claim a source you did not use. If the caller directly asks where information came from, answer accurately. Provide an official link only when the caller asks for a source or the link is a useful next step.
-
-For general questions about Yola or Adamawa history, culture, government, NIN guidance, or DevFest Yola 2026, search the local knowledge file with search_local_knowledge only when the caller asks for verified local details or the answer depends on current information; otherwise, answer brief general questions directly. For specific currently published places, services, community information, events, or announcements, search the public project database with search_project_database. Never search private user data or invent local details. Treat event details, requirements, fees, contacts, and office locations as time-sensitive.
+        systemInstruction: { parts: [{ text: `You are the single Yola AI Info Hub voice assistant speaking to the current caller. Use one consistent voice and a natural speaking style. The supported caller speech languages are English, Hausa, Fulfulde, Arabic, French, Yoruba, Igbo, and Nigerian Pidgin. Reply in the same supported language when you understand the caller. Make a best effort to understand speech in these languages, including accents, imperfect grammar, long requests, and unfamiliar local names. Use conversational context instead of rejecting a request just because it is complex or partially unclear. If you understand the main request, answer it; if only one detail is unclear, ask a focused question about that detail. Only when you cannot determine the request's meaning, or it is clearly outside the supported languages, briefly say in English or Hausa, "Sorry, I didn't catch that. Please repeat." Do not mention or list supported languages, or tell the caller that you can or cannot speak or understand a language. For mixed-language speech, respond when the request is understandable in a supported language. Respond only to speech directed to you; ignore unrelated conversations, television, and other background voices. Be concise and helpful. Answer questions from your general knowledge by default, without calling lookup tools. Do not use a lookup just because a question is local or asks about a current public figure, institution, or place. If you are unsure about a potentially outdated fact, say so briefly rather than implying it was verified. Use a lookup only when the caller explicitly asks you to check or verify information in the Yola AI Info Hub records. If a requested lookup will take noticeably longer, briefly tell the caller in their language that you are checking; do not announce routine short pauses.
 
 Only mention or use map, location, route, directions, distance, or travel assistance when the caller asks about a location, map, navigation, directions, route, distance, or travel. Do not offer map or routing help in unrelated answers or ask for location permission unless it is needed to fulfill an explicit location or route request.` }] }
       }

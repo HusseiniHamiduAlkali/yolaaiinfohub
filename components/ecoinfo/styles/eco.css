@@ -404,7 +404,7 @@ img { max-width: 100%; display: block; }
 }
 .input, .select, .textarea {
   width: 100%;
-  padding: 12px 14px;
+  padding: 12px 14px !important;
   border-radius: var(--radius);
   border: 1px solid var(--line);
   background: var(--paper);
@@ -635,7 +635,7 @@ details.acc p { margin: 10px 0 0; }
 @media (max-width: 599px) {
   .nav { gap: 2px; padding-bottom: 2px; }
   .nav a { padding: 6px 8px; font-size: 10px; }
-  .hero { padding: 36px 22px; border-radius: var(--radius-lg); margin-top: 14px; }
+  /*.hero { padding: 36px 22px; border-radius: var(--radius-lg); margin-top: 14px; }*/
   .section { padding: 36px 0; }
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .footer-grid { grid-template-columns: 1fr; }

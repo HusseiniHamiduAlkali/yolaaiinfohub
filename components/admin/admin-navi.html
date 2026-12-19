@@ -33,6 +33,7 @@
           <div class="panel-actions">
             <button id="approve-pending" class="button button-primary" type="button">Approve pending</button>
             <button id="publish-demo-profiles" class="button button-primary" type="button">Publish demo profiles</button>
+            <button id="match-google-place-ids" class="button button-primary" type="button">Match missing Google Place IDs</button>
             <button id="new-record" class="button button-primary" type="button">New listing</button>
           </div>
         </div>
@@ -73,6 +74,7 @@
           <input id="record-id" type="hidden">
           <div class="form-grid">
             <label>Display name<input id="display-name" required></label>
+            <label>Google Place ID<input id="google-place-id" maxlength="256" autocomplete="off" aria-describedby="google-place-id-help"><small class="muted" id="google-place-id-help">Use the matching Google Place ID to combine this listing with Google Explorer results.</small></label>
             <label>Category<select id="category" required></select></label>
             <label>Subcategory<input id="subcategory" placeholder="Primary School or Secondary School"></label>
             <label>Slug<input id="slug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="auto-generated"></label>
@@ -165,6 +167,8 @@
 
   <script src="/scripts/apiConfig.js"></script>
   <script src="/scripts/nipostPostcode.js"></script>
+  <script src="/scripts/googleMaps.js"></script>
+  <script src="/components/naviinfo/scripts/googlePlaceMatching.js"></script>
   <script src="/components/admin/admin-navi.js"></script>
 </body>
 </html>

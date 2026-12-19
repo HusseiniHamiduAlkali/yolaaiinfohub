@@ -112,7 +112,7 @@ window.highlightActiveNav = function(section) {
     const i18nKey = btn.getAttribute('data-i18n') || btn.querySelector('[data-i18n]')?.getAttribute('data-i18n');
     let btnSection = '';
     if (i18nKey === 'home') btnSection = 'home';
-    //else if (i18nKey === 'eduinfo') btnSection = 'eduinfo';
+    else if (i18nKey === 'eduinfo') btnSection = 'eduinfo';
     else if (i18nKey === 'ecoinfo') btnSection = 'ecoinfo';
     else if (i18nKey === 'dealzinfo') btnSection = 'dealzinfo';
     else if (i18nKey === 'agroinfo') btnSection = 'agroinfo';
@@ -241,6 +241,12 @@ function renderNavbar(isLoading = false) {
               <span data-i18n="communityinfo">CommunityInfo</span></button>
             </li>
 
+            <li>
+              <button data-section="eduinfo" onclick="window.loadSection('eduinfo')">
+                <i class="fas fa-graduation-cap"></i>
+              <span data-i18n="eduinfo">EduInfo</span></button>
+            </li>
+            
             <li>
               <button data-section="ecoinfo" onclick="window.loadSection('ecoinfo')">
                 <i class="fas fa-recycle"></i>
@@ -582,6 +588,9 @@ function renderNavbar(isLoading = false) {
               <path d="M21.5 18c-.2-2.5-1.2-3.8-3-3.8 -1.3 0-2.2.7-2.7 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
             </svg>
           `,
+          eduinfo: `
+            <i class="fas fa-graduation-cap"></i>
+          `,
           ecoinfo: `
             <i class="fas fa-recycle"></i>
           `,
@@ -618,6 +627,7 @@ function renderNavbar(isLoading = false) {
           /*{ name: 'AgroInfo', section: 'agroinfo', i18n: 'agroinfo' },*/
           { name: 'NaviInfo', section: 'naviinfo', i18n: 'naviinfo' },
           { name: 'CommunityInfo', section: 'communityinfo', i18n: 'communityinfo' },
+          { name: 'EduInfo', section: 'eduinfo', i18n: 'eduinfo' },
           { name: 'EcoInfo', section: 'ecoinfo', i18n: 'ecoinfo' },
           { name: 'ServiInfo', section: 'serviinfo', i18n: 'serviinfo' },
           { name: 'DealzInfo', section: 'dealzinfo', i18n: 'dealzinfo' }

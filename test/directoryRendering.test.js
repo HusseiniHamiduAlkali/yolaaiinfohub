@@ -8,6 +8,7 @@ const naviScript = fs.readFileSync(path.join(__dirname, '../components/naviinfo/
 const serviScript = fs.readFileSync(path.join(__dirname, '../components/serviinfo/scripts/serviDirectory.js'), 'utf8');
 const serviAvailability = require('../components/serviinfo/scripts/serviAvailability');
 const searchHandlerScript = fs.readFileSync(path.join(__dirname, '../scripts/searchHandler.js'), 'utf8');
+const dealzLoaderScript = fs.readFileSync(path.join(__dirname, '../components/dealzinfo.js'), 'utf8');
 
 test('locally managed filter chips are left to their page component', () => {
   let filterRailQueries = 0;
@@ -46,6 +47,78 @@ test('locally managed filter chips are left to their page component', () => {
   assert.ok(filterRailQueries > 0);
   assert.equal(prevented, false);
   assert.equal(propagationStopped, false);
+});
+
+test('Dealz filter targets activate matching chips without navigating away', async () => {
+  const categories = ['All', 'Prices', 'Compare', 'Markets', 'Trends', 'Calendar', 'Currency', 'Submit'];
+  const sections = categories.map(category => ({
+    dataset: { category },
+    hidden: false,
+    setAttribute() {},
+    scrollIntoView() {}
+  }));
+  const chips = categories.map(filter => {
+    const listeners = {};
+    let active = false;
+    return {
+      dataset: { filter },
+      classList: { toggle(_name, selected) { active = selected; } },
+      setAttribute() {},
+      addEventListener(type, listener) { listeners[type] = listener; },
+      click() { listeners.click(); },
+      get active() { return active; }
+    };
+  });
+  const mainContent = {
+    addEventListener(_type, listener) { this.clickHandler = listener; },
+    removeEventListener() {},
+    contains() { return true; }
+  };
+  const document = {
+    getElementById(id) { return id === 'main-content' ? mainContent : {}; },
+    querySelectorAll(selector) {
+      if (selector === '#main-content main.section3[data-category]') return sections;
+      if (selector === '#main-content [data-filter]') return chips;
+      return [];
+    },
+    querySelector() { return null; }
+  };
+  const window = {
+    commonAILoaded: true,
+    addEventListener() {},
+    dispatchEvent() {}
+  };
+  const location = { href: 'https://example.test/?section=dealzinfo', search: '' };
+  let pushedUrl = '';
+  const context = {
+    document,
+    window,
+    location,
+    history: { pushState(_state, _title, url) { pushedUrl = url; } },
+    URL,
+    URLSearchParams,
+    CustomEvent: class {},
+    fetch: async () => ({ ok: true, text: async () => '' }),
+    console: { error() {}, warn() {} }
+  };
+  vm.runInNewContext(dealzLoaderScript, context, {
+    importModuleDynamically: async () => ({})
+  });
+  await window.renderSection();
+
+  for (const targetCategory of ['Markets', 'Compare', 'Submit']) {
+    let prevented = false;
+    const target = { dataset: { filterTarget: targetCategory } };
+    mainContent.clickHandler({
+      target: { closest: () => target },
+      preventDefault() { prevented = true; }
+    });
+
+    assert.equal(prevented, true);
+    assert.equal(chips.find(chip => chip.dataset.filter === targetCategory).active, true);
+    assert.equal(sections.find(section => section.dataset.category === targetCategory).hidden, false);
+    assert.match(pushedUrl, new RegExp(`dealzPage=${targetCategory.toLowerCase()}`));
+  }
 });
 
 test('ServiInfo availability follows the weekly schedule in Yola local time', () => {

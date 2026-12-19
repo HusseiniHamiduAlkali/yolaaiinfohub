@@ -400,6 +400,7 @@
     $('editor-title').textContent = 'Edit ' + (record.displayName || 'place');
     $('navi-form').querySelector('button[type="submit"]').textContent = 'Update listing';
     $('display-name').value = record.displayName || '';
+    $('google-place-id').value = record.googlePlaceId || '';
     $('slug').value = record.slug || '';
     $('category').value = record.category || 'Others';
     $('subcategory').value = record.subcategory || '';
@@ -586,6 +587,7 @@
     }
     var result = {
       displayName: $('display-name').value.trim(),
+      googlePlaceId: $('google-place-id').value.trim(),
       slug: $('slug').value.trim(),
       category: $('category').value,
       subcategory: $('subcategory').value.trim(),
@@ -667,6 +669,187 @@
       status(successMessage || 'Loaded ' + state.records.length + ' listings.', 'success');
     });
   }
+
+  function googlePlaceQuery(record) {
+    return [
+      record.displayName,
+      record.address,
+      record.area,
+      'Yola, Adamawa State, Nigeria'
+    ].filter(Boolean).join(', ');
+  }
+
+  function googlePlacesLibrary() {
+    if (typeof window.ensureGoogleMapsSDK !== 'function') {
+      return Promise.reject(new Error('Google Maps loader is unavailable.'));
+    }
+    return window.ensureGoogleMapsSDK().then(function () {
+      if (!window.google || !window.google.maps || typeof window.google.maps.importLibrary !== 'function') {
+        throw new Error('Google Places is unavailable in this browser.');
+      }
+      return window.google.maps.importLibrary('places');
+    }).then(function (places) {
+      if (!places.Place || typeof places.Place.searchByText !== 'function') {
+        throw new Error('Google Places text search is unavailable.');
+      }
+      return places.Place;
+    });
+  }
+
+  function googlePlacesFailureMessage(error) {
+    var message = String(error && (error.message || error) || '');
+    if (/PERMISSION_DENIED|REQUEST_DENIED/i.test(message)) {
+      return 'Google denied Places text search. Enable Places API (New) for the configured Maps project and check billing and API-key restrictions.';
+    }
+    return window.YolaGoogleMaps && window.YolaGoogleMaps.safeErrorMessage
+      ? window.YolaGoogleMaps.safeErrorMessage(error)
+      : message || 'Google Places matching failed.';
+  }
+
+  function isEligibleForPlaceMatch(record) {
+    return record && !String(record.googlePlaceId || '').trim() &&
+      record.demoContent !== true && record.seedReviewRequired !== true &&
+      ['rejected', 'suspended'].indexOf(record.status) === -1;
+  }
+
+  function searchGooglePlaceIdMatches(records, Place) {
+    var pending = records.filter(isEligibleForPlaceMatch);
+    var assignedIds = new Set(state.records.map(function (record) {
+      return String(record.googlePlaceId || '').trim();
+    }).filter(Boolean));
+    var matches = [];
+    var unmatched = 0;
+
+    function searchNext(index) {
+      if (index >= pending.length) return Promise.resolve({ matches: matches, unmatched: unmatched });
+      var record = pending[index];
+      status('Searching Google Places ' + (index + 1) + ' of ' + pending.length + ': ' + record.displayName, 'info');
+      var rawLat = record.coordinates && record.coordinates.lat;
+      var rawLng = record.coordinates && record.coordinates.lng;
+      var lat = Number(rawLat);
+      var lng = Number(rawLng);
+      var validCoordinates = rawLat !== null && rawLat !== undefined && rawLat !== '' &&
+        rawLng !== null && rawLng !== undefined && rawLng !== '' &&
+        Number.isFinite(lat) && lat >= -90 && lat <= 90 &&
+        Number.isFinite(lng) && lng >= -180 && lng <= 180;
+      var center = validCoordinates ? { lat: lat, lng: lng } : { lat: 9.2035, lng: 12.4954 };
+      return Place.searchByText({
+        textQuery: googlePlaceQuery(record),
+        fields: ['id', 'displayName', 'formattedAddress', 'location', 'types'],
+        locationBias: {
+          center: new google.maps.LatLng(center.lat, center.lng),
+          radius: validCoordinates ? 5000 : 20000
+        },
+        maxResultCount: 5,
+        region: 'ng'
+      }).then(function (response) {
+        var match = window.NaviGooglePlaceMatching.chooseGooglePlaceMatch(
+          record,
+          response && response.places,
+          assignedIds
+        );
+        if (match) {
+          assignedIds.add(match.id);
+          matches.push({ record: record, googlePlaceId: match.id });
+        } else {
+          unmatched++;
+        }
+        return new Promise(function (resolve) {
+          window.setTimeout(resolve, 200);
+        }).then(function () {
+          return searchNext(index + 1);
+        });
+      });
+    }
+
+    return searchNext(0).then(function (result) {
+      return {
+        matches: result.matches,
+        unmatched: result.unmatched,
+        skipped: records.length - pending.length
+      };
+    });
+  }
+
+  function updatePlaceGoogleId(match) {
+    return request('/api/admin/content/navigation-places/' + encodeURIComponent(match.record._id) + '/google-place-id', {
+      method: 'PATCH',
+      body: JSON.stringify({ googlePlaceId: match.googlePlaceId })
+    }).then(function () {
+      return { saved: true };
+    });
+  }
+
+  function restoreSelectedRecord(recordId) {
+    var record = recordId && state.records.find(function (item) { return item._id === recordId; });
+    if (record) {
+      state.selected = record;
+      fillForm(record);
+    } else {
+      clearForm();
+    }
+    renderRecords();
+  }
+
+  $('match-google-place-ids').addEventListener('click', function () {
+    var eligible = state.records.filter(isEligibleForPlaceMatch);
+    if (!eligible.length) {
+      status('There are no eligible listings missing Google Place IDs.', 'success');
+      return;
+    }
+    if (!window.confirm(
+      'Search Google Places for up to ' + eligible.length +
+      ' listings and save only clear, unique matches? Google API usage may incur charges.'
+    )) return;
+
+    var button = $('match-google-place-ids');
+    var selectedId = state.selected && state.selected._id;
+    button.disabled = true;
+    googlePlacesLibrary()
+      .then(function (Place) {
+        return searchGooglePlaceIdMatches(eligible, Place);
+      })
+      .then(function (result) {
+        var saved = 0;
+        var skipped = result.skipped;
+        var failures = [];
+        function saveNext(index) {
+          if (index >= result.matches.length) return Promise.resolve();
+          var match = result.matches[index];
+          status('Saving Google Place IDs ' + (index + 1) + ' of ' + result.matches.length + ': ' + match.record.displayName, 'info');
+          return updatePlaceGoogleId(match).then(function (outcome) {
+            if (outcome.saved) saved++;
+            else skipped++;
+          }).catch(function (error) {
+            failures.push({ name: match.record.displayName, error: error.message });
+          }).then(function () {
+            return saveNext(index + 1);
+          });
+        }
+        return saveNext(0).then(function () {
+          return loadRecords().then(function () {
+            restoreSelectedRecord(selectedId);
+            var summary = 'Saved ' + saved + ' Google Place IDs. ' + result.unmatched +
+              ' listings had no clear unique match; ' + skipped + ' were skipped.';
+            if (failures.length) {
+              summary += ' ' + failures.length + ' updates failed: ' + failures.slice(0, 5).map(function (failure) {
+                return failure.name + ' (' + failure.error + ')';
+              }).join('; ');
+              status(summary, 'error');
+            } else {
+              status(summary, 'success');
+            }
+          });
+        });
+      })
+      .catch(function (error) {
+        restoreSelectedRecord(selectedId);
+        status('Google Place ID matching did not complete: ' + googlePlacesFailureMessage(error), 'error');
+      })
+      .finally(function () {
+        button.disabled = false;
+      });
+  });
 
   $('approve-pending').addEventListener('click', function () {
     var pending = state.records.filter(function (record) { return record.status === 'pending'; });
