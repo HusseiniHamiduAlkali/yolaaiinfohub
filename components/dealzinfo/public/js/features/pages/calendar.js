@@ -13,15 +13,19 @@ export default async function calendar(mount) {
   const cards = el("div", { class: "market-schedule-grid" }, markets.map((m) => {
     const h = schedule[m.id] || {};
     const status = openStatus(h);
-    return el("article", { class: "card market-schedule-card" }, [
+    const statusClass = status.open === true ? "is-open" : status.open === false ? "is-closed" : "is-unavailable";
+    return el("article", { class: `card market-schedule-card ${statusClass}` }, [
       el("div", { class: "market-schedule-heading" }, [
         el("div", {}, [
           el("h3", {}, [icon("store"), ` ${m.name}`]),
           el("p", { class: "tiny muted", text: m.area || "Yola and Adamawa" }),
         ]),
-        el("span", { class: `badge ${status.open ? "badge-down" : "badge-warn"}` }, [
-          icon(status.open ? "door-open" : "door-closed"),
-          ` ${status.text}`,
+        el("div", { class: "market-status" }, [
+          el("span", { class: `badge ${status.open ? "badge-down" : status.open === false ? "badge-warn" : "badge-flat"}` }, [
+            icon(status.open ? "door-open" : "door-closed"),
+            ` ${status.label}`,
+          ]),
+          status.detail && el("span", { class: "market-status-detail tiny muted", text: status.detail }),
         ]),
       ]),
       el("div", {

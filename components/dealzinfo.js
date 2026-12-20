@@ -66,17 +66,24 @@ window.renderSection = function() {
       if (focus && visible) visible.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
-    chips.forEach(chip => chip.addEventListener('click', () => showCategory(chip.dataset.filter, { updateUrl: true, focus: true })));
+    function activateCategory(category) {
+      const chip = chips.find(item => String(item.dataset.filter || '').trim().toLowerCase() === String(category || '').trim().toLowerCase());
+      if (!chip) return false;
+      showCategory(chip.dataset.filter, { updateUrl: true, focus: true });
+      return true;
+    }
+
+    chips.forEach(chip => chip.addEventListener('click', () => activateCategory(chip.dataset.filter)));
     const mainContent = document.getElementById('main-content');
     window.__dealzInfoTargetClickHandler && mainContent.removeEventListener('click', window.__dealzInfoTargetClickHandler);
     window.__dealzInfoTargetClickHandler = event => {
       const target = event.target.closest('[data-filter-target]');
       if (!target || !mainContent.contains(target)) return;
-      const category = String(target.dataset.filterTarget || '').trim().toLowerCase();
-      const chip = chips.find(item => String(item.dataset.filter || '').trim().toLowerCase() === category);
-      if (!chip) return;
+      if (!activateCategory(target.dataset.filterTarget)) return;
       event.preventDefault();
-      chip.click();
+      if (target.hash) {
+        document.getElementById(target.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     };
     mainContent.addEventListener('click', window.__dealzInfoTargetClickHandler);
     window.__dealzInfoPopstateHandler && window.removeEventListener('popstate', window.__dealzInfoPopstateHandler);

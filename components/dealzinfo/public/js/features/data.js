@@ -38,11 +38,19 @@ function writeCache(data) {
 }
 
 let pending = null;
+const REMOVED_MARKET_IDS = new Set([
+  "mkt-yola-main",
+  "mkt-jimeta",
+  "mkt-kasuwan-tike",
+  "mkt-mubi-road",
+  "mkt-ngurore",
+  "mkt-numan",
+]);
 /** Returns { data, source: "live" | "saved" | "sample", savedAt } */
 export function loadData() {
   if (pending) return pending;
   pending = api.bootstrap()
-    .then((data) => { writeCache(data); return { data: enrich(data), source: "live", savedAt: new Date().toISOString() }; })
+    .then((data) => { const clean = enrich(data); writeCache(clean); return { data: clean, source: "live", savedAt: new Date().toISOString() }; })
     .catch(() => {
       const cached = readCache();
       if (cached?.data) return { data: enrich(cached.data), source: "saved", savedAt: cached.savedAt };
@@ -56,19 +64,15 @@ export function retryLoad() { pending = null; return loadData(); }
 function enrich(data) {
   for (const c of data.commodities || []) c.category = categoryOf(c.id, c.category);
   for (const q of data.quotes || []) if (q.commodity) q.commodity.category = categoryOf(q.commodity.id, q.commodity.category);
+  data.markets = (data.markets || []).filter((market) => !REMOVED_MARKET_IDS.has(market.id));
+  data.quotes = (data.quotes || []).filter((quote) => !REMOVED_MARKET_IDS.has(quote.market?.id));
   for (const m of data.markets || []) if (!m.hours) m.hours = MARKET_DAYS[m.id];
+  if (data.stats) data.stats.markets = data.markets.length;
   return data;
 }
 
 /* ------------------------------ sample data ------------------------------- */
-export const SAMPLE_MARKETS = [
-  { id: "mkt-yola-main", name: "Yola Main Market", area: "Yola South", lat: 9.2035, lng: 12.4954 },
-  { id: "mkt-jimeta", name: "Jimeta Modern Market", area: "Jimeta", lat: 9.2762, lng: 12.4526 },
-  { id: "mkt-kasuwan-tike", name: "Kasuwan Tike", area: "Yola North", lat: 9.255, lng: 12.47 },
-  { id: "mkt-mubi-road", name: "Mubi Road Grains Market", area: "Girei", lat: 9.31, lng: 12.5 },
-  { id: "mkt-ngurore", name: "Ngurore Livestock Market", area: "Ngurore", lat: 9.29, lng: 12.24 },
-  { id: "mkt-numan", name: "Numan Central Market", area: "Numan", lat: 9.4661, lng: 12.0322 },
-];
+export const SAMPLE_MARKETS = [];
 const WEEK = { days: [1, 2, 3, 4, 5, 6], open: "08:00", close: "18:00" };
 const SAMPLE_BUSINESSES = [
   { id: "biz-1", name: "Sabon Gari Grains Depot", category: "Wholesaler", area: "Yola South", lat: 9.204, lng: 12.497, verified: true, phone: "+2348030000101", hours: WEEK },

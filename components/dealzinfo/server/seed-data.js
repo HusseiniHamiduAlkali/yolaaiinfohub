@@ -2,9 +2,6 @@ import { MARKET_DAYS } from "../public/js/features/catalog.js";
 import { CATALOG_CATEGORIES, CATALOG_COMMODITIES } from "../catalog-data.js";
 
 const listedMarketLocations = [
-  ["mkt-yola-main", "Modibbo Adama Central Market Yola", "Yola", 9.2035, 12.4954],
-  ["mkt-jimeta", "Jimeta Ultramodern Market", "Jimeta", 9.2762, 12.4526],
-  ["mkt-ngurore", "Ngurore Main Market", "Ngurore", 9.1478, 12.2724],
   ["mkt-girei-main", "Girei Main Market", "Girei", 9.3392, 12.55],
   ["mkt-song-main", "Song Main Market", "Song", 9.825, 12.632],
   ["mkt-gombi-main", "Gombi Main Market", "Gombi", 10.167, 12.741],
@@ -66,7 +63,7 @@ export const ANNOUNCEMENTS = [
 export const SUBMISSIONS = [];
 
 export const FEATURED = {
-  markets: ["mkt-yola-main", "mkt-jimeta"],
+  markets: [],
   businesses: ["biz-1", "biz-3"],
 };
 
@@ -81,6 +78,5 @@ export const REVIEWS = [
   { id: "rev-4", businessId: "biz-8", name: "Grace", rating: 4, comment: "Helpful pharmacist, open late.", status: "approved", createdAt: "2026-09-15T10:00:00.000Z" },
 ];
 export const EVENTS = [
-  { id: "evt-1", title: "Ngurore market day", date: "2026-11-15", marketId: "mkt-ngurore", note: "Check current local schedules before travelling." },
 ];
 export const DEFAULT_FARE_PER_KM = { walking: 0, keke: 120, okada: 150, taxi: 250 };

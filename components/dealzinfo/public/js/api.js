@@ -30,6 +30,10 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  generateText: (prompt, model = "gemini-3.6-flash") => request("/api/gemini", {
+    method: "POST",
+    body: { model, contents: [{ parts: [{ text: prompt }] }] },
+  }),
   bootstrap: () => request("/api/dealz/bootstrap"),
   markets: () => request("/api/dealz/markets"),
   market: (id) => request(`/api/dealz/markets/${encodeURIComponent(id)}`),

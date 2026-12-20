@@ -3,7 +3,7 @@
 const STORAGE_KEY_BASE = 'yola-threads-v1';
 const ACTIVE_KEY_BASE = 'yola-active-thread';
 const THEME_KEY = 'yola-theme';
-const DEFAULT_MODEL = 'google/gemini-3.5-flash';
+const DEFAULT_MODEL = 'google/gemini-3.1-flash-lite';
 let accountDataStorePromise;
 
 function getAccountDataStore() {
@@ -451,6 +451,10 @@ function getFriendlyErrorMessage(err) {
   if (status === 429 || lower.includes('rate limit') || lower.includes('too many requests')) {
     return 'Rate limit reached — please slow down or try again in a moment.';
   }
+  if (lower.includes('failed to fetch') || lower.includes('networkerror') ||
+    lower.includes('fetch') || lower.includes('network') || lower.includes('internet connection')) {
+    return 'Network error. Please check your internet connection.';
+  }
   if (status === 402 || lower.includes('credits') || lower.includes('credit')) {
     return 'AI credits exhausted — add credits in workspace billing.';
   }
@@ -459,9 +463,6 @@ function getFriendlyErrorMessage(err) {
   }
   if (status >= 500 || lower.includes('server') || lower.includes('internal error')) {
     return 'Unexpected server error. Please try again later.';
-  }
-  if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('fetch')) {
-    return 'Network error. Please check your internet connection.';
   }
   if (lower.includes('aborted') || lower.includes('abort')) {
     return 'Request cancelled.';

@@ -17,11 +17,12 @@ export default async function markets(mount) {
     const st = openStatus(h);
     const today = h?.days?.includes(new Date().getDay());
     return el("article", { class: "card stack-sm" }, [
-      el("div", { class: "card-head" }, [el("h3", {}, [el("a", { href: `/dealzinfo/market.html?id=${m.id}`, text: m.name })]), saveButton("markets", m.id, m.name)]),
+      el("div", { class: "card-head" }, [el("h3", {}, [el("a", { href: `components/dealzinfo/market.html?id=${m.id}`, text: m.name })]), saveButton("markets", m.id, m.name)]),
       el("p", { class: "tiny muted" }, [icon("location-dot"), ` ${m.area || ""}`]),
       el("div", { class: "chip-row" }, [
         el("span", { class: `badge ${today ? "badge-down" : "badge-muted"}` }, [icon(today ? "calendar-check" : "calendar-xmark"), today ? " Open today" : " Not open today"]),
-        st.open !== null && el("span", { class: `badge ${st.open ? "badge-down" : "badge-warn"}` }, [icon("clock"), ` ${st.text}`]),
+        st.open !== null && el("span", { class: `badge ${st.open ? "badge-down" : "badge-warn"}` }, [icon(st.open ? "door-open" : "door-closed"), ` ${st.label}`]),
+        st.detail && el("span", { class: "tiny muted", text: st.detail }),
         h?.bigDay != null && el("span", { class: "badge badge-gold" }, [icon("star"), ` Big day ${DAY_NAMES[h.bigDay]}`]),
       ]),
       el("div", { class: "chip-row" }, [

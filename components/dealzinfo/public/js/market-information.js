@@ -2,9 +2,6 @@ import { api } from "./api.js";
 import { el } from "./ui.js";
 
 export const DEALZ_MARKETS = [
-  { id: "mkt-yola-main", name: "Modibbo Adama Central Market Yola", area: "Yola", lga: "Yola South", lat: 9.2035, lng: 12.4954, aliases: ["Modibbo Adama Central Market", "Yola Main Market"] },
-  { id: "mkt-jimeta", name: "Jimeta Ultramodern Market", area: "Jimeta", lga: "Yola North", lat: 9.2762, lng: 12.4526, aliases: ["Jimeta Ultra Modern Market", "Jimeta Modern Market"] },
-  { id: "mkt-ngurore", name: "Ngurore Main Market", area: "Ngurore", lga: "Yola South", lat: 9.1478, lng: 12.2724, aliases: ["Ngurore Animals Market (Tiké)", "Ngurore Livestock Market"] },
   { id: "mkt-girei-main", name: "Girei Main Market", area: "Girei", lga: "Girei", lat: 9.3392, lng: 12.55 },
   { id: "mkt-song-main", name: "Song Main Market", area: "Song", lga: "Song", lat: 9.825, lng: 12.632 },
   { id: "mkt-gombi-main", name: "Gombi Main Market", area: "Gombi", lga: "Gombi", lat: 10.167, lng: 12.741 },
@@ -21,16 +18,16 @@ export const GRAIN_MEASURE_OPTIONS = ["Kwano/mudu", "Kwanon-shaa", "Reza"];
 export const GRAIN_SACK_OPTIONS = ["Alaji Baba gana sacks", "Delta sacks", "Alaji mai gana sacks"];
 
 export const DEALZ_COMMODITIES = [
-  { id: "cmd-rice", name: "Rice (shinkafa)", matches: ["rice"] },
-  { id: "cmd-maize", name: "Maize/corn (masara)", matches: ["maize", "corn"] },
-  { id: "cmd-guinea-corn", name: "Guinea corn (dawa)", matches: ["guinea corn", "sorghum"] },
-  { id: "cmd-millet", name: "Millet (gero)", matches: ["millet"] },
-  { id: "cmd-beans", name: "Beans (wake)", matches: ["beans"] },
-  { id: "cmd-soybeans", name: "Soybeans (waken-suya)", matches: ["soybeans", "soy bean"] },
-  { id: "cmd-groundnut", name: "Groundnut (gyaɗa)", matches: ["groundnut", "groundnuts", "peanut", "peanuts"] },
-  { id: "cmd-wheat", name: "Wheat (Alkama)", matches: ["wheat"] },
-  { id: "cmd-sesame-seeds", name: "Sesame seeds (riɗi)", matches: ["sesame", "sesame seeds"] },
-  { id: "cmd-fonio", name: "Fonio (acha)", matches: ["fonio", "acha"] },
+  { id: "cmd-rice", name: "Rice (shinkafa)", matches: ["rice"], image: "../img/items/cmd-rice.jpg" },
+  { id: "cmd-maize", name: "Maize/corn (masara)", matches: ["maize", "corn"], image: "../img/items/cmd-maize.jpg" },
+  { id: "cmd-guinea-corn", name: "Guinea corn (dawa)", matches: ["guinea corn", "sorghum"], image: "../img/items/cmd-sorghum.jpg" },
+  { id: "cmd-millet", name: "Millet (gero)", matches: ["millet"], image: "../img/items/cmd-millet.jpg" },
+  { id: "cmd-beans", name: "Beans (wake)", matches: ["beans"], image: "../img/items/cmd-beans.jpg" },
+  { id: "cmd-soybeans", name: "Soybeans (waken-suya)", matches: ["soybeans", "soy bean"], image: "../img/items/cmd-soybeans.jpg" },
+  { id: "cmd-groundnut", name: "Groundnut (gyaɗa)", matches: ["groundnut", "groundnuts", "peanut", "peanuts"], image: "../img/items/cmd-groundnut.jpg" },
+  { id: "cmd-wheat", name: "Wheat (Alkama)", matches: ["wheat"], image: "../img/items/cmd-wheat.jpg" },
+  { id: "cmd-sesame-seeds", name: "Sesame seeds (riɗi)", matches: ["sesame", "sesame seeds"], image: "../img/items/cmd-sesame-seeds.jpg" },
+  { id: "cmd-fonio", name: "Fonio (acha)", matches: ["fonio", "acha"], image: "../img/items/cmd-fonio.jpg" },
 ];
 
 function normalized(value) {
@@ -138,6 +135,14 @@ function renderPriceCards(container, quotes, selectedMarketId) {
         : `Average across ${summary.marketCount} market${summary.marketCount === 1 ? "" : "s"}`).join(" · ")
       : "No verified report is available for this commodity yet.";
     return el("article", { class: "card stack-sm dealz-price-card" }, [
+      commodity.image && el("div", { class: "item-visual item-visual-md" }, [
+        el("img", {
+          src: new URL(commodity.image, import.meta.url).href,
+          alt: commodity.name,
+          loading: "lazy",
+          decoding: "async",
+        }),
+      ]),
       el("h2", { text: commodity.name }),
       ...priceRows,
       el("p", { class: "tiny muted", text: detail }),

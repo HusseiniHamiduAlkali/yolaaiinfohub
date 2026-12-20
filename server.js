@@ -1001,10 +1001,10 @@ app.use((req, res, next) => {
 app.post('/api/gemini', async (req, res) => {
   try {
     let { model, contents } = req.body;
-    const API_KEY = process.env.GEMINI_API_KEY;
+    const API_KEY = process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
     
     if (!API_KEY) {
-      console.error('GEMINI_API_KEY not set in environment');
+      console.error('GEMINI_API_KEY or AI_API_KEY not set in environment');
       return res.status(500).json({ error: 'API key not configured' });
     }
     
@@ -1476,33 +1476,6 @@ async function runMapRouteTool(args, mapContext = {}) {
   }
 }
 
-function buildLocalFallbackReply(messages) {
-  const userMessage = Array.isArray(messages)
-    ? messages
-        .slice()
-        .reverse()
-        .find((message) => message?.role === 'user')
-    : null;
-  const query = (userMessage?.parts || [])
-    .filter((part) => part?.type === 'text')
-    .map((part) => part.text || '')
-    .join(' ')
-    .trim();
-
-  const knowledge = readLocalKnowledgeBase();
-  const relevantKnowledge = getRelevantKnowledgeSnippet(query, knowledge);
-
-  if (!query) {
-    return 'I am currently unable to reach the external AI service. I am using the local project files as the backup knowledge source and will provide a concise answer based on what is available.';
-  }
-
-  if (!relevantKnowledge) {
-    return `I could not reach the external AI service. I found no directly relevant local project excerpt for "${query}". Please see below for a concise answer from available local context and general knowledge.`;
-  }
-
-  return `I was unable to reach the external AI service, so I am answering using the local project data for your request: "${query}". Here is the most relevant local excerpt:\n\n${relevantKnowledge}`;
-}
-
 async function callGeminiGenerate(apiKey, model, geminiMessages, useMapTools = true) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), GEMINI_REQUEST_TIMEOUT_MS);
@@ -1722,7 +1695,7 @@ async function handleOpenRouterChat(req, res, model, messages, mapContext = {}) 
   } catch (error) {
     console.error('OpenRouter handler error:', error.message);
     return res.status(502).json({
-      error: 'Could not reach OpenRouter. Please try again.',
+      error: getChatProviderFailureMessage(error, 'OpenRouter'),
       provider: 'openrouter',
     });
   }
@@ -1734,6 +1707,15 @@ function parseProviderResponse(rawText) {
   } catch {
     return { error: { message: rawText } };
   }
+}
+
+function getChatProviderFailureMessage(error, provider) {
+  const message = String(error?.message || '').toLowerCase();
+  const networkCodes = ['EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ENETUNREACH', 'EHOSTUNREACH', 'ENOTFOUND', 'ETIMEDOUT'];
+  if (message.includes('fetch') || message.includes('network') || networkCodes.includes(error?.cause?.code)) {
+    return 'Network error. Please check your internet connection.';
+  }
+  return `${provider} request failed. Please try again.`;
 }
 
 // ============ OPENAI HANDLER ============
@@ -1782,8 +1764,11 @@ async function handleOpenAIChat(req, res, model, messages, mapContext = {}) {
     }
     if (!response.ok) {
       console.error('OpenAI API error:', data);
-      const fallback = buildLocalFallbackReply(messages);
-      return sendPlainTextChatResponse(res, fallback);
+      const status = response.status >= 400 && response.status <= 599 ? response.status : 502;
+      return res.status(status).json({
+        error: data?.error?.message || data?.message || 'OpenAI could not complete this request.',
+        provider: 'openai',
+      });
     }
 
     let routeHandoff = null;
@@ -1821,8 +1806,11 @@ async function handleOpenAIChat(req, res, model, messages, mapContext = {}) {
       data = parseProviderResponse(rawText);
       if (!response.ok) {
         console.error('OpenAI route response error:', data);
-        const fallback = buildLocalFallbackReply(messages);
-        return sendPlainTextChatResponse(res, fallback);
+        const status = response.status >= 400 && response.status <= 599 ? response.status : 502;
+        return res.status(status).json({
+          error: data?.error?.message || data?.message || 'OpenAI could not complete the route response.',
+          provider: 'openai',
+        });
       }
     }
 
@@ -1830,8 +1818,10 @@ async function handleOpenAIChat(req, res, model, messages, mapContext = {}) {
     sendPlainTextChatResponse(res, typeof content === 'string' ? content : JSON.stringify(content), routeHandoff);
   } catch (error) {
     console.error('OpenAI handler error:', error);
-    const fallback = buildLocalFallbackReply(messages);
-    return sendPlainTextChatResponse(res, fallback);
+    return res.status(502).json({
+      error: getChatProviderFailureMessage(error, 'OpenAI'),
+      provider: 'openai',
+    });
   }
 }
 
@@ -1857,6 +1847,7 @@ async function handleGeminiChat(req, res, model, messages, mapContext = {}) {
     const fallbackModel = GEMINI_FALLBACK_MODELS[actualModel] || GEMINI_FALLBACK_MODELS[model];
     const candidateModels = [...new Set([actualModel, fallbackModel].filter(Boolean))];
     let lastFailure = null;
+    let lastFailureStatus = 502;
 
     for (const candidateModel of candidateModels) {
       try {
@@ -1871,7 +1862,8 @@ async function handleGeminiChat(req, res, model, messages, mapContext = {}) {
               model,
             });
           }
-          lastFailure = new Error(`Gemini API returned ${response.status}`);
+          lastFailure = new Error(data?.error?.message || data?.message || `Gemini API returned ${response.status}`);
+          lastFailureStatus = response.status;
           console.error(`Gemini API error for ${candidateModel}:`, data);
           continue;
         }
@@ -1897,7 +1889,11 @@ async function handleGeminiChat(req, res, model, messages, mapContext = {}) {
           );
           const followUp = await callGeminiGenerate(GEMINI_API_KEY, candidateModel, followUpMessages, false);
           if (!followUp.response.ok) {
-            lastFailure = new Error(`Gemini route response returned ${followUp.response.status}`);
+            lastFailure = new Error(
+              followUp.data?.error?.message || followUp.data?.message ||
+              `Gemini route response returned ${followUp.response.status}`
+            );
+            lastFailureStatus = followUp.response.status;
             console.error(`Gemini route response failed for ${candidateModel}:`, followUp.data);
             continue;
           }
@@ -1905,25 +1901,32 @@ async function handleGeminiChat(req, res, model, messages, mapContext = {}) {
         }
         if (!content) {
           lastFailure = new Error('Gemini returned an empty response');
+          lastFailureStatus = 502;
           console.error(`Gemini returned an empty response for ${candidateModel}`);
           continue;
         }
 
         return sendPlainTextChatResponse(res, content, routeHandoff);
       } catch (error) {
-        lastFailure = error;
+        lastFailure = new Error(getChatProviderFailureMessage(error, 'Gemini'));
+        lastFailureStatus = 502;
         console.error(`Gemini request failed for ${candidateModel}:`, error.message || error);
       }
     }
 
     if (lastFailure) {
-      console.error('All configured Gemini models failed; using local fallback.');
+      console.error('All configured Gemini models failed.');
     }
-    return sendPlainTextChatResponse(res, buildLocalFallbackReply(messages));
+    return res.status(lastFailureStatus).json({
+      error: lastFailure?.message || 'Gemini could not complete this request.',
+      provider: 'gemini',
+    });
   } catch (error) {
     console.error('Gemini handler error:', error);
-    const fallback = buildLocalFallbackReply(messages);
-    return sendPlainTextChatResponse(res, fallback);
+    return res.status(502).json({
+      error: getChatProviderFailureMessage(error, 'Gemini'),
+      provider: 'gemini',
+    });
   }
 }
 

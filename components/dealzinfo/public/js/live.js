@@ -4,6 +4,22 @@ import { api } from "./api.js";
 import { formatNaira, formatSignedPercent } from "./shared/format.js";
 
 const panels = [...document.querySelectorAll(".live-panel[data-live]")];
+const REMOVED_MARKET_IDS = new Set([
+  "mkt-yola-main",
+  "mkt-jimeta",
+  "mkt-kasuwan-tike",
+  "mkt-mubi-road",
+  "mkt-ngurore",
+  "mkt-numan",
+]);
+
+function cleanData(data) {
+  return {
+    ...data,
+    markets: (data.markets || []).filter((market) => !REMOVED_MARKET_IDS.has(market.id)),
+    quotes: (data.quotes || []).filter((quote) => !REMOVED_MARKET_IDS.has(quote.market?.id)),
+  };
+}
 
 function setState(panel, state, text) {
   panel.dataset.state = state;
@@ -21,19 +37,55 @@ function item(title, value, note) {
   return box;
 }
 
+function statCard(title, value, note) {
+  const box = document.createElement("article");
+  box.className = "card stat";
+  const label = document.createElement("p");
+  label.className = "label";
+  label.textContent = title;
+  const amount = document.createElement("p");
+  amount.className = "value";
+  amount.textContent = value;
+  const detail = document.createElement("p");
+  detail.className = "tiny muted";
+  detail.textContent = note;
+  box.append(label, amount, detail);
+  return box;
+}
+
+function marketCard(market) {
+  const box = document.createElement("article");
+  box.className = "card stack-sm";
+  const title = document.createElement("h3");
+  const link = document.createElement("a");
+  link.href = `/dealzinfo/markets.html?id=${encodeURIComponent(market.id)}`;
+  link.textContent = market.name;
+  title.append(link);
+  const area = document.createElement("p");
+  area.className = "tiny muted";
+  area.textContent = market.area || market.lga || "Adamawa State";
+  box.append(title, area);
+  return box;
+}
+
 const renderers = {
   prices: (data) => data.quotes.slice(0, 6).map((q) =>
     item(`${q.commodity.name} · ${q.market.name}`, formatNaira(q.record.price), `${formatSignedPercent(q.change)} since last report`)),
   alerts: (data) => data.alerts.slice(0, 6).map((a) =>
     item(a.title || a.commodity?.name || "Market alert", a.change != null ? formatSignedPercent(a.change) : "Update", a.message || a.market?.name || "")),
-  markets: (data) => data.markets.slice(0, 6).map((m) => item(m.area || m.lga || "Market", m.name, m.hours || m.openingHours || "")),
+  markets: (data) => data.markets.slice(0, 6).map(marketCard),
   businesses: (data) => data.businesses.slice(0, 6).map((b) => item(b.category || "Business", b.name, b.area || b.address || "")),
-  stats: (data) => Object.entries(data.stats || {}).filter(([, v]) => typeof v === "number").slice(0, 4).map(([k, v]) =>
-    item(k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()), v.toLocaleString(), "Live figure")),
+  stats: (data) => [
+    statCard("Markets covered", (data.markets || []).length.toLocaleString(), "Live directory count"),
+    statCard("Commodities tracked", (data.commodities || []).length.toLocaleString(), "Catalogued commodities"),
+    statCard("Verified prices", (data.quotes || []).length.toLocaleString(), "Current approved reports"),
+    statCard("Local listings", (data.businesses || []).length.toLocaleString(), "Approved businesses"),
+  ],
 };
 
 if (panels.length) {
-  api.bootstrap().then((data) => {
+  api.bootstrap().then((rawData) => {
+    const data = cleanData(rawData);
     for (const panel of panels) {
       const slot = panel.querySelector(".live-slot");
       const items = (renderers[panel.dataset.live] || renderers.prices)(data);

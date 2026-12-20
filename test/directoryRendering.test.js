@@ -9,6 +9,7 @@ const serviScript = fs.readFileSync(path.join(__dirname, '../components/serviinf
 const serviAvailability = require('../components/serviinfo/scripts/serviAvailability');
 const searchHandlerScript = fs.readFileSync(path.join(__dirname, '../scripts/searchHandler.js'), 'utf8');
 const dealzLoaderScript = fs.readFileSync(path.join(__dirname, '../components/dealzinfo.js'), 'utf8');
+const dealzTemplate = fs.readFileSync(path.join(__dirname, '../templates/dealz.html'), 'utf8');
 
 test('locally managed filter chips are left to their page component', () => {
   let filterRailQueries = 0;
@@ -106,7 +107,7 @@ test('Dealz filter targets activate matching chips without navigating away', asy
   });
   await window.renderSection();
 
-  for (const targetCategory of ['Markets', 'Compare', 'Submit']) {
+  for (const targetCategory of ['Prices', 'Markets', 'Trends']) {
     let prevented = false;
     const target = { dataset: { filterTarget: targetCategory } };
     mainContent.clickHandler({
@@ -119,6 +120,56 @@ test('Dealz filter targets activate matching chips without navigating away', asy
     assert.equal(sections.find(section => section.dataset.category === targetCategory).hidden, false);
     assert.match(pushedUrl, new RegExp(`dealzPage=${targetCategory.toLowerCase()}`));
   }
+});
+
+test('Dealz category controls activate chips without navigation links', () => {
+  const controls = dealzTemplate.match(/<button\b[^>]*data-filter-target="[^"]*"[^>]*>[\s\S]*?<\/button>/g) || [];
+  const expectedTargets = [
+    ['Browse prices', 'Prices'],
+    ['Explore covered markets', 'Markets'],
+    ['View price trends', 'Trends'],
+    ['All prices', 'Prices'],
+    ['All alerts', 'Alerts'],
+    ['All markets', 'Markets'],
+    ['Modibbo Adama Central Market Yola', 'Markets'],
+    ['Browse reported prices', 'Prices'],
+    ['How to list a business', 'Submit'],
+    ['Read the price-reporting guide', 'Submit'],
+  ];
+
+  for (const [label, target] of expectedTargets) {
+    assert.ok(controls.some(control => control.includes(label) && control.includes(`data-filter-target="${target}"`)), `${label} should activate ${target}`);
+  }
+  assert.ok(controls.every(control => !/\bhref=/.test(control)));
+});
+
+test('Dealz briefing uses verified reports or asks for an explicitly fictional preview', async () => {
+  const { buildMarketBriefingRequest, extractGeminiText } = await import('../components/dealzinfo/public/js/features/briefing.mjs');
+  const preview = buildMarketBriefingRequest([]);
+  assert.equal(preview.fictional, true);
+  assert.match(preview.prompt, /fictional/i);
+  assert.match(preview.prompt, /not based on published prices/i);
+
+  const reported = buildMarketBriefingRequest([
+    {
+      commodity: { name: 'Rice' },
+      market: { name: 'Yola Central Market' },
+      record: { status: 'VERIFIED', price: 2500, unit: 'kg', date: '2026-12-20' },
+    },
+    {
+      commodity: { name: 'Unverified beans' },
+      market: { name: 'Unverified market' },
+      record: { status: 'PENDING', price: 1, unit: 'kg', date: '2026-12-20' },
+    },
+  ]);
+  assert.equal(reported.fictional, false);
+  assert.match(reported.prompt, /Yola Central Market/);
+  assert.doesNotMatch(reported.prompt, /Unverified beans/);
+  assert.equal(
+    extractGeminiText({ candidates: [{ content: { parts: [{ text: 'Rice was reported at the listed market.' }] } }] }),
+    'Rice was reported at the listed market.',
+  );
+  assert.throws(() => extractGeminiText({ candidates: [] }), /empty market briefing/);
 });
 
 test('ServiInfo availability follows the weekly schedule in Yola local time', () => {

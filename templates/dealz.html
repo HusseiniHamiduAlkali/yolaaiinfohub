@@ -50,16 +50,13 @@
         <section class="hero" style="margin-top: 0; border-radius: 40px; padding: 0;">
           <div class="container" style="border-radius: 22px; padding: 3rem;">
           <h2 style="color:#f3ecec !important;">Explore Yola markets<span class="gold-text">with a practical guide</span></h2>
-          <p class="lead">Browse illustrative price examples, learn what to compare when shopping, and explore sample
-              market and business directory entries for Yola and Adamawa. This static guide is for
-              orientation only; confirm details with local traders before making decisions.</p>
+          <p class="lead">Browse reported commodity prices, compare markets, and explore live directory information for Yola and Adamawa. Confirm opening hours and availability with local traders before making decisions.</p>
           <div class="hero-actions">
             <button type="button" class="btn button-gold" data-filter-target="Prices">Browse prices</button>
             <button type="button" class="btn btn-outline" data-filter-target="Markets">Explore covered markets</button>
             <button type="button" class="btn btn-outline" data-filter-target="Trends">View price trends</button>
           </div>
         </section>
-              
               
         <section aria-labelledby="stats-heading" class="stack">
           <div class="section-head">
@@ -77,7 +74,7 @@
         <section aria-labelledby="latest-heading" class="stack">
           <div class="row row-between">
             <h2 id="latest-heading">Example prices</h2>
-            <a class="see-all" href="prices.html">All prices</a>
+            <button type="button" class="see-all" data-filter-target="Prices">All prices</button>
           </div>
           <div class="grid grid-3">
             <article class="card"><div class="card-head"><h3>Rice (local)</h3><span class="badge badge-down">Example</span></div><p class="price">₦1,850 <span class="small muted">/ kg</span></p><p class="small muted">Commonly traded at Yola Main Market. Check the variety, grade and bag size before comparing.</p></article>
@@ -89,7 +86,7 @@
         <section aria-labelledby="alerts-heading" class="stack">
           <div class="row row-between">
             <h2 id="alerts-heading">Movements &amp; alerts</h2>
-            <a class="see-all" href="alerts.html">All alerts</a>
+            <button type="button" class="see-all" data-filter-target="Alerts">All alerts</button>
           </div>
           <div class="grid grid-2">
             <article class="card"><span class="badge badge-warn">Market note</span><h3>Seasonal supply shapes grain prices</h3><p class="small muted">Harvest timing, transport costs and demand can move prices quickly. Compare the same unit and quality at more than one stall.</p></article>
@@ -100,34 +97,14 @@
         <section aria-labelledby="featured-heading" class="stack">
           <div class="row row-between">
             <h2 id="featured-heading">Featured markets</h2>
-            <a class="see-all" href="markets.html">All markets</a>
+            <button type="button" class="see-all" data-filter-target="Markets">All markets</button>
           </div>
           <div class="grid grid-3">
-            <a class="card" href="?section=dealzinfo&amp;dealzPage=markets#mkt-yola-main"><h3>Modibbo Adama Central Market Yola</h3><p class="small muted">Yola · Adamawa State</p><p class="small">One of the listed local markets covered by the DealzInfo market guide.</p></a>
-            <a class="card" href="?section=dealzinfo&amp;dealzPage=markets#mkt-jimeta"><h3>Jimeta Ultramodern Market</h3><p class="small muted">Jimeta · Adamawa State</p><p class="small">One of the listed local markets covered by the DealzInfo market guide.</p></a>
-            <a class="card" href="?section=dealzinfo&amp;dealzPage=markets#mkt-ngurore"><h3>Ngurore Main Market</h3><p class="small muted">Ngurore · Adamawa State</p><p class="small">One of the listed local markets covered by the DealzInfo market guide.</p></a>
+            <button type="button" class="card card-interactive" data-filter-target="Markets"><span class="dealz-featured-market-title">Modibbo Adama Central Market Yola</span><span class="small muted">Yola · Adamawa State</span><span class="small">One of the listed local markets covered by the DealzInfo market guide.</span></button>
+            <button type="button" class="card card-interactive" data-filter-target="Markets"><span class="dealz-featured-market-title">Jimeta Ultramodern Market</span><span class="small muted">Jimeta · Adamawa State</span><span class="small">One of the listed local markets covered by the DealzInfo market guide.</span></button>
+            <button type="button" class="card card-interactive" data-filter-target="Markets"><span class="dealz-featured-market-title">Ngurore Main Market</span><span class="small muted">Ngurore · Adamawa State</span><span class="small">One of the listed local markets covered by the DealzInfo market guide.</span></button>
           </div>
         </section>
-
-        <!--<section aria-labelledby="biz-heading" class="stack">
-          <div class="row row-between">
-            <h2 id="biz-heading">Featured businesses</h2>
-            <a class="see-all" href="businesses.html">Business directory</a>
-          </div>
-          <div class="grid grid-3">
-            <a class="card" href="/dealzinfo/businesses.html#business-sabon-gari"><div class="card-head"><h3>Sabon Gari Grains Depot</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Wholesaler · Yola South</p><p class="small">Example of a bulk grains supplier profile for rice, maize, millet and sorghum.</p></a>
-            <a class="card" href="/dealzinfo/businesses.html#business-jimeta-fresh"><div class="card-head"><h3>Jimeta Fresh Foods</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Grocery shop · Jimeta</p><p class="small">Example of a neighbourhood grocery profile for spices and household essentials.</p></a>
-            <a class="card" href="/dealzinfo/businesses.html#business-agro-inputs"><div class="card-head"><h3>Adamawa Agro Inputs</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Agricultural supplier · Girei</p><p class="small">Example of an agricultural supplier profile for fertilizer, seeds and farm tools.</p></a>
-          </div>
-        </section>
-
-        <section aria-labelledby="ann-heading" class="stack">
-          <h2 id="ann-heading">Notices</h2>
-          <div class="grid grid-2">
-            <article class="card"><p class="tiny muted">BUYER GUIDE</p><h3>Compare like for like</h3><p class="small">Check the same commodity grade, unit and quantity at each market. A per-bag quote cannot be compared fairly with a per-kilogram quote without converting it.</p></article>
-            <article class="card"><p class="tiny muted">COMMUNITY NOTE</p><h3>Help improve local market information</h3><p class="small">Keep a note of where and when you checked a price. Clear, recent observations help shoppers make better-informed decisions.</p></article>
-          </div>
-        </section>-->
 
         <section class="guide-section stack" aria-labelledby="how-index">
           <div class="section-head"><h2 id="how-index"><i class="fas fa-route"></i> How it works</h2><p class="section-copy">Three simple steps to get the most from this page.</p></div>
@@ -135,7 +112,7 @@
         </section>
         <section class="guide-grid" aria-label="Tips and questions">
           <article class="card"><h2><i class="fas fa-lightbulb"></i> Smart tips</h2><ul class="tip-list"><li><i class="fas fa-circle-check"></i><span class="small">Always compare the same unit — kg, mudu or bag.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Early mornings usually have the freshest produce.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Check the quote date before relying on a price.</span></li><li><i class="fas fa-circle-check"></i><span class="small">Share prices you see to help other shoppers.</span></li></ul></article>
-          <div class="faq"><h2><i class="fas fa-circle-question"></i> Common questions</h2><details><summary>Are these prices live?</summary><p class="small muted">The prices section shows the latest verified reports available from the DealzInfo server.</p></details><details><summary>Which markets are covered?</summary><p class="small muted">The Markets section lists the 13 selected markets across Adamawa State.</p></details><details><summary>Can I add a price?</summary><p class="small muted">Yes — use Submit data. Every report is checked before it appears.</p></details></div>
+          <div class="faq"><h2><i class="fas fa-circle-question"></i> Common questions</h2><details><summary>Are these prices live?</summary><p class="small muted">The prices section shows the latest verified reports available from the DealzInfo server.</p></details><details><summary>Which markets are covered?</summary><p class="small muted">The Markets section lists the current verified market directory across Adamawa State.</p></details><details><summary>Can I add a price?</summary><p class="small muted">Yes — use Submit data. Every report is checked before it appears.</p></details></div>
         </section>
       </div>
     </main>
@@ -149,7 +126,7 @@
           </p>
         </section>
 
-        <div class="notice"><i class="fas fa-circle-info notice-icon"></i><span>Static example quotations are shown below for layout demonstration. They are not live or verified prices; compare the same quality and unit and confirm with a trader.</span></div>
+        <div class="notice"><i class="fas fa-circle-info notice-icon"></i><span>Only approved, server-recorded quotations are shown. Compare the same quality and unit and confirm with a trader.</span></div>
         <section class="stack" aria-labelledby="dealz-price-heading">
           <div class="row row-between">
             <div>
@@ -176,33 +153,21 @@
 
     <main id="main" class="section3" data-category="Compare">
       <div class="wrap stack-lg">
-        <section class="stack"><h1>Market comparison</h1><p class="muted">A practical guide to comparing the same commodity between local markets. The figures below are invented examples for illustration, not current quotations.</p></section>
+        <section class="stack"><h1>Market comparison</h1><p class="muted">Compare the same commodity across markets using reported, verified quotations.</p></section>
         <div class="notice"><i class="fas fa-circle-info notice-icon"></i><span>Compare the same variety, grade, quantity and unit. Confirm each price and its date directly with the seller before deciding where to shop.</span></div>
-        <section class="grid grid-4" aria-label="Example rice comparison summary">
-          <article class="card stat"><p class="label">Example low</p><p class="value">₦1,780</p><p class="tiny muted">per kg · illustrative only</p></article>
-          <article class="card stat"><p class="label">Example high</p><p class="value">₦1,940</p><p class="tiny muted">per kg · illustrative only</p></article>
-          <article class="card stat"><p class="label">Example average</p><p class="value">₦1,850</p><p class="tiny muted">per kg · illustrative only</p></article>
-          <article class="card stat"><p class="label">Example spread</p><p class="value">₦160</p><p class="tiny muted">before travel or bargaining</p></article>
-        </section>
         <div class="hero" style="margin-top: 200px; border-radius: 40px; padding: 0;">
           <section class="container" style="padding: 33px; margin-bottom: 0; gap: 20px; display: flex; flex-direction: column; align-items: flex-start;">
             <h2>Check the product before you compare the price</h2>
             <p>Local rice can vary by variety, cleaning, grain size and packaging. A lower quote may reflect a different grade or a different measure. Confirm that both sellers are quoting the same kind of rice and the same quantity.</p>
-            <a class="button button-gold" href="/dealzinfo/prices.html">Browse example prices</a>
+            <button type="button" class="button button-gold" data-filter-target="Prices">Browse reported prices</button>
           </section>
         </div>
-        <section class="stack"><h2>Market comparison</h2><div class="table-scroll"><table><caption>Example prices for one kilogram of local rice</caption><thead><tr><th scope="col">Market</th><th scope="col">Area</th><th scope="col" class="num">Example price / kg</th><th scope="col">What to confirm</th></tr></thead><tbody>
-          <tr><th scope="row">Jimeta Modern Market</th><td>Jimeta</td><td class="num">₦1,780</td><td>Rice variety and cleaning</td></tr>
-          <tr><th scope="row">Yola Main Market</th><td>Yola South</td><td class="num">₦1,850</td><td>Grade and amount purchased</td></tr>
-          <tr><th scope="row">Kasuwan Tike</th><td>Yola North</td><td class="num">₦1,940</td><td>Loose vs bagged measurement</td></tr>
-          <tr><th scope="row">Numan Central Market</th><td>Numan</td><td class="num">₦1,830</td><td>Quote date and transport costs</td></tr>
-        </tbody></table></div></section>
         <section class="card stack"><h2>A quick comparison checklist</h2><ul><li>Match the product variety and grade.</li><li>Convert offers to a common unit such as kilogram or litre.</li><li>Ask when the seller last confirmed the price.</li><li>Include travel, transport and bulk discounts in your final decision.</li></ul></section>
               <section class="live-panel stack" data-live="prices" aria-live="polite" aria-labelledby="live-compare">
           <div class="row row-between"><h2 id="live-compare"><i class="fas fa-signal"></i> Live comparison data</h2><span class="live-status">Checking for live data…</span></div>
           <p class="small muted">This area fills in automatically with the newest reports when the DealzInfo server is online.</p>
           <div class="live-slot"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div>
-          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now. The examples on this page still show how everything works.</p></template>
+          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now.</p></template>
         </section>
         <section class="guide-section stack" aria-labelledby="how-compare">
           <div class="section-head"><h2 id="how-compare"><i class="fas fa-route"></i> How it works</h2><p class="section-copy">Three simple steps to get the most from this page.</p></div>
@@ -217,11 +182,8 @@
 
     <main id="main" class="section3" data-category="Trends">
       <div class="wrap stack-lg">
-        <section class="stack"><h1>Understanding market trends</h1><p class="muted">A practical guide to reading price changes over time. The chart and figures below are fictional examples for explanation, not recorded market data.</p></section>
-        <div class="notice"><i class="fas fa-circle-info notice-icon"></i><span>Price patterns depend on the product, grade, unit, market and observation dates. Do not use this illustrative trend to make a purchase or trading decision.</span></div>
-        <section class="grid grid-4"><article class="card stat"><p class="label">Example start</p><p class="value">₦1,720</p><p class="tiny muted">Local rice / kg</p></article><article class="card stat"><p class="label">Example end</p><p class="value">₦1,850</p><p class="tiny muted">Local rice / kg</p></article><article class="card stat"><p class="label">Example change</p><p class="value">+7.6%</p><p class="tiny muted">Illustrative period</p></article><article class="card stat"><p class="label">Data points</p><p class="value">6</p><p class="tiny muted">Fictional observations</p></article></section>
-        <section class="card stack"><h2>Illustrative local rice price path</h2><div class="chart-box"><svg viewBox="0 0 800 280" role="img" aria-labelledby="trend-title trend-desc" class="static-chart"><title id="trend-title">Fictional example of a rising local rice price</title><desc id="trend-desc">A line rises gradually from 1,720 naira to 1,850 naira per kilogram across six illustrative observations.</desc><path class="chart-gridline" d="M50 40H770M50 95H770M50 150H770M50 205H770"/><path class="chart-area" d="M70 190L205 172L340 150L475 156L610 115L750 78V220H70Z"/><path class="chart-line" d="M70 190L205 172L340 150L475 156L610 115L750 78"/><g class="chart-points"><circle cx="70" cy="190" r="5"/><circle cx="205" cy="172" r="5"/><circle cx="340" cy="150" r="5"/><circle cx="475" cy="156" r="5"/><circle cx="610" cy="115" r="5"/><circle cx="750" cy="78" r="5"/></g><g class="chart-labels"><text x="65" y="250">Week 1</text><text x="200" y="250">Week 2</text><text x="335" y="250">Week 3</text><text x="470" y="250">Week 4</text><text x="605" y="250">Week 5</text><text x="740" y="250">Week 6</text></g></svg></div><p class="tiny muted">Illustrative trend only · ₦ per kilogram · not live or historical data.</p></section>
-        <section class="stack"><h2>Example observations</h2><div class="table-scroll"><table><caption>Fictional weekly local rice prices</caption><thead><tr><th scope="col">Observation</th><th scope="col">Market</th><th scope="col" class="num">Example price / kg</th><th scope="col">Interpretation</th></tr></thead><tbody><tr><th scope="row">Week 1</th><td>Yola Main Market</td><td class="num">₦1,720</td><td>Illustrative starting point</td></tr><tr><th scope="row">Week 2</th><td>Yola Main Market</td><td class="num">₦1,745</td><td>Small increase</td></tr><tr><th scope="row">Week 3</th><td>Yola Main Market</td><td class="num">₦1,780</td><td>Gradual movement</td></tr><tr><th scope="row">Week 4</th><td>Yola Main Market</td><td class="num">₦1,770</td><td>Minor dip</td></tr><tr><th scope="row">Week 5</th><td>Yola Main Market</td><td class="num">₦1,820</td><td>Increase resumes</td></tr><tr><th scope="row">Week 6</th><td>Yola Main Market</td><td class="num">₦1,850</td><td>Illustrative endpoint</td></tr></tbody></table></div></section>
+        <section class="stack"><h1>Understanding market trends</h1><p class="muted">Read price changes using consistent commodities, units, markets and recorded observation dates.</p></section>
+        <div class="notice"><i class="fas fa-circle-info notice-icon"></i><span>Trends are calculated only from verified records with matching product and unit information.</span></div>
         <!--<section class="card stack"><h2>How to interpret a price trend</h2><p class="small muted">A sequence of consistent observations can show whether a price is generally moving up, moving down or staying within a range. A single quote does not establish a trend.</p><ul><li>Use the same product grade and unit for each observation.</li><li>Compare data from the same market or clearly identify locations.</li><li>Look at enough dates to distinguish a pattern from a one-day change.</li><li>Consider season, supply, transport and product quality as context.</li></ul></section>-->
         <section class="guide-section stack" aria-labelledby="how-trends">
           <div class="section-head"><h2 id="how-trends"><i class="fas fa-route"></i> How it works</h2><p class="section-copy">Three simple steps to get the most from this page.</p></div>
@@ -262,7 +224,7 @@
 
     <main id="main" class="section3" data-category="Calendar">
       <div class="wrap stack-lg">
-        <section class="stack"><h1><i class="fas fa-calendar-days"></i> Market days</h1><p class="muted">Compare weekly schedules for the covered markets. Default days and times are fictional placeholders; replace them with verified details before visitors rely on them.</p></section>
+        <section class="stack"><h1><i class="fas fa-calendar-days"></i> Market days</h1><p class="muted">Review current market schedules and confirm opening details locally.</p></section>
       </div>
     </main>
 
@@ -273,7 +235,7 @@
           <div class="row row-between"><h2 id="live-map"><i class="fas fa-signal"></i> Live locations</h2><span class="live-status">Checking for live data…</span></div>
           <p class="small muted">This area fills in automatically with the newest reports when the DealzInfo server is online.</p>
           <div class="live-slot"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div>
-          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now. The examples on this page still show how everything works.</p></template>
+          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now.</p></template>
         </section>
         <section class="guide-section stack" aria-labelledby="how-map">
           <div class="section-head"><h2 id="how-map"><i class="fas fa-route"></i> How it works</h2><p class="section-copy">Three simple steps to get the most from this page.</p></div>
@@ -291,31 +253,22 @@
         <section class="stack">
           <h1>Business directory</h1>
           <p class="muted">
-            Static directory examples for local shops, suppliers and services. These profiles are not live or independently verified listings.
+            Browse approved local shop, supplier and service listings.
           </p>
         </section>
 
         <section class="card stack" aria-label="Directory overview">
           <h2>Browse the local directory</h2>
-          <p class="muted">These example profiles show the kinds of local suppliers, growers and services the directory is designed to help people discover.</p>
+          <p class="muted">Use the directory to find approved suppliers, growers and services.</p>
           <div class="chip-row"><span class="badge">Food &amp; groceries</span><span class="badge">Agricultural suppliers</span><span class="badge">Wholesale</span><span class="badge">Retail &amp; services</span></div>
-          <div><a class="button button-gold button-sm" href="/dealzinfo/submit.html">How to list a business</a></div>
+          <div><button type="button" class="button button-gold button-sm" data-filter-target="Submit">How to list a business</button></div>
         </section>
 
-        <section class="grid grid-3" aria-label="Example businesses">
-          <article class="card stack" id="business-sabon-gari"><div class="card-head"><h3>Sabon Gari Grains Depot</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Wholesaler · Yola South</p><p class="small">Example of a bulk grains supplier serving retailers and households with rice, maize, millet and sorghum.</p><p class="tiny muted">Example address and hours · Confirm locally</p><a class="button button-outline button-sm" href="/dealzinfo/business.html">View sample profile</a></article>
-          <article class="card stack" id="business-jimeta-fresh"><div class="card-head"><h3>Jimeta Fresh Foods</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Grocery shop · Jimeta</p><p class="small">Example of a neighbourhood grocery for spices and household essentials close to the Jimeta trading area.</p><p class="tiny muted">Example address and hours · Confirm locally</p></article>
-          <article class="card stack" id="business-agro-inputs"><div class="card-head"><h3>Adamawa Agro Inputs</h3><span class="badge badge-gold">Sample profile</span></div><p class="small muted">Agricultural supplier · Girei</p><p class="small">Example of a farm-input supplier for fertilizer, improved seeds, agro-chemicals and small tools.</p><p class="tiny muted">Example address and hours · Confirm locally</p></article>
-          <article class="card stack" id="business-ngurore"><h3>Ngurore Livestock Traders Union</h3><p class="small muted">Farmer cooperative · Ngurore</p><p class="small">Cattle, sheep and goat traders operating around scheduled livestock market days.</p><p class="tiny muted">Wed &amp; Sun, 6:00 AM–3:00 PM</p></article>
-          <article class="card stack" id="business-numan-fish"><h3>Benue Fresh Fish Point</h3><p class="small muted">Retailer · Numan</p><p class="small">Fresh and smoked river fish supplied from Numan landing sites.</p><p class="tiny muted">Market Road · Daily, 6:30 AM–5:00 PM</p></article>
-          <article class="card stack" id="business-hauwas-kitchen"><h3>Hauwa’s Kitchen</h3><p class="small muted">Restaurant · Jimeta</p><p class="small">Local dishes, tuwo and rice specials with delivery around Jimeta.</p><p class="tiny muted">Ahmadu Bello Way · Daily, 9:00 AM–9:00 PM</p></article>
-        </section>
-        <p class="small muted">Business names and descriptions shown here are static directory examples. Confirm contact details and opening hours locally.</p>
               <section class="live-panel stack" data-live="businesses" aria-live="polite" aria-labelledby="live-businesses">
           <div class="row row-between"><h2 id="live-businesses"><i class="fas fa-signal"></i> Live directory</h2><span class="live-status">Checking for live data…</span></div>
           <p class="small muted">This area fills in automatically with the newest reports when the DealzInfo server is online.</p>
           <div class="live-slot"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div>
-          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now. The examples on this page still show how everything works.</p></template>
+          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now.</p></template>
         </section>
         <section class="guide-section stack" aria-labelledby="how-businesses">
           <div class="section-head"><h2 id="how-businesses"><i class="fas fa-route"></i> How it works</h2><p class="section-copy">Three simple steps to get the most from this page.</p></div>
@@ -330,16 +283,14 @@
 
     <main id="main" class="section3" data-category="Watchlist">
       <div class="wrap stack-lg">
-<section class="stack"><h1>Build a market watchlist</h1><p class="muted">A simple way to keep track of products, places and suppliers you want to check again. This static guide does not save or sync selections.</p></section>
-<div class="notice"><i class="fas fa-circle-info notice-icon"></i><span>Watchlist examples below are suggestions only. No items are being followed or stored by this static page.</span></div>
+<section class="stack"><h1>Build a market watchlist</h1><p class="muted">Keep track of products, places and suppliers you want to check again.</p></section>
+<div class="notice"><i class="fas fa-circle-info notice-icon"></i><span>Use the live watchlist controls to save items on this device.</span></div>
 <section class="grid grid-4"><article class="card stat"><p class="label">Start with</p><p class="value">1–3</p><p class="tiny muted">priority commodities</p></article><article class="card stat"><p class="label">Record</p><p class="value">Date</p><p class="tiny muted">when the quote was checked</p></article><article class="card stat"><p class="label">Compare</p><p class="value">Same unit</p><p class="tiny muted">across each market</p></article><article class="card stat"><p class="label">Review</p><p class="value">Regularly</p><p class="tiny muted">prices can change quickly</p></article></section>
-<section class="stack"><h2>Example price watchlist</h2><div class="grid grid-3"><article class="card stack"><span class="badge badge-gold">Staple grain</span><h3>Local rice</h3><p class="small muted">Track variety, grade and unit price at Yola Main Market and Jimeta Modern Market.</p><p class="tiny muted">Record: date · price · unit · market · source</p><a href="/dealzinfo/compare.html">See comparison guide</a></article><article class="card stack"><span class="badge badge-gold">Seasonal produce</span><h3>Tomatoes</h3><p class="small muted">Note basket size and quality, since freshness and supply can affect seller quotations.</p><p class="tiny muted">Record: date · basket size · price · market · quality</p><a href="/dealzinfo/markets.html">Browse market guides</a></article><article class="card stack"><span class="badge badge-gold">Farm input</span><h3>NPK fertilizer</h3><p class="small muted">Keep the formulation and bag weight with the price so the next quotation is comparable.</p><p class="tiny muted">Record: date · formulation · bag weight · price · seller</p><a href="/dealzinfo/prices.html">See price examples</a></article></div></section>
-<section class="stack"><h2>Example business watchlist</h2><div class="grid grid-2"><article class="card"><h3>Sabon Gari Grains Depot</h3><p class="small muted">Example wholesaler · Yola South</p><p class="small">Keep a note of products stocked, typical bulk quantities and when availability was last confirmed.</p><a href="/dealzinfo/businesses.html#business-sabon-gari">Open sample directory listing</a></article><article class="card"><h3>Adamawa Agro Inputs</h3><p class="small muted">Example supplier · Girei</p><p class="small">Check the formulation, seal and weight of farm inputs before comparing supplier quotations.</p><a href="/dealzinfo/businesses.html#business-agro-inputs">Open sample directory listing</a></article></div></section>
               <section class="live-panel stack" data-live="prices" aria-live="polite" aria-labelledby="live-watchlist">
           <div class="row row-between"><h2 id="live-watchlist"><i class="fas fa-signal"></i> Live prices to watch</h2><span class="live-status">Checking for live data…</span></div>
           <p class="small muted">This area fills in automatically with the newest reports when the DealzInfo server is online.</p>
           <div class="live-slot"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div>
-          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now. The examples on this page still show how everything works.</p></template>
+          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now.</p></template>
         </section>
         <section class="guide-section stack" aria-labelledby="how-watchlist">
           <div class="section-head"><h2 id="how-watchlist"><i class="fas fa-route"></i> How it works</h2><p class="section-copy">Three simple steps to get the most from this page.</p></div>
@@ -355,23 +306,18 @@
     <main id="main" class="section3" data-category="History">
       <div class="wrap stack-lg">
 <section class="stack"><h1>Price history guide</h1><p class="muted">See how a useful market-price record is presented and what details to keep when tracking prices over time.</p></section>
-<div class="notice"><i class="fas fa-circle-info notice-icon"></i><span>These records are fictional examples, not current or historical market quotations. Dates are illustrative and should not be used for trading decisions.</span></div>
+<div class="notice"><i class="fas fa-circle-info notice-icon"></i><span>Recent records below come from approved reports. Always check the date, unit and source.</span></div>
 <section class="grid grid-3" aria-label="How to read a price history">
   <article class="card"><p class="label">01 · Date</p><h2>When was it checked?</h2><p class="small muted">Market prices can move quickly. A record should make its observation date clear and should be refreshed after conditions change.</p></article>
   <article class="card"><p class="label">02 · Unit</p><h2>What quantity is priced?</h2><p class="small muted">Record the measure alongside the price: kilogram, basket, mudu, tuber or bag. Do not compare different quantities without converting them.</p></article>
   <article class="card"><p class="label">03 · Source</p><h2>Where did it come from?</h2><p class="small muted">Note the market and whether the quote came from a survey, trader interview or community report. Treat unverified records as leads to confirm.</p></article>
 </section>
-<section class="stack"><h2>Sample record format</h2><div class="table-scroll"><table><caption>Fictional examples showing a clear price-history record shape</caption><thead><tr><th scope="col">Date checked</th><th scope="col">Commodity</th><th scope="col">Market</th><th scope="col" class="num">Example price</th><th scope="col">Source</th><th scope="col">Record label</th></tr></thead><tbody>
-  <tr><td>Illustrative day 1</td><td>Local rice</td><td>Yola Main Market</td><td class="num">₦1,850 / kg</td><td>Sample survey</td><td><span class="badge badge-gold">Example</span></td></tr>
-  <tr><td>Illustrative day 2</td><td>Maize</td><td>Mubi Road Grains Market</td><td class="num">₦780 / kg</td><td>Sample trader interview</td><td><span class="badge badge-gold">Example</span></td></tr>
-  <tr><td>Illustrative day 3</td><td>Beans (cowpea)</td><td>Jimeta Modern Market</td><td class="num">₦1,420 / kg</td><td>Sample community report</td><td><span class="badge badge-gold">Example</span></td></tr>
-</tbody></table></div></section>
-<section class="card stack"><h2>Build a reliable record</h2><p class="small muted">Write down the product, grade, unit, market, date and source together. Keep your notes consistent so you can spot meaningful changes instead of differences caused by packaging or quality.</p><a class="button button-gold" href="/dealzinfo/submit.html">Read the price-reporting guide</a></section>
+<section class="card stack"><h2>Build a reliable record</h2><p class="small muted">Write down the product, grade, unit, market, date and source together. Keep your notes consistent so you can spot meaningful changes instead of differences caused by packaging or quality.</p><button type="button" class="button button-gold" data-filter-target="Submit">Read the price-reporting guide</button></section>
               <section class="live-panel stack" data-live="prices" aria-live="polite" aria-labelledby="live-history">
           <div class="row row-between"><h2 id="live-history"><i class="fas fa-signal"></i> Recent records</h2><span class="live-status">Checking for live data…</span></div>
           <p class="small muted">This area fills in automatically with the newest reports when the DealzInfo server is online.</p>
           <div class="live-slot"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div>
-          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now. The examples on this page still show how everything works.</p></template>
+          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now.</p></template>
         </section>
         <section class="guide-section stack" aria-labelledby="how-history">
           <div class="section-head"><h2 id="how-history"><i class="fas fa-route"></i> How it works</h2><p class="section-copy">Three simple steps to get the most from this page.</p></div>
@@ -386,17 +332,13 @@
 
     <main id="main" class="section3" data-category="Alerts">
       <div class="wrap stack-lg">
-<section class="stack"><h1>Market alerts &amp; notes</h1><p class="muted">Learn what can move prices, how to read an alert and when to confirm a market quote.</p><div class="notice"><i class="fas fa-circle-info notice-icon"></i><span>This page contains static guidance examples; it does not send alerts or report live price movements.</span></div></section>
+<section class="stack"><h1>Market alerts &amp; notes</h1><p class="muted">Learn what can move prices, how to read an alert and when to confirm a market quote.</p><div class="notice"><i class="fas fa-circle-info notice-icon"></i><span>Live alerts are shown below when available.</span></div></section>
 <section class="card stack"><h2>How to use market alerts</h2><div class="grid grid-3"><article><h3>Check the context</h3><p class="small muted">A movement can reflect seasonality, transport, quality or a temporary shortage. Look for the commodity, market, unit and date together.</p></article><article><h3>Compare nearby markets</h3><p class="small muted">Ask more than one seller and compare equivalent quantities before travelling or buying in bulk.</p></article><article><h3>Confirm before acting</h3><p class="small muted">Prices change through the day. Verify any quote directly with a trader before making a purchase or business decision.</p></article></div></section>
-<section class="stack"><h2>Example market notes</h2><div class="grid grid-2">
-  <article class="card stack"><div class="row row-between"><span class="badge badge-warn">Supply watch</span><span class="tiny muted">Illustrative note</span></div><h3>Grain prices can shift around harvest periods</h3><p class="small muted">Harvest arrivals and storage costs influence availability. Check grain quality, moisture and whether the quote is per mudu, kilogram or bag.</p><a class="button button-outline button-sm" href="/dealzinfo/compare.html">Compare example prices</a></article>
-  <article class="card stack"><div class="row row-between"><span class="badge badge-gold">Freshness reminder</span><span class="tiny muted">Illustrative note</span></div><h3>Outdated quotations need a fresh check</h3><p class="small muted">A quote from an earlier market day may no longer reflect current conditions, especially for vegetables, fish and livestock.</p><a class="button button-outline button-sm" href="/dealzinfo/markets.html">Browse market guides</a></article>
-</div></section>
               <section class="live-panel stack" data-live="alerts" aria-live="polite" aria-labelledby="live-alerts">
           <div class="row row-between"><h2 id="live-alerts"><i class="fas fa-signal"></i> Live alerts</h2><span class="live-status">Checking for live data…</span></div>
           <p class="small muted">This area fills in automatically with the newest reports when the DealzInfo server is online.</p>
           <div class="live-slot"><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div><div class="skeleton" aria-hidden="true"></div></div>
-          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now. The examples on this page still show how everything works.</p></template>
+          <template><p class="small muted"><i class="fas fa-plug-circle-xmark"></i> Live data isn't available right now.</p></template>
         </section>
         <section class="guide-section stack" aria-labelledby="how-alerts">
           <div class="section-head"><h2 id="how-alerts"><i class="fas fa-route"></i> How it works</h2><p class="section-copy">Three simple steps to get the most from this page.</p></div>
@@ -423,12 +365,12 @@
         <section class="hero" style="margin-top: 200px; border-radius: 40px; padding: 0;">
           <div class="container" style="border-radius: 22px; padding: 3rem;">
           <h2 style="color:#f3ecec !important;">Start with the rate your provider confirms<span class="gold-text">with a practical guide</span></h2>
-          <p class="lead">If a provider quotes a rate of <strong>₦1,500 for US$1</strong>, a US$10 exchange would be approximately ₦15,000 before any fees. This is a made-up arithmetic example, not an exchange-rate quote.</p>
+          <p class="lead">Use the converter below to calculate an amount with a confirmed provider rate. The calculation does not include provider fees.</p>
           </div>
         </section>
 
         <section class="grid grid-3" aria-label="Currency exchange guidance">
-          <article class="card stack"><span class="head-icon"><i class="fas fa-calculator"></i></span><h2>Calculate the amount</h2><p class="small muted">Multiply the foreign-currency amount by the confirmed naira rate. Ask whether the provider quotes a buying rate or a selling rate.</p><p class="small"><strong>Example:</strong> foreign amount × agreed rate = estimated naira value before charges.</p></article>
+          <article class="card stack"><span class="head-icon"><i class="fas fa-calculator"></i></span><h2>Calculate the amount</h2><p class="small muted">Multiply the foreign-currency amount by the confirmed naira rate. Ask whether the provider quotes a buying rate or a selling rate.</p></article>
           <article class="card stack"><span class="head-icon"><i class="fas fa-receipt"></i></span><h2>Check every fee</h2><p class="small muted">A headline rate may exclude service fees, transfer charges or other costs. Compare the final amount you will receive, not just the displayed rate.</p></article>
           <article class="card stack"><span class="head-icon"><i class="fas fa-shield-halved"></i></span><h2>Use a trusted provider</h2><p class="small muted">Confirm the provider’s identity, transaction terms and receipt. Follow applicable financial rules and avoid exchanging money with unknown individuals.</p></article>
         </section>

@@ -341,6 +341,27 @@ a.card,
   text-decoration: none;
   display: block;
 }
+button.button {
+  font: inherit;
+  font-weight: 600;
+}
+button.card-interactive {
+  appearance: none;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dealz-featured-market-title {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.card-interactive > .small {
+  display: block;
+}
 a.card:hover,
 .card-interactive:hover {
   box-shadow: var(--shadow-elevated);
@@ -1298,11 +1319,17 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .day-dot { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: color-mix(in oklab, var(--primary) 14%, var(--card)); color: var(--primary); font-size: 0.75rem; }
 .day-dot.is-big { background: var(--gold); color: var(--gold-foreground); }
 .market-schedule-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-.market-schedule-card { display: grid; gap: 1rem; min-width: 0; }
+.market-schedule-card { display: grid; gap: 1rem; min-width: 0; border-width: 1px; transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease; }
+.market-schedule-card.is-open { border-color: color-mix(in oklab, var(--success) 32%, var(--border)); background: linear-gradient(145deg, color-mix(in oklab, var(--success) 8%, var(--card)), var(--card)); }
+.market-schedule-card.is-closed { border-color: color-mix(in oklab, var(--warning) 30%, var(--border)); background: linear-gradient(145deg, color-mix(in oklab, var(--warning) 7%, var(--card)), var(--card)); }
+.market-schedule-card.is-unavailable { border-color: var(--border); background: var(--card); }
+.market-schedule-card:hover { box-shadow: 0 10px 24px rgba(27, 38, 32, 0.08); }
 .market-schedule-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
 .market-schedule-heading h3 { margin: 0; font-size: 1.05rem; }
 .market-schedule-heading p { margin: 0.25rem 0 0; }
-.market-schedule-heading .badge { flex: 0 0 auto; max-width: 55%; white-space: normal; text-align: center; }
+.market-status { display: grid; justify-items: end; gap: 0.25rem; flex: 0 0 auto; max-width: 55%; }
+.market-status .badge { justify-self: end; max-width: 100%; white-space: nowrap; }
+.market-status-detail { text-align: right; line-height: 1.35; }
 .market-week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.3rem; }
 .market-week-day { display: grid; justify-items: center; gap: 0.25rem; padding: 0.45rem 0.1rem; border: 1px solid var(--border); border-radius: 0.65rem; background: var(--muted); color: var(--muted-foreground); font-size: 0.7rem; }
 .market-week-day.is-open { border-color: color-mix(in oklab, var(--primary) 38%, var(--border)); background: color-mix(in oklab, var(--primary) 9%, var(--card)); color: var(--primary); }
@@ -1320,7 +1347,9 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 @media (max-width: 620px) {
   .market-schedule-grid { grid-template-columns: 1fr; }
   .market-schedule-heading { flex-direction: column; }
-  .market-schedule-heading .badge { max-width: 100%; }
+  .market-status { justify-items: start; max-width: 100%; }
+  .market-status .badge { justify-self: start; }
+  .market-status-detail { text-align: left; }
 }
 .date-pill { display: grid; place-items: center; min-width: 3.6rem; padding: 0.4rem; border-radius: 0.6rem; background: var(--gold); color: var(--gold-foreground); font-weight: 700; font-size: 0.85rem; }
 .hours-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.2rem; max-width: 24rem; }
