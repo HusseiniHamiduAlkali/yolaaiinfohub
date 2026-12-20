@@ -6294,7 +6294,7 @@ function startServer(portToUse = PORT) {
   server.once('listening', () => {
     const liveServer = new WebSocketServer({ server, path: '/api/live' });
     liveServer.on('connection', (client) => {
-      const apiKey = process.env.GEMINI_API_KEY || process.env.VOICE_API_KEY;
+      const apiKey = process.env.GEMINI_API_KEY || process.env.VOICE_API_KEY || process.env.AI_API_KEY;
       if (!apiKey) {
         client.close(1011, 'Gemini API key is not configured');
         return;
