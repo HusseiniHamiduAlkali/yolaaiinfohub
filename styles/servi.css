@@ -689,6 +689,81 @@
     margin: 0 0 12px;
 }
 
+.page-content[data-profile-loading="true"] > :not(.profile-skeleton) {
+    display: none;
+}
+
+.profile-skeleton .skeleton {
+    display: block;
+    border-radius: 999px;
+    background: linear-gradient(100deg, #e8eee9 25%, #f5f7f5 45%, #e8eee9 65%);
+    background-size: 220% 100%;
+    animation: profile-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.profile-skeleton .skeleton-line {
+    width: 100%;
+    height: 12px;
+}
+
+.profile-skeleton .skeleton-crumb {
+    display: inline-block;
+    width: 88px;
+    margin-right: 12px;
+}
+
+.profile-skeleton .skeleton-avatar {
+    width: 76px;
+    height: 76px;
+    flex: 0 0 76px;
+    border-radius: 50%;
+}
+
+.profile-skeleton-identity {
+    display: grid;
+    flex: 1;
+    gap: 10px;
+}
+
+.profile-skeleton .skeleton-name { width: min(250px, 85%); height: 20px; }
+.profile-skeleton .skeleton-role { width: min(190px, 70%); }
+.profile-skeleton .skeleton-rating { width: min(280px, 95%); }
+.profile-skeleton-meta,
+.profile-skeleton-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.profile-skeleton-meta .skeleton-line { width: min(180px, 45%); }
+.profile-skeleton-tags .skeleton-line { width: 92px; height: 26px; }
+.profile-skeleton .skeleton-heading { width: 145px; height: 20px; margin-bottom: 16px; }
+.profile-skeleton .skeleton-short { width: 62%; }
+.profile-skeleton-contact {
+    display: grid;
+    gap: 14px;
+    padding: 22px;
+    border-radius: var(--radius-lg, 22px);
+    background: linear-gradient(160deg, #04322a, #064e3b);
+}
+
+.profile-skeleton-contact .skeleton {
+    background: linear-gradient(100deg, rgba(245, 240, 224, 0.2) 25%, rgba(245, 240, 224, 0.38) 45%, rgba(245, 240, 224, 0.2) 65%);
+    background-size: 220% 100%;
+}
+
+.profile-skeleton-contact .skeleton-heading { margin: 0 0 8px; }
+.profile-skeleton-contact .skeleton-button { height: 46px; border-radius: 999px; }
+
+@keyframes profile-skeleton-shimmer {
+    to { background-position: -220% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .profile-skeleton .skeleton { animation: none; }
+}
+
 .profile-hero { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
 .profile-hero .pro-name { font-size: 24px; }
 

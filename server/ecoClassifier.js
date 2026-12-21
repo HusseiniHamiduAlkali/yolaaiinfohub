@@ -48,7 +48,7 @@ function validateInput(body = {}) {
 
 async function classifyEcoWaste({
   body,
-  apiKey = process.env.GEMINI_API_KEY || process.env.AI_API_KEY,
+  apiKey = process.env.GEMINI_API_KEY,
   model = process.env.GEMINI_CLASSIFY_MODEL || 'gemini-3.6-flash',
   fallbackModel = process.env.GEMINI_CLASSIFY_FALLBACK_MODEL || 'gemini-3.5-flash',
   fetchImpl = fetch,

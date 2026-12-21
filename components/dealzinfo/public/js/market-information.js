@@ -1,18 +1,8 @@
 import { api } from "./api.js";
+import { DEALZ_MARKETS } from "./features/markets.js";
 import { el } from "./ui.js";
 
-export const DEALZ_MARKETS = [
-  { id: "mkt-girei-main", name: "Girei Main Market", area: "Girei", lga: "Girei", lat: 9.3392, lng: 12.55 },
-  { id: "mkt-song-main", name: "Song Main Market", area: "Song", lga: "Song", lat: 9.825, lng: 12.632 },
-  { id: "mkt-gombi-main", name: "Gombi Main Market", area: "Gombi", lga: "Gombi", lat: 10.167, lng: 12.741 },
-  { id: "mkt-ganye-main", name: "Ganye Main Market", area: "Ganye", lga: "Ganye", lat: 8.435, lng: 12.051 },
-  { id: "mkt-fufore-main", name: "Fufore Main Market", area: "Fufore", lga: "Fufore", lat: 9.222, lng: 12.65 },
-  { id: "mkt-shigari-fufore", name: "Shigari Market, Fufore", area: "Fufore", lga: "Fufore", lat: 9.19, lng: 12.72 },
-  { id: "mkt-gurin-fufore", name: "Gurin Market, Fufore", area: "Fufore", lga: "Fufore", lat: 9.15, lng: 12.77 },
-  { id: "mkt-jada-main", name: "Jada Main Market", area: "Jada", lga: "Jada", lat: 8.758, lng: 12.157 },
-  { id: "mkt-mayo-belwa-main", name: "Mayo-Belwa Main Market", area: "Mayo-Belwa", lga: "Mayo-Belwa", lat: 9.055, lng: 12.058 },
-  { id: "mkt-toungo-main", name: "Toungo Main Market", area: "Toungo", lga: "Toungo", lat: 8.12, lng: 12.045 },
-];
+export { DEALZ_MARKETS };
 
 export const GRAIN_MEASURE_OPTIONS = ["Kwano/mudu", "Kwanon-shaa", "Reza"];
 export const GRAIN_SACK_OPTIONS = ["Alaji Baba gana sacks", "Delta sacks", "Alaji mai gana sacks"];
@@ -108,10 +98,10 @@ function renderMarketCards(container, focusMarket) {
         el("span", { class: "badge badge-gold", text: "Market listing" }),
       ]),
       el("dl", { class: "dealz-market-details" }, [
-        el("div", {}, [el("dt", {}, [el("i", { class: "fas fa-location-dot", "aria-hidden": "true" }), " Area"]), el("dd", { text: market.area })]),
-        el("div", {}, [el("dt", {}, [el("i", { class: "fas fa-calendar-day", "aria-hidden": "true" }), " Market day"]), el("dd", { text: "Not confirmed" })]),
-        el("div", {}, [el("dt", {}, [el("i", { class: "fas fa-scale-balanced", "aria-hidden": "true" }), " Grain measure"]), el("dd", { text: `Not confirmed · ${GRAIN_MEASURE_OPTIONS.join(", ")}` })]),
-        el("div", {}, [el("dt", {}, [el("i", { class: "fas fa-sack-xmark", "aria-hidden": "true" }), " Grain sack type"]), el("dd", { text: `Not confirmed · ${GRAIN_SACK_OPTIONS.join(", ")}` })]),
+        el("div", {}, [el("dt", {}, [el("i", { class: "fas fa-location-dot", "aria-hidden": "true" }), " "]), el("dd", { text: market.area })]),
+        el("div", {}, [el("dt", {}, [el("i", { class: "fas fa-calendar-day", "aria-hidden": "true" }), " "]), el("dd", { text: "Not confirmed" })]),
+        el("div", {}, [el("dt", {}, [el("i", { class: "fas fa-scale-balanced", "aria-hidden": "true" }), " "]), el("dd", { text: `Not confirmed · ${GRAIN_MEASURE_OPTIONS.join(", ")}` })]),
+        el("div", {}, [el("dt", {}, [el("i", { class: "fas fa-sack-xmark", "aria-hidden": "true" }), " "]), el("dd", { text: `Not confirmed · ${GRAIN_SACK_OPTIONS.join(", ")}` })]),
       ]),
       el("p", { class: "tiny muted dealz-market-note", text: "Confirm market schedules, measures and sack types with traders. Map pin is approximate." }),
       el("div", { class: "dealz-market-actions" }, [button]),

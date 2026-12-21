@@ -11,6 +11,7 @@ import {
 } from "../public/js/market-information.js";
 import { CATALOG_COMMODITIES } from "../catalog-data.js";
 import { MARKETS } from "../server/seed-data.js";
+import { SAMPLE_MARKETS } from "../public/js/features/data.js";
 
 test("Dealz market information exposes exactly the requested markets and commodities", () => {
   assert.equal(DEALZ_MARKETS.length, 10);
@@ -48,6 +49,15 @@ test("Dealz market information exposes exactly the requested markets and commodi
   ]);
   assert.ok(DEALZ_COMMODITIES.every(({ id }) =>
     CATALOG_COMMODITIES.some((commodity) => commodity.id === id)));
+});
+
+test("the browser-only market guide has a static fallback when the API is offline", () => {
+  assert.deepEqual(
+    SAMPLE_MARKETS.map(({ id, name, area, lat, lng }) => ({ id, name, area, lat, lng })),
+    DEALZ_MARKETS.map(({ id, name, area, lat, lng }) => ({ id, name, area, lat, lng })),
+  );
+  assert.ok(SAMPLE_MARKETS.every((market) =>
+    Array.isArray(market.categories) && market.description && market.openingHours === "Not confirmed"));
 });
 
 test("price cards use the available matching commodity photos", () => {

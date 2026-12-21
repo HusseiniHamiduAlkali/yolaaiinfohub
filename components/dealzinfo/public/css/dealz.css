@@ -491,7 +491,7 @@ a.card:hover,
 }
 
 .muted {
-  color: var(--muted-foreground);
+  color: var(--muted-foreground) !important;
 }
 .small {
   font-size: 0.83rem;
@@ -766,7 +766,7 @@ th.num {
   color: var(--gold-foreground);
   border-radius: 0.8rem;
   padding: 0.7rem 0.9rem;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
 }
 .notice-error {
   background: color-mix(in oklab, var(--destructive) 12%, transparent);
@@ -998,8 +998,9 @@ main h2 {
 .dealz-price-card h2 { font-size: 1.15rem; }
 .dealz-market-card .card-head .badge { flex: none; }
 .dealz-market-details { display: grid; gap: .75rem; margin: 0; }
-.dealz-market-details > div { display: grid; grid-template-columns: minmax(7.5rem, .7fr) minmax(0, 1.3fr); gap: .75rem; padding-bottom: .65rem; border-bottom: 1px solid var(--border); }
-.dealz-market-details dt { display: flex; align-items: flex-start; gap: .4rem; color: var(--muted-foreground); font-size: .85rem; font-weight: 600; }
+/*.dealz-market-details > div { display: grid; grid-template-columns: minmax(7.5rem, .7fr) minmax(0, 1.3fr); gap: .75rem; padding-bottom: .65rem; border-bottom: 1px solid var(--border); }*/
+.dealz-market-details > div { display: flex; grid-template-columns: minmax(7.5rem, .7fr) minmax(0, 1.3fr); gap: .75rem; padding-bottom: .65rem; border-bottom: 1px solid var(--border); }
+.dealz-market-details dt { display: flex; align-items: flex-start; gap: .4rem; color: var(--muted-foreground); font-size: .85rem; font-weight: 600; margin-top: 2px; }
 .dealz-market-details dt i { width: 1rem; padding-top: .2rem; color: var(--primary); text-align: center; }
 .dealz-market-details dd { margin: 0; font-size: .9rem; }
 .dealz-market-note { margin: 0; }
@@ -1311,7 +1312,7 @@ kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 
 .fx-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
 .fx-card { display: grid; gap: 0.6rem; }
 .fx-flag { font-size: 2rem; line-height: 1; }
-.fx-input { font-size: 1.35rem; font-weight: 700; }
+.fx-input { font-size: 1.35rem; font-weight: 700; border-width: thin;}
 @media (max-width: 760px) { .fx-grid { grid-template-columns: 1fr; } }
 
 /* calendar + hours */

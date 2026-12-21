@@ -39,8 +39,8 @@ function safeTranslationError(error) {
 }
 
 async function requestTranslations(texts, language, { retries = 3 } = {}) {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
-  if (!apiKey) throw new Error('GEMINI_API_KEY or AI_API_KEY is required');
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error('GEMINI_API_KEY is required');
   const target = LANGUAGE_LABELS[language];
   if (!target) throw new Error('Unsupported target language: ' + language);
   const model = process.env.GEMINI_DEFAULT_MODEL || process.env.DEFAULT_CHAT_MODEL || 'gemini-3.6-flash';

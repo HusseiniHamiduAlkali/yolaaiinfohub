@@ -49,7 +49,7 @@ The main app serves EcoInfo reference data on its default API port (`4000`), usi
 JSON files in `components/ecoinfo/data/` for public reads and
 `Data/ecoinfo-reports.json` for report persistence.
 AI classification is also handled by the main API at `POST /api/classify`; configure
-`GEMINI_API_KEY` (or `AI_API_KEY`) on that server to enable photo and text classification.
+`GEMINI_API_KEY` on that server to enable photo and text classification.
 It uses the same Gemini 3.6 Flash model as normal chat by default, retries temporary
 provider overloads, and falls back to Gemini 3.5 Flash if needed. Set
 `GEMINI_CLASSIFY_MODEL` or `GEMINI_CLASSIFY_FALLBACK_MODEL` to override either model.

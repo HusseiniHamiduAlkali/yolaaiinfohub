@@ -66,7 +66,9 @@ the features being tested. Common settings include:
 - `MONGO_URI` — MongoDB connection string
 - `SESSION_SECRET` and `JWT_SECRET` — session and token secrets
 - `FRONTEND_URL` and `CORS_ORIGINS` — deployed frontend/origin settings
-- `GEMINI_API_KEY` or `AI_API_KEY` — AI features
+- `GEMINI_API_KEY` — Gemini chat, transcription, translation, and classification
+- `GEMINI_LIVE_API_KEY` and `GEMINI_LIVE_MODEL` — Gemini Live calls
+- `OPENAI_API_KEY` — OpenAI chat models
 - `OPEN_ROUTER_API_KEY` — OpenRouter free models in the chat
 - `MAPS_API_KEY` — Google Maps features
 - Enable the Google Geocoding API for `MAPS_API_KEY` to provide a readable
@@ -95,7 +97,7 @@ translations when English is unchanged. If English changes, it removes the
 now-stale language variants and generates new ones in the background. Deleting
 a record removes all of its language variants with it.
 
-Set `GEMINI_API_KEY` (or `AI_API_KEY`) in the deployed server environment. The
+Set `GEMINI_API_KEY` in the deployed server environment. The
 optional `AUTO_TRANSLATION_LANGUAGES` setting accepts a comma-separated subset;
 when omitted, all seven non-English languages are generated. The Community and
 ServiInfo admin editors also have a **Generate translations** button to retry

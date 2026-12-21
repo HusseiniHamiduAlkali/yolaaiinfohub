@@ -545,8 +545,7 @@ function handoffMapRouteToParent(route) {
 async function completeChatRequest(requestBody, aiMsg, bodyEl, thread) {
   const controller = new AbortController();
   state.currentAbort = controller;
-  const sendButton = $('#send-btn');
-  if (sendButton) sendButton.disabled = true;
+  updateSendButton(true);
   let mapRoute = null;
 
   try {
@@ -612,42 +611,64 @@ async function completeChatRequest(requestBody, aiMsg, bodyEl, thread) {
     if (aiMsg.mapRoute) appendMapRouteMetrics(bodyEl, aiMsg.mapRoute);
     aiMsg.status = 'complete';
   } catch (err) {
-    console.error(err);
-    aiMsg.status = 'error';
-    if (err.provider === 'gemini' && err.modelUnavailable) {
-      const modelSelect = $('#model-select');
-      const selectedModel = Array.from(modelSelect?.options || []).find((option) => option.value === requestBody.model);
-      const modelName = selectedModel?.textContent.trim() || 'The selected Gemini model';
-      const message = `${modelName} is temporarily unavailable due to high demand. Choose another model to continue.`;
-      aiMsg.content = `⚠️ ${message}`;
+    if (controller.signal.aborted || err?.name === 'AbortError') {
+      aiMsg.status = 'cancelled';
+      if (!aiMsg.content) {
+        aiMsg.content = 'Response stopped.';
+      } else {
+        aiMsg.content += '\n\n_Response stopped._';
+      }
       bodyEl.innerHTML = renderMarkdown(aiMsg.content);
-      showToast(message);
-    } else if (err.provider === 'openrouter' && err.quotaExceeded) {
-      const message = 'OpenRouter free-model quota or rate limit reached. Switch to another free model and try again later.';
-      aiMsg.content = `⚠️ ${message}`;
-      bodyEl.innerHTML = renderMarkdown(aiMsg.content);
-      showToast(message);
     } else {
-      const message = getFriendlyErrorMessage(err);
-      aiMsg.content = `⚠️ ${message}`;
-      bodyEl.innerHTML = renderMarkdown(aiMsg.content);
-      showToast(message);
+      console.error(err);
+      aiMsg.status = 'error';
+      if (err.provider === 'gemini' && err.modelUnavailable) {
+        const modelSelect = $('#model-select');
+        const selectedModel = Array.from(modelSelect?.options || []).find((option) => option.value === requestBody.model);
+        const modelName = selectedModel?.textContent.trim() || 'The selected Gemini model';
+        const message = `${modelName} is temporarily unavailable due to high demand. Choose another model to continue.`;
+        aiMsg.content = `⚠️ ${message}`;
+        bodyEl.innerHTML = renderMarkdown(aiMsg.content);
+        showToast(message);
+      } else if (err.provider === 'openrouter' && err.quotaExceeded) {
+        const message = 'OpenRouter free-model quota or rate limit reached. Switch to another free model and try again later.';
+        aiMsg.content = `⚠️ ${message}`;
+        bodyEl.innerHTML = renderMarkdown(aiMsg.content);
+        showToast(message);
+      } else {
+        const message = getFriendlyErrorMessage(err);
+        aiMsg.content = `⚠️ ${message}`;
+        bodyEl.innerHTML = renderMarkdown(aiMsg.content);
+        showToast(message);
+      }
     }
   } finally {
-    state.currentAbort = null;
-    if (sendButton) sendButton.disabled = false;
+    if (state.currentAbort === controller) state.currentAbort = null;
+    updateSendButton(false);
     if (aiMsg.status === 'loading') aiMsg.status = 'complete';
     thread.updatedAt = Date.now();
     saveThreads();
     renderThreads();
     renderActive();
-    if (state.liveCall.active && aiMsg.content && !aiMsg.content.startsWith('⚠️')) {
+    if (aiMsg.status === 'complete' && state.liveCall.active && aiMsg.content && !aiMsg.content.startsWith('⚠️')) {
       speakAndContinue(aiMsg.content);
     }
-    if (mapRoute && aiMsg.content && !aiMsg.content.startsWith('⚠️')) {
+    if (aiMsg.status === 'complete' && mapRoute && aiMsg.content && !aiMsg.content.startsWith('⚠️')) {
       handoffMapRouteToParent(mapRoute);
     }
   }
+}
+
+function updateSendButton(isSending) {
+  const button = $('#send-btn');
+  if (!button) return;
+  button.classList.toggle('is-cancel', isSending);
+  button.title = isSending ? 'Stop generating' : 'Send';
+  button.setAttribute('aria-label', isSending ? 'Stop generating' : 'Send');
+  const sendIcon = button.querySelector('[data-send-icon]');
+  const stopIcon = button.querySelector('[data-stop-icon]');
+  if (sendIcon) sendIcon.hidden = isSending;
+  if (stopIcon) stopIcon.hidden = !isSending;
 }
 
 function toggleStar(msgId) {
@@ -1299,13 +1320,9 @@ function handleLiveMessage(lc, rawData) {
     return;
   }
   if (message.type === 'live-ready') {
-    // The backend enforces the actual model. This local value only keeps the
-    // setup payload valid if an older backend is used during local development.
-    const configuredModel = window.AI_LIVE_MODEL || 'gemini-4-live';
-    const model = configuredModel.startsWith('models/') ? configuredModel : `models/${configuredModel}`;
     const setupPayload = {
       setup: {
-        model,
+        model: 'models/gemini-4-live',
         generationConfig: {
           responseModalities: ['AUDIO'],
           // Gemini 4 Live supports background reasoning. Keep it at the lowest
@@ -1786,11 +1803,13 @@ function wireEvents() {
 
   $('#composer')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    sendMessage();
+    if (state.currentAbort) state.currentAbort.abort();
+    else sendMessage();
   });
   $('#send-btn')?.addEventListener('click', (e) => {
     e.preventDefault();
-    sendMessage();
+    if (state.currentAbort) state.currentAbort.abort();
+    else sendMessage();
   });
   const input = $('#input');
   input?.addEventListener('input', () => autoGrow(input));

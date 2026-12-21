@@ -519,7 +519,7 @@ app.post('/api/send-email', async (req, res) => {
 
 app.post('/api/transcribe', async (req, res) => {
   try {
-    const apiKey = process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return res.status(500).json({ error: 'Gemini API key not configured' });
     }
@@ -713,7 +713,7 @@ app.post('/api/tts', (req, res) => {
 
 app.post('/api/voice-call', async (req, res) => {
   try {
-    const voiceApiKey = process.env.VOICE_API_KEY || process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
+    const voiceApiKey = process.env.GEMINI_API_KEY;
     const section = String(req.body?.section || req.query?.section || 'general');
 
     if (!voiceApiKey) {
@@ -835,7 +835,7 @@ app.post('/api/translate', async (req, res) => {
       return res.status(400).json({ error: 'Missing text' });
     }
 
-    const API_KEY = process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
+    const API_KEY = process.env.GEMINI_API_KEY;
     if (!API_KEY) {
       return res.status(500).json({ error: 'Translation API key not configured' });
     }
@@ -1001,10 +1001,10 @@ app.use((req, res, next) => {
 app.post('/api/gemini', async (req, res) => {
   try {
     let { model, contents } = req.body;
-    const API_KEY = process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
+    const API_KEY = process.env.GEMINI_API_KEY;
     
     if (!API_KEY) {
-      console.error('GEMINI_API_KEY or AI_API_KEY not set in environment');
+      console.error('GEMINI_API_KEY not set in environment');
       return res.status(500).json({ error: 'API key not configured' });
     }
     
@@ -1827,7 +1827,7 @@ async function handleOpenAIChat(req, res, model, messages, mapContext = {}) {
 
 // ============ GEMINI HANDLER ============
 async function handleGeminiChat(req, res, model, messages, mapContext = {}) {
-  const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.AI_API_KEY;
+  const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
   if (!GEMINI_API_KEY) {
     console.error('GEMINI_API_KEY not set in environment');
@@ -2651,7 +2651,7 @@ async function populateMissingLocalizedValues(model, item) {
 }
 
 function isAutomaticTranslationConfigured() {
-  return AUTO_TRANSLATION_LANGUAGES.length > 0 && Boolean(process.env.GEMINI_API_KEY || process.env.AI_API_KEY);
+  return AUTO_TRANSLATION_LANGUAGES.length > 0 && Boolean(process.env.GEMINI_API_KEY);
 }
 
 function scheduleLocalizedValues(model, item, label) {
@@ -3641,7 +3641,7 @@ app.post('/api/admin/content/community/:id/translate', requireContentAdmin, asyn
     const item = await CommunityContent.findById(req.params.id);
     if (!item) return res.status(404).json({ error: 'Community record not found' });
     if (!scheduleLocalizedValues(CommunityContent, item, 'community content')) {
-      return res.status(503).json({ error: 'Automatic translation is not configured. Add GEMINI_API_KEY or AI_API_KEY to the server environment.' });
+      return res.status(503).json({ error: 'Automatic translation is not configured. Add GEMINI_API_KEY to the server environment.' });
     }
     res.status(202).json({ success: true, translationsQueued: true });
   } catch (error) {
@@ -3832,7 +3832,7 @@ app.post('/api/admin/content/schools/:id/translate', requireContentAdmin, async 
     const item = await ContentItem.findOne({ _id: req.params.id, category: 'school' });
     if (!item) return res.status(404).json({ error: 'School not found' });
     if (!scheduleLocalizedValues(ContentItem, item, 'school content')) {
-      return res.status(503).json({ error: 'Automatic translation is not configured. Add GEMINI_API_KEY or AI_API_KEY to the server environment.' });
+      return res.status(503).json({ error: 'Automatic translation is not configured. Add GEMINI_API_KEY to the server environment.' });
     }
     res.status(202).json({ success: true, translationsQueued: true });
   } catch (error) {
@@ -4827,7 +4827,7 @@ app.post('/api/admin/content/professionals/:id/translate', requireContentAdmin, 
     const professional = await Professional.findById(req.params.id);
     if (!professional) return res.status(404).json({ error: 'Professional not found' });
     if (!scheduleLocalizedValues(Professional, professional, 'professional listing')) {
-      return res.status(503).json({ error: 'Automatic translation is not configured. Add GEMINI_API_KEY or AI_API_KEY to the server environment.' });
+      return res.status(503).json({ error: 'Automatic translation is not configured. Add GEMINI_API_KEY to the server environment.' });
     }
     res.status(202).json({ success: true, translationsQueued: true });
   } catch (error) {
@@ -6294,16 +6294,16 @@ function startServer(portToUse = PORT) {
   server.once('listening', () => {
     const liveServer = new WebSocketServer({ server, path: '/api/live' });
     liveServer.on('connection', (client) => {
-      const apiKey = process.env.GEMINI_API_KEY || process.env.VOICE_API_KEY || process.env.AI_API_KEY;
+      const apiKey = process.env.GEMINI_LIVE_API_KEY;
       if (!apiKey) {
-        client.close(1011, 'Gemini API key is not configured');
+        client.close(1011, 'Gemini Live API key is not configured');
         return;
       }
 
       // The browser must not decide which billed Live model the service uses.
       // Keep the allow-list tight so a malformed client payload cannot select an
       // unavailable or unintended model.
-      const requestedLiveModel = String(process.env.AI_LIVE_MODEL || process.env.GEMINI_LIVE_MODEL || process.env.VOICE_MODEL || 'gemini-4-live')
+      const requestedLiveModel = String(process.env.GEMINI_LIVE_MODEL || 'gemini-4-live')
         .trim()
         .replace(/^models\//, '');
       const supportedLiveModels = new Set(['gemini-4-live']);
@@ -6540,7 +6540,7 @@ function startServer(portToUse = PORT) {
             if (message.toolResponse) return;
             if (message.setup) {
               // The backend owns the production model selection. This also lets
-              // Render's AI_LIVE_MODEL take effect without a frontend deploy.
+              // Render's GEMINI_LIVE_MODEL takes effect without a frontend deploy.
               const knowledgeDocument = readLocalKnowledgeBase().docs.find(
                 (document) => document.path === 'details/En/yola-adamawa-knowledge.txt'
               );

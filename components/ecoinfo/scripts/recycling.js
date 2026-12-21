@@ -66,10 +66,10 @@ function render() {
           <span class="pill ${c.pays ? "pill-gold" : ""}">${c.pays === null ? "No payment info" : c.pays ? "PAID" : "FREE"}</span>
         </div>
         <p class="small muted centre-card__distance">${escapeHtml(c.type)} · ${c.distance === null ? "Distance unavailable" : `${c.distance.toFixed(1)} km away`}</p>
-        <p class="centre-card__address">${escapeHtml(c.address)}</p>
         <div class="centre-card__materials">
           ${c.materials.map((m) => `<span class="pill">${escapeHtml(m)}</span>`).join("")}
         </div>
+        <p class="centre-card__address small muted"><i class="fas fa-location-dot"></i> ${escapeHtml(c.address)}</p>
         <p class="small muted centre-card__hours"><i class="fas fa-clock"></i> ${escapeHtml(c.hours)}</p>
         <p class="small centre-card__notes">${escapeHtml(c.notes)}</p>
         <div class="hero-actions centre-card__actions">

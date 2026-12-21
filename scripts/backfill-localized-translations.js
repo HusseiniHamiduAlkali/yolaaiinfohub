@@ -50,7 +50,7 @@ function parseArguments(argv) {
 async function run() {
   const options = parseArguments(process.argv.slice(2));
   if (!process.env.MONGO_URI) throw new Error('MONGO_URI is required');
-  if (!process.env.GEMINI_API_KEY && !process.env.AI_API_KEY) throw new Error('GEMINI_API_KEY or AI_API_KEY is required');
+  if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is required');
   await mongoose.connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 10000 });
   try {
     const [community, content, professionals] = await Promise.all([

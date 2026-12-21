@@ -105,8 +105,8 @@ async function run() {
   const write = process.argv.includes('--write');
   const languageArg = process.argv.find(value => value.startsWith('--languages='));
   const languages = parseLanguages(languageArg && languageArg.split('=').slice(1).join('='));
-  if (write && !process.env.GEMINI_API_KEY && !process.env.AI_API_KEY) {
-    throw new Error('GEMINI_API_KEY or AI_API_KEY is required when using --write');
+  if (write && !process.env.GEMINI_API_KEY) {
+    throw new Error('GEMINI_API_KEY is required when using --write');
   }
   const { files, values } = collectSourceTexts();
   const catalogue = readCatalogue();

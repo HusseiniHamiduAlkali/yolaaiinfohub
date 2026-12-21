@@ -56,7 +56,7 @@
     "name": "MAUTECH Community Compost Site",
     "type": "Composting",
     "materials": ["organic", "food waste", "garden"],
-    "address": "Modibbo Adama University perimeter, Girei Road",
+    "address": "MAU perimeter, Girei Road",
     "lat": 9.3487,
     "lon": 12.5001,
     "hours": "Mon–Sat, 7:00 – 15:00",
@@ -87,14 +87,14 @@
     "lon": 12.4934,
     "hours": "Tue, Thu, Sat, 9:00 – 15:00",
     "phone": "+234 800 000 0007",
-    "pays": false,
+    "pays": true,
     "notes": "Wearable clothing is redistributed; worn fabric becomes industrial rags."
   },
   {
     "id": "yola-hazard",
     "name": "Specialist Hazardous Waste Intake",
     "type": "Hazardous",
-    "materials": ["hazardous", "medical", "chemical", "paint"],
+    "materials": ["medical", "chemical", "paint"],
     "address": "Federal Medical Centre service gate, Yola",
     "lat": 9.2273,
     "lon": 12.4602,
@@ -113,7 +113,7 @@
     "lon": null,
     "hours": "Not provided",
     "phone": null,
-    "pays": null,
+    "pays": false,
     "notes": "Licensed waste management service specializing in domestic waste collection and disposal in Yola."
   },
   {
@@ -126,7 +126,7 @@
     "lon": null,
     "hours": "Not provided",
     "phone": null,
-    "pays": null,
+    "pays": true,
     "notes": "Specialized service for collecting and recycling plastic waste materials throughout Yola metropolitan area."
   },
   {
@@ -139,7 +139,7 @@
     "lon": null,
     "hours": "Not provided",
     "phone": null,
-    "pays": null,
+    "pays": false,
     "notes": "Professional metal waste collection service focusing on scrap metal recycling and responsible disposal in Yola region."
   },
   {
@@ -152,7 +152,7 @@
     "lon": null,
     "hours": "Not provided",
     "phone": null,
-    "pays": null,
+    "pays": true,
     "notes": "Plastic recycling facility in Yola specializing in processing and recycling plastics and polythene materials."
   },
   {
@@ -165,7 +165,7 @@
     "lon": null,
     "hours": "Not provided",
     "phone": null,
-    "pays": null,
+    "pays": true,
     "notes": "Professional industrial and commercial waste recycling services with eco-friendly practices and sustainable disposal methods."
   },
   {
@@ -178,7 +178,7 @@
     "lon": null,
     "hours": "Not provided",
     "phone": null,
-    "pays": null,
+    "pays": false,
     "notes": "Recycling company providing industrial and commercial waste processing services with a commitment to environmental sustainability and waste resource recovery in Adamawa."
   }
 ]

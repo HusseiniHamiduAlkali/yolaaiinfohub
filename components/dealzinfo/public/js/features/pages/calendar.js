@@ -12,6 +12,7 @@ export default async function calendar(mount) {
 
   const cards = el("div", { class: "market-schedule-grid" }, markets.map((m) => {
     const h = schedule[m.id] || {};
+    const hasSchedule = Array.isArray(h.days);
     const status = openStatus(h);
     const statusClass = status.open === true ? "is-open" : status.open === false ? "is-closed" : "is-unavailable";
     return el("article", { class: `card market-schedule-card ${statusClass}` }, [
@@ -28,7 +29,7 @@ export default async function calendar(mount) {
           status.detail && el("span", { class: "market-status-detail tiny muted", text: status.detail }),
         ]),
       ]),
-      el("div", {
+      hasSchedule && el("div", {
         class: "market-week-grid",
         role: "list",
         "aria-label": `Weekly schedule for ${m.name}`,
@@ -46,6 +47,7 @@ export default async function calendar(mount) {
           el("span", { class: "market-week-day-mark", "aria-hidden": "true" }, [icon(isMainDay ? "star" : isOpen ? "check" : "minus")]),
         ]);
       })),
+      !hasSchedule && el("p", { class: "tiny muted", text: "Weekly market days have not been confirmed." }),
       el("div", { class: "market-schedule-details" }, [
         el("p", { class: "small" }, [icon("clock"), ` Hours: ${h.open || "?"}–${h.close || "?"}`]),
         el("p", { class: "small" }, [icon("users"), ` Busy: ${h.busy || "Not known"}`]),

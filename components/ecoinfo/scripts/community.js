@@ -31,7 +31,7 @@ const EVENTS = [
   { name: "Karewa channel clean-up", date: nextWeekday(6, 7), place: "Karewa GRA, Jimeta", host: "Green Yola Volunteers", spots: 40 },
   { name: "Campus plastic drive", date: nextWeekday(3, 10), place: "MAUTECH main gate", host: "MAUTECH Eco Club", spots: 60 },
   { name: "Market sorting workshop", date: nextWeekday(2, 15), place: "Yola Main Market hall", host: "ADSEPA outreach", spots: 25 },
-  { name: "Tree planting — Doubeli", date: nextWeekday(6, 21), place: "Doubeli primary school", host: "Adamawa Green Trust", spots: 80 },
+  { name: "Doubeli tree planting", date: nextWeekday(6, 21), place: "Doubeli primary school", host: "Adamawa Green Trust", spots: 80 },
 ];
 
 function nextWeekday(dow, minDays) {
@@ -46,12 +46,12 @@ function renderEvents() {
   const joined = store.get("joined-events", []);
   $("#events").innerHTML = EVENTS.map(
     (e, i) => `<article class="card card-hover" style="padding:22px">
-      <div class="eyebrow">${fmtDate(e.date, { weekday: "long", day: "numeric", month: "long" })}</div>
-      <h3 style="margin:.5rem 0 .2rem">${escapeHtml(e.name)}</h3>
+      <div class="pill" style="align-self: end;">${fmtDate(e.date, { weekday: "short", day: "numeric", month: "short" })}</div>
+      <h3 style="margin:.5rem 0 .9rem; text-wrap: nowrap;">${escapeHtml(e.name)}</h3>
       <p class="small muted" style="margin:0">${escapeHtml(e.place)} · hosted by ${escapeHtml(e.host)}</p>
       <p class="small" style="margin:.6rem 0">${e.spots - (joined.includes(i) ? 1 : 0)} volunteer spots left · 8:00 AM start</p>
-      <button class="btn ${joined.includes(i) ? "btn-ghost" : "btn-gold"} btn-sm" data-i="${i}">
-        ${joined.includes(i) ? "You're signed up ✓" : "Join clean-up"}
+      <button style="text-wrap: nowrap;" class="btn ${joined.includes(i) ? "btn-ghost" : "btn-gold"} btn-sm" data-i="${i}">
+        ${joined.includes(i) ? "You're signed up ✓" : "Join community service"}
       </button>
     </article>`,
   ).join("");

@@ -694,6 +694,69 @@ test('ServiInfo keeps static cards and marks database fetch failures', async () 
   assert.equal(unavailable.containers[1].innerHTML, 'STATIC ELECTRICAL CARD');
 });
 
+test('ServiInfo profile keeps its skeleton visible until the selected profile loads', async () => {
+  const profileHtml = fs.readFileSync(path.join(__dirname, '../components/serviinfo/servi-profile.html'), 'utf8');
+  const inlineScript = Array.from(profileHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)).pop()[1];
+  assert.match(profileHtml, /class="profile-skeleton" role="status"/);
+  const requests = [];
+  const attributes = { 'data-profile-loading': 'true', 'aria-busy': 'true' };
+  const main = {
+    innerHTML: 'PROFILE SKELETON',
+    addEventListener() {},
+    removeAttribute(name) { delete attributes[name]; },
+    setAttribute(name, value) { attributes[name] = value; }
+  };
+  const description = { setAttribute() {} };
+  const context = {
+    URLSearchParams,
+    document: {
+      title: '',
+      querySelector(selector) {
+        if (selector === '.page-content') return main;
+        if (selector === 'meta[name="description"]') return description;
+        return null;
+      }
+    },
+    fetch(url) {
+      return new Promise(resolve => requests.push({ url, resolve }));
+    },
+    localStorage: { getItem() { return 'en'; } },
+    location: { pathname: '/components/serviinfo/servi-profile.html', search: '?slug=selected-professional' },
+    window: {
+      getApiBase() { return 'https://api.example.test'; },
+      getAppLanguage() { return 'en'; },
+      serviAvailability: { isAvailable() { return true; } }
+    }
+  };
+
+  vm.runInNewContext(inlineScript, context);
+  assert.match(requests[0].url, /\/selected-professional\?/);
+  assert.equal(main.innerHTML, 'PROFILE SKELETON');
+  assert.deepEqual(attributes, { 'data-profile-loading': 'true', 'aria-busy': 'true' });
+
+  requests[0].resolve({
+    ok: true,
+    json: async () => ({
+      item: {
+        displayName: 'Selected Professional',
+        profession: 'Plumber',
+        category: 'Home Services',
+        slug: 'selected-professional',
+        areas: []
+      }
+    })
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests.length, 2);
+  assert.equal(main.innerHTML, 'PROFILE SKELETON');
+
+  requests[1].resolve({ ok: true, json: async () => ({ items: [] }) });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(attributes['data-profile-loading'], undefined);
+  assert.equal(attributes['aria-busy'], 'false');
+  assert.match(main.innerHTML, /Selected Professional/);
+});
+
 test('ServiInfo makes only one API request and keeps static cards when it fails', async () => {
   const calls = [];
   const loaded = runServi(async url => {

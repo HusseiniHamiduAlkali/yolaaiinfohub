@@ -5,30 +5,48 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const serviceWorkerSource = fs.readFileSync(path.join(__dirname, '../sw.js'), 'utf8');
+const cacheName = serviceWorkerSource.match(/const CACHE_NAME = '([^']+)'/)[1];
+const runtimeCacheName = serviceWorkerSource.match(/const RUNTIME_CACHE = '([^']+)'/)[1];
 
 function createServiceWorker(fetch) {
   const listeners = {};
-  const cachedResponses = new Map();
-  const cache = {
-    async match(request) {
-      return cachedResponses.get(request.url);
-    },
-    async put(request, response) {
-      cachedResponses.set(request.url, response);
-    },
-    async keys() {
-      return Array.from(cachedResponses.keys());
-    },
-    async delete(url) {
-      return cachedResponses.delete(url);
-    }
+  const cacheStores = new Map();
+  const requestUrl = (request) => typeof request === 'string'
+    ? new URL(request, 'https://app.example.test').href
+    : request.url;
+  const cacheFor = (name) => {
+    if (cacheStores.has(name)) return cacheStores.get(name);
+    const responses = new Map();
+    const cache = {
+      responses,
+      async match(request) {
+        return responses.get(requestUrl(request));
+      },
+      async put(request, response) {
+        responses.set(requestUrl(request), response);
+      },
+      async keys() {
+        return Array.from(responses.keys());
+      },
+      async delete(url) {
+        return responses.delete(url);
+      }
+    };
+    cacheStores.set(name, cache);
+    return cache;
   };
+  const cachedResponses = cacheFor(runtimeCacheName).responses;
+  const precachedResponses = cacheFor(cacheName).responses;
   const caches = {
-    async open() {
-      return cache;
+    async open(name) {
+      return cacheFor(name);
     },
     async match(url) {
-      return cachedResponses.get(url);
+      for (const cache of cacheStores.values()) {
+        const response = await cache.match(url);
+        if (response) return response;
+      }
+      return undefined;
     }
   };
 
@@ -70,7 +88,7 @@ function createServiceWorker(fetch) {
     return event;
   }
 
-  return { cachedResponses, dispatchFetch };
+  return { cachedResponses, precachedResponses, dispatchFetch };
 }
 
 function response(label) {
@@ -110,6 +128,44 @@ test('static files prefer the network and fall back to cached content offline', 
   await offlineRequest.lifetime;
 });
 
+test('pre-cached DealzInfo modules are served offline before their first visit', async () => {
+  const worker = createServiceWorker(async () => {
+    throw new Error('offline');
+  });
+  const url = 'https://app.example.test/components/dealzinfo/public/js/features/pages/calendar.js';
+  worker.precachedResponses.set(url, response('pre-cached calendar'));
+
+  const offlineRequest = worker.dispatchFetch(url);
+
+  assert.equal((await offlineRequest.response).label, 'pre-cached calendar');
+  await offlineRequest.lifetime;
+});
+
+test('the offline manifest contains the complete DealzInfo module and photo directories', () => {
+  const manifest = serviceWorkerSource.match(/const ASSETS_TO_CACHE = \[([\s\S]*?)\];/)[1];
+  const assets = new Set([...manifest.matchAll(/'([^']+)'/g)].map(([, asset]) => asset));
+  const repositoryRoot = path.join(__dirname, '..');
+  const filesUnder = (directory) => fs.readdirSync(directory, { withFileTypes: true })
+    .flatMap((entry) => {
+      const file = path.join(directory, entry.name);
+      return entry.isDirectory() ? filesUnder(file) : [file];
+    });
+  const assetRoots = [
+    ['components/dealzinfo/public/js', (file) => file.endsWith('.js')],
+    ['components/dealzinfo/public/img/items', (file) => /\.(?:png|jpe?g|webp)$/i.test(file)],
+  ];
+
+  for (const [root, isIncludedAsset] of assetRoots) {
+    const files = filesUnder(path.join(repositoryRoot, root))
+      .filter(isIncludedAsset)
+      .map((file) => `/${path.relative(repositoryRoot, file).split(path.sep).join('/')}`);
+    for (const file of files) assert.ok(assets.has(file), `${file} should be pre-cached`);
+  }
+  for (const asset of ['/index.html', '/templates/dealz.html', '/components/dealzinfo.js']) {
+    assert.ok(assets.has(asset), `${asset} should be pre-cached`);
+  }
+});
+
 test('API requests bypass the service-worker cache', async () => {
   let fetchCount = 0;
   const worker = createServiceWorker(async () => {
@@ -124,19 +180,49 @@ test('API requests bypass the service-worker cache', async () => {
   assert.equal(worker.cachedResponses.size, 0);
 });
 
-test('HTML navigation remains network-first and is not stored in the static cache', async () => {
+test('the app shell navigation is available offline after being cached', async () => {
   let fetchCount = 0;
+  let online = true;
   const worker = createServiceWorker(async () => {
+    if (!online) throw new Error('offline');
     fetchCount += 1;
     return response('html');
   });
-  const event = worker.dispatchFetch('https://app.example.test/index.html', {
+
+  const onlineRequest = worker.dispatchFetch('https://app.example.test/index.html', {
     mode: 'navigate',
     destination: 'document',
     accept: 'text/html'
   });
 
-  assert.equal((await event.response).label, 'html');
+  assert.equal((await onlineRequest.response).label, 'html');
+  await onlineRequest.lifetime;
   assert.equal(fetchCount, 1);
-  assert.equal(worker.cachedResponses.size, 0);
+
+  online = false;
+  const offlineRequest = worker.dispatchFetch('https://app.example.test/', {
+    mode: 'navigate',
+    destination: 'document',
+    accept: 'text/html'
+  });
+  assert.equal((await offlineRequest.response).label, 'html');
+  await offlineRequest.lifetime;
+});
+
+test('the DealzInfo template fragment is available offline after being cached', async () => {
+  let online = true;
+  const worker = createServiceWorker(async () => {
+    if (!online) throw new Error('offline');
+    return response('dealz-template');
+  });
+  const url = 'https://app.example.test/templates/dealz.html';
+
+  const onlineRequest = worker.dispatchFetch(url);
+  assert.equal((await onlineRequest.response).label, 'dealz-template');
+  await onlineRequest.lifetime;
+
+  online = false;
+  const offlineRequest = worker.dispatchFetch(url);
+  assert.equal((await offlineRequest.response).label, 'dealz-template');
+  await offlineRequest.lifetime;
 });

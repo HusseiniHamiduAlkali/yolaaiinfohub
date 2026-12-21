@@ -1,7 +1,5 @@
 
 // Voice calls are proxied through the backend so the Gemini key stays server-side.
-window.VOICE_API_KEY = window.VOICE_API_KEY || window.GEMINI_API_KEY || window.GEMINI_LIVE_API_KEY || null;
-window.AI_LIVE_MODEL = window.AI_LIVE_MODEL || 'gemini-4-live';
 
 // Voice Call Manager
 window.VoiceCallManager = window.VoiceCallManager || {
@@ -17,11 +15,6 @@ window.VoiceCallManager = window.VoiceCallManager || {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         alert('Your browser does not support voice calls. Please use Chrome, Firefox, Safari, or Edge.');
         return false;
-      }
-
-      // Server-side Gemini config handles the live key; the browser only captures mic audio.
-      if (!window.VOICE_API_KEY) {
-        console.warn('Voice API key missing on the client; the server will use the configured Gemini key when available.');
       }
 
       // Request microphone permission

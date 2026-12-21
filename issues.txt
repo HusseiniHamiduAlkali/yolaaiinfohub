@@ -1,19 +1,17 @@
 kill 6673
 
-create the details pages for the community announcements and news
-create the detail page for the home pages {lamodi palace, yola and the admawastate goventment}
 
-home images and elemnts' layout arrangements enhancement
+Add wards and areas details
+/components/ecoinfo/data/recycling-centres.json
+/components/ecoinfo/data/schedule.json
 
-add ask Yola AI buttons in some pages for  the AI summmarized details of them
 
-add other .chips for the community template, and their corresponding cards
 
-other place categories like :
 
 
 
 implement landing page 
+add ask Yola AI buttons in some pages for  the AI summmarized details of them
 
 
 

@@ -107,7 +107,7 @@ exports.handler = async function(event, context) {
     }
 
     // Use environment variable for API key
-    const apiKey = process.env.AI_API_KEY || process.env.GEMINI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       console.error('Gemini API key not configured');
       return {

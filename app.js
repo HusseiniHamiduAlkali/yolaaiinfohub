@@ -1,6 +1,4 @@
-// API keys should be provided server-side or injected at build time.
-// Use `scripts/apiConfig.js` or Netlify/GitHub secrets to provide `window.API_BASE` and keep keys off the client.
-window.GEMINI_API_KEY = window.GEMINI_API_KEY || null;
+// Keep provider API keys server-side; scripts/apiConfig.js configures the API base URL.
 window.MAPS_API_KEY = window.MAPS_API_KEY || null;
 
 if (!window.updateAuthUI || typeof window.updateAuthUI !== 'function') {

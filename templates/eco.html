@@ -34,6 +34,7 @@
             <button class="chip" data-filter="Recycling" role="tab"><i class="fas fa-recycle" aria-hidden="true"></i> Recycling waste</button>
             <button class="chip" data-filter="Schedule" role="tab"><i class="fas fa-calendar-check" aria-hidden="true"></i> Schedule pick-ups</button>
             <button class="chip" data-filter="Learn" role="tab"><i class="fas fa-lightbulb" aria-hidden="true"></i> Learn tips</button>
+            <button class="chip" data-filter="Carbon" role="tab"><i class="fas fa-leaf" aria-hidden="true"></i> Carbon footprint</button>
             <button class="chip" data-filter="Community" role="tab"><i class="fas fa-people-group" aria-hidden="true"></i> Community</button>
         </div>
     </div>
@@ -718,8 +719,8 @@
       <h2>Where your waste is worth something</h2>
       <p class="lead">Buy-back hubs that pay per kilogram, free e-waste intake, composting sites and the specialist point for hazardous material — with hours, phone numbers and directions.</p>
       <div class="hero-actions">
-        <button class="btn btn-gold" id="locate">Sort by distance from me</button>
-        <a class="btn btn-outline" data-filter-target="Classifier">Not sure what it is? Ask the AI</a>
+        <!--<button class="btn btn-gold" id="locate">Sort by distance from me</button>-->
+        <a class="btn btn-gold" data-filter-target="Classifier">Not sure what it is? Ask the AI</a>
       </div>
     </div>
   </header>
@@ -840,10 +841,9 @@
   <header class="hero second-hero" aria-label="About Yola AI Info Hub">
     <div class="hero-glow" aria-hidden="true"></div>
     <div class="second-container">
-      <h2>Learn, measure &amp; improve</h2>
-      <p class="lead">Guidance written for Yola's climate and waste streams, a carbon calculator built on local emission factors, and a quiz to sharpen what you know.</p>
+      <h2>Learn &amp; improve</h2>
+      <p class="lead">Guidance written for Yola's climate and waste streams, plus a quiz to sharpen what you know.</p>
       <div class="hero-actions">
-        <a class="btn btn-gold" href="#calculator">Calculate my footprint</a>
         <a class="btn btn-outline" href="#quiz-section">Take the quiz</a>
       </div>
     </div>
@@ -857,6 +857,27 @@
     <div class="grid grid-3" id="learn-tips"></div>
   </div>
   </section>
+
+  <section class="section" id="quiz-section">
+  <div class="container" style="max-width:760px">
+    <div class="eyebrow">Test yourself</div>
+    <h2>Five questions on waste and air in Yola</h2>
+    <div id="quiz" style="margin-top:18px"></div>
+  </div>
+  </section>
+
+</div>
+
+
+<div class="section3" data-category="Carbon">
+
+  <header class="hero second-hero" aria-label="Carbon footprint calculator">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="second-container">
+      <h2>Measure your carbon footprint</h2>
+      <p class="lead">Estimate your household's monthly emissions with local factors for energy, travel, cooking, waste and water.</p>
+    </div>
+  </header>
 
   <section class="section" id="calculator" style="background:var(--cream-soft); padding: 0; border-radius: 22px;">
   <div class="container">
@@ -883,14 +904,6 @@
       </form>
       <div id="carbon-result"></div>
     </div>
-  </div>
-  </section>
-
-  <section class="section" id="quiz-section">
-  <div class="container" style="max-width:760px">
-    <div class="eyebrow">Test yourself</div>
-    <h2>Five questions on waste and air in Yola</h2>
-    <div id="quiz" style="margin-top:18px"></div>
   </div>
   </section>
 
@@ -937,7 +950,7 @@
           <div class="card card-emerald" style="padding:26px;margin-top:18px">
             <h3>Start a clean-up on your street</h3>
             <p>Gather five neighbours, pick a Saturday morning, and tell us the location — we will list it here and ask for a collection truck at the end.</p>
-            <a class="btn btn-gold btn-sm" href="mailto:hello@yolaaiinfohub.ng?subject=Community%20clean-up">Propose an event</a>
+            <a class="btn btn-gold btn-sm" href="mailto:info.yolaaiinfohub@gmail.com?subject=Community%20clean-up">Propose an event</a>
           </div>
         </div>
       </div>
@@ -967,21 +980,22 @@
         <div class="footer-separator">
             <div class="footer-brand">
                   <div class="brand-lockup">
-                      <svg class="brand-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                          <defs>
-                              <linearGradient id="footerIconGrad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
-                                  <stop offset="0%" stop-color="#064e3b"/>
-                                  <stop offset="100%" stop-color="#17997a"/>
-                              </linearGradient>
-                          </defs>
-                          <rect width="48" height="48" rx="12" fill="url(#footerIconGrad)"/>
-                          <path d="M24 10c-6.6 0-12 5.4-12 12 0 9 12 18 12 18s12-9 12-18c0-6.6-5.4-12-12-12z" stroke="#f5f0e0" stroke-width="2.5" fill="none"/>
-                          <circle cx="24" cy="22" r="4.5" fill="#c9a84c"/>
-                          <path d="M34 10l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#f0d78c"/>
-                      </svg>
-                      <div class="brand-text">
-                          <span class="brand-name">Yola AI Info Hub</span>
-                      </div>
+                    <!--<svg class="brand-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="footerIconGrad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#064e3b"/>
+                                <stop offset="100%" stop-color="#17997a"/>
+                            </linearGradient>
+                        </defs>
+                        <rect width="48" height="48" rx="12" fill="url(#footerIconGrad)"/>
+                        <path d="M24 10c-6.6 0-12 5.4-12 12 0 9 12 18 12 18s12-9 12-18c0-6.6-5.4-12-12-12z" stroke="#f5f0e0" stroke-width="2.5" fill="none"/>
+                        <circle cx="24" cy="22" r="4.5" fill="#c9a84c"/>
+                        <path d="M34 10l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#f0d78c"/>
+                    </svg>-->
+                    <img src="/Data/Images/app-name-3.png" alt="App Logo" style="width: 6rem; height: 4rem;">
+                    <div class="brand-text">
+                        <!--<span class="brand-name">Yola AI Info Hub</span>-->
+                    </div>
                   </div>
                   <p class="footer-tagline">AI-powered information for Yola, Adamawa State, Nigeria.</p>
             </div>

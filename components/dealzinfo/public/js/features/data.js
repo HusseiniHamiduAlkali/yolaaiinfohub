@@ -2,6 +2,7 @@
 // browser so pages still work offline. Falls back to sample figures otherwise.
 import { api } from "../api.js";
 import { CATEGORIES, MARKET_DAYS, categoryOf } from "./catalog.js";
+import { DEALZ_MARKETS } from "./markets.js";
 // This module lives in public/js/features.  The shared catalogue is owned by
 // the DealzInfo module root, not the public directory.
 import { CATALOG_COMMODITIES } from "../../../catalog-data.js";
@@ -72,7 +73,13 @@ function enrich(data) {
 }
 
 /* ------------------------------ sample data ------------------------------- */
-export const SAMPLE_MARKETS = [];
+export const SAMPLE_MARKETS = DEALZ_MARKETS.map((market) => ({
+  ...market,
+  address: market.area,
+  categories: [],
+  description: "Market listing; confirm trading details locally.",
+  openingHours: "Not confirmed",
+}));
 const WEEK = { days: [1, 2, 3, 4, 5, 6], open: "08:00", close: "18:00" };
 const SAMPLE_BUSINESSES = [
   { id: "biz-1", name: "Sabon Gari Grains Depot", category: "Wholesaler", area: "Yola South", lat: 9.204, lng: 12.497, verified: true, phone: "+2348030000101", hours: WEEK },

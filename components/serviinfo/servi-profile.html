@@ -44,7 +44,68 @@
     </header>
 
 
-    <main class="page-content has-contact-bar">
+    <main class="page-content has-contact-bar" data-profile-loading="true" aria-busy="true">
+        <div class="profile-skeleton" role="status" aria-label="Loading professional profile">
+            <nav class="crumbs" aria-hidden="true">
+                <span class="skeleton skeleton-line skeleton-crumb"></span>
+                <span class="skeleton skeleton-line skeleton-crumb"></span>
+            </nav>
+            <div class="profile-layout">
+                <div>
+                    <section class="profile-card">
+                        <div class="profile-hero">
+                            <span class="skeleton skeleton-avatar"></span>
+                            <div class="profile-skeleton-identity">
+                                <span class="skeleton skeleton-line skeleton-name"></span>
+                                <span class="skeleton skeleton-line skeleton-role"></span>
+                                <span class="skeleton skeleton-line skeleton-rating"></span>
+                            </div>
+                        </div>
+                        <div class="profile-skeleton-meta">
+                            <span class="skeleton skeleton-line"></span>
+                            <span class="skeleton skeleton-line"></span>
+                            <span class="skeleton skeleton-line"></span>
+                            <span class="skeleton skeleton-line"></span>
+                        </div>
+                        <div class="profile-skeleton-tags">
+                            <span class="skeleton skeleton-line"></span>
+                            <span class="skeleton skeleton-line"></span>
+                            <span class="skeleton skeleton-line"></span>
+                        </div>
+                    </section>
+                    <section class="profile-card">
+                        <span class="skeleton skeleton-line skeleton-heading"></span>
+                        <span class="skeleton skeleton-line"></span>
+                        <span class="skeleton skeleton-line"></span>
+                        <span class="skeleton skeleton-line skeleton-short"></span>
+                    </section>
+                    <section class="profile-card">
+                        <span class="skeleton skeleton-line skeleton-heading"></span>
+                        <span class="skeleton skeleton-line"></span>
+                        <span class="skeleton skeleton-line"></span>
+                        <span class="skeleton skeleton-line skeleton-short"></span>
+                    </section>
+                    <section class="profile-card">
+                        <span class="skeleton skeleton-line skeleton-heading"></span>
+                        <span class="skeleton skeleton-line"></span>
+                        <span class="skeleton skeleton-line"></span>
+                        <span class="skeleton skeleton-line skeleton-short"></span>
+                    </section>
+                    <section class="profile-card">
+                        <span class="skeleton skeleton-line skeleton-heading"></span>
+                        <span class="skeleton skeleton-line"></span>
+                        <span class="skeleton skeleton-line"></span>
+                        <span class="skeleton skeleton-line skeleton-short"></span>
+                    </section>
+                </div>
+                <aside class="profile-skeleton-contact">
+                    <span class="skeleton skeleton-line skeleton-heading"></span>
+                    <span class="skeleton skeleton-line"></span>
+                    <span class="skeleton skeleton-button"></span>
+                    <span class="skeleton skeleton-button"></span>
+                </aside>
+            </div>
+        </div>
         <nav class="crumbs" aria-label="Breadcrumb">
             <a href="/?section=serviinfo">ServiInfo</a> <span aria-hidden="true">/</span>
             <a href="/?section=serviinfo">Home Services</a> <span aria-hidden="true">/</span>
@@ -294,8 +355,7 @@
             (function () {
                 var pathParts = location.pathname.split('/').filter(Boolean);
                 var querySlug = new URLSearchParams(location.search).get('slug');
-                var slug = querySlug || (pathParts[0] === 'servi' && pathParts[1]);
-                if (!slug) return;
+                var slug = querySlug || (pathParts[0] === 'servi' && pathParts[1]) || 'abubakar-sanusi';
                 var base = typeof window.getApiBase === 'function' ? window.getApiBase() : (window.API_BASE || 'http://localhost:4000');
                 var language = typeof window.getAppLanguage === 'function' ? (window.getAppLanguage() || 'en') : (localStorage.getItem('appLanguage') || 'en');
                 var main = document.querySelector('.page-content');
@@ -329,6 +389,8 @@
                     var phone = item.contact && item.contact.phone ? item.contact.phone : '';
                     var whatsapp = item.contact && (item.contact.whatsapp || item.contact.phone) ? (item.contact.whatsapp || item.contact.phone).replace(/[^\d+]/g, '') : '';
                     var reviews = reviewRows(item);
+                    main.removeAttribute('data-profile-loading');
+                    main.setAttribute('aria-busy', 'false');
                     document.title = item.displayName + ' | Yola AI Info Hub';
                     var description = document.querySelector('meta[name="description"]');
                     if (description) description.setAttribute('content', (item.bio || item.profession + ' in Yola').slice(0, 160));
@@ -344,7 +406,11 @@
                 }
                 request('/api/content/professionals/' + encodeURIComponent(slug) + '?language=' + encodeURIComponent(language)).then(function (data) {
                     return request('/api/content/professionals?category=' + encodeURIComponent(data.item.category) + '&limit=4&language=' + encodeURIComponent(language)).then(function (similar) { render(data.item, similar.items || []); });
-                }).catch(function (error) { main.innerHTML = '<div class="profile-card"><h1>Profile unavailable</h1><p>' + escapeHtml(error.message) + '</p><a class="btn btn-secondary" href="/">Back to directory</a></div>'; });
+                }).catch(function (error) {
+                    main.removeAttribute('data-profile-loading');
+                    main.setAttribute('aria-busy', 'false');
+                    main.innerHTML = '<div class="profile-card"><h1>Profile unavailable</h1><p>' + escapeHtml(error.message) + '</p><a class="btn btn-secondary" href="/">Back to directory</a></div>';
+                });
             }());
         </script>
 </body>
